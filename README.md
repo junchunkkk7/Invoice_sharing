@@ -261,35 +261,43 @@ Get-Location
 
 输出路径最后应该是 demo。
 
-### 第四步：创建项目自己的 Python 环境
+### 第四步：选择一种方式创建 Python 环境并安装依赖
 
-运行：
+请先使用 Miniconda 创建并激活项目环境，再根据网络条件和使用需求，**在下面两种依赖安装方式中选一种**。不要同时重复安装到同一个环境。
 
-~~~powershell
-py -m venv invoice-demo
-~~~
-
-这会在 demo/ 里创建一个名为 invoice-demo 的虚拟环境。它只给这个项目使用，不会替代或破坏电脑里的其他 Python 环境。
-
-第一次运行时如果提示没有 py 或 Python，请回到第一步检查安装。
-
-### 第五步：安装 Demo 使用的工具包
-
-在 demo/ 目录运行：
+在 `demo/` 目录打开 Anaconda Prompt 或已配置 conda 的 PowerShell，创建 Python 3.10 环境并激活：
 
 ~~~powershell
-.\invoice-demo\Scripts\python.exe -m pip install --upgrade pip
-.\invoice-demo\Scripts\python.exe -m pip install Flask mysql-connector-python Pillow python-dateutil
+conda create -n invoice-demo python=3.10 -y
+conda activate invoice-demo
 ~~~
 
-这些工具包的作用：
+如果提示找不到 `conda`，请从开始菜单打开 Miniconda Prompt，或者先初始化 PowerShell：在 Miniconda Prompt 中运行 `conda init powershell`，再重新打开 PowerShell。
 
-- Flask：接收网页请求并返回页面。
-- mysql-connector-python：让 Python 连接 MySQL。
-- Pillow：检查图片是否能正常打开。
-- python-dateutil：处理日期。
+#### 方式 A：联网安装基础依赖（推荐普通开发）
 
-Demo 的 OCR 使用 PaddleOCR。不同电脑的 Python 版本、显卡和系统可能需要不同的 PaddlePaddle 安装方式，所以 OCR 运行环境要按 PaddleOCR 官方安装说明配置。如果没有配好 OCR，Demo 的图片上传和手动补录仍可用于开发；OCR 识别可能不可用。
+此方式安装当前 Flask Demo 必需的四个基础包，安装体积较小，需要能够访问 Python 包镜像。在 `demo/` 目录运行：
+
+~~~powershell
+python -m pip install --upgrade pip
+python -m pip install -r .\环境安装\request.txt
+~~~
+
+`环境安装/request.txt` 包含 Flask、mysql-connector-python、Pillow 和 python-dateutil。`-r` 让 pip 按清单逐项安装，依赖变动时只需更新清单。
+
+#### 方式 B：从 wheelhouse 离线安装完整依赖
+
+适合网络不稳定或需要复用当前 Demo 环境中的 Python 包版本。安装包位于 `demo/环境安装/wheelhouse/`，整个目录约 260 MB。请确保完整下载该目录，然后在 `demo/` 目录运行：
+
+~~~powershell
+python -m pip install --no-index --find-links .\环境安装\wheelhouse -r .\环境安装\wheelhouse\requirements.txt
+~~~
+
+`--no-index` 禁止访问在线包索引；`--find-links` 指定本地 wheel 文件目录；`requirements.txt` 固定各 Python 包版本。wheelhouse 面向 **Windows x64 + Python 3.10**，不能直接用于 macOS、Linux 或其他 Python 版本。若提示找不到匹配的 wheel，请检查 Python 版本、系统位数和 wheelhouse 文件是否完整。
+
+方式 B 包含 PaddleOCR、PaddlePaddle 等 OCR Python 包，但不包含 OCR 模型文件；首次识别可能仍需联网下载模型。未安装 OCR 时，图片上传和手动补录仍可使用。
+
+**选择建议：**网络正常且只运行当前 Demo，选方式 A；需要离线安装或复现完整 Python 包版本，选方式 B。安装完成后保持 `invoice-demo` 环境激活，后续使用该环境中的 `python` 命令。
 
 ### 第六步：设置 MySQL 密码
 
@@ -313,7 +321,7 @@ $env:INVOICE_DEMO_SECRET = "填写一串仅供本机开发使用的随机字符"
 仍在 demo/ 目录运行：
 
 ~~~powershell
-.\invoice-demo\Scripts\python.exe app.py
+python app.py
 ~~~
 
 成功后，终端会显示 Flask 正在运行以及本地网页地址。打开浏览器访问：
@@ -460,7 +468,7 @@ README.md                   项目说明
 
 ### 提示 No module named flask 或 mysql
 
-意思是程序使用的 Python 环境里没有安装需要的包。请在 demo/ 目录重新运行第五步的安装命令，并用 invoice-demo/Scripts/python.exe 启动程序。
+意思是当前 Python 环境里没有安装需要的包。请先运行 `conda activate invoice-demo`，确认已按第四步选择一种方式安装，然后在 `demo/` 目录运行 `python app.py`。不要用未激活的系统 Python 启动，否则可能找不到 conda 环境中的依赖。
 
 ### 上传后没有识别出日期或金额
 
