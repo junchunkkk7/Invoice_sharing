@@ -1,0 +1,46 @@
+from flask import Blueprint, render_template, request
+
+from app.common.database import con_my_sql
+
+
+bp = Blueprint("auth", __name__)
+
+
+@bp.get("/")
+def index_login():
+    return render_template("login.html")
+
+
+@bp.get("/register")
+def index_register():
+    return render_template("register.html")
+
+
+@bp.post("/login")
+def login():
+    name = request.form.get("username")
+    password = request.form.get("password")
+
+    sql = "SELECT * FROM login_user WHERE username = %s"
+    rows = con_my_sql(sql, (name,))
+
+    if len(rows) > 0:
+        if password == rows[0]["password"]:
+            return "登录成功"
+        return '密码错误 <a href="/">返回登录</a>'
+    return '用户不存在 <a href="/">返回登录</a>'
+
+
+@bp.post("/register")
+def register():
+    name = request.form.get("username")
+    password = request.form.get("password")
+    sql = "SELECT * FROM login_user WHERE username = %s"
+    rows = con_my_sql(sql, (name,))
+
+    if rows:
+        return '用户已经存在 <a href="/">返回登录</a>'
+
+    sql = "INSERT INTO login_user (username, password) VALUES (%s, %s)"
+    con_my_sql(sql, (name, password))
+    return '注册成功 <a href="/">返回登录</a>'
