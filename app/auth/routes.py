@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, request
+from flask import Blueprint, render_template, request,redirect,url_for
 
 from app.common.database import con_my_sql
 
@@ -15,6 +15,9 @@ def index_login():
 def index_register():
     return render_template("register.html")
 
+@bp.get("/index")
+def index():
+    return render_template("index.html")
 
 @bp.post("/login")
 def login():
@@ -26,7 +29,7 @@ def login():
 
     if len(rows) > 0:
         if password == rows[0]["password"]:
-            return "登录成功"
+            return redirect(url_for("auth.index")) #url_for指得是函数名
         return '密码错误 <a href="/">返回登录</a>'
     return '用户不存在 <a href="/">返回登录</a>'
 
