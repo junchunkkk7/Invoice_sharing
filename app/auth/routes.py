@@ -35,6 +35,9 @@ def login():
 def register():
     name = request.form.get("username")
     password = request.form.get("password")
+    password2 = request.form.get("password2")
+    if password != password2 :
+        return '两次密码输入不一致 <a href="/register">返回注册</a>' 
     sql = "SELECT * FROM login_user WHERE username = %s"
     rows = con_my_sql(sql, (name,))
 

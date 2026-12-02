@@ -7,9 +7,9 @@ if __package__ in (None, ""):
 
 from app import create_app
 
-
+#调用工厂函数，创建一个 Flask 应用实例 app
 app = create_app()
 
-
+#启动 Flask 开发服务器
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
