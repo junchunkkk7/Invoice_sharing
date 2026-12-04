@@ -175,22 +175,36 @@
     return true;
   }
 
-  function validatePassword(group, minLength) {
+  /**
+   * 密码校验：8~20 位，必须同时包含英文字母和数字，不允许空格
+   * @param {HTMLElement} group .form-group 容器
+   * @returns {boolean} 是否通过
+   */
+  function validatePassword(group) {
     var input = group.querySelector('input');
     var value = input.value;
 
     if (!value) {
-      setFieldState(group, 'invalid', '请输入密码');
+      setFieldState(group, 'invalid', '请设置密码');
       return false;
     }
-    if (minLength && value.length < minLength) {
-      setFieldState(group, 'invalid', '密码至少需要 ' + minLength + ' 位字符');
+    if (value.length < 8) {
+      setFieldState(group, 'invalid', '密码至少需要 8 位字符');
+      return false;
+    }
+    if (value.length > 20) {
+      setFieldState(group, 'invalid', '密码不能超过 20 位字符');
       return false;
     }
     if (/\s/.test(value)) {
       setFieldState(group, 'invalid', '密码不能包含空格');
       return false;
     }
+    if (!/[A-Za-z]/.test(value) || !/\d/.test(value)) {
+      setFieldState(group, 'invalid', '密码需同时包含字母和数字');
+      return false;
+    }
+
     clearField(group);
     return true;
   }
@@ -362,7 +376,8 @@
     // 密码框输入：同步更新确认密码状态（原密码被修改后需要重新比对）
     passwordInput.addEventListener('input', function () {
       if (passwordGroup.classList.contains('is-invalid')) {
-        if (passwordInput.value && !/\s/.test(passwordInput.value) && passwordInput.value.length >= 6) {
+        var val = passwordInput.value;
+        if (val && !/\s/.test(val) && val.length >= 8 && /[A-Za-z]/.test(val) && /\d/.test(val)) {
           clearField(passwordGroup);
         }
       }
@@ -388,13 +403,7 @@
     });
 
     passwordInput.addEventListener('blur', function () {
-      if (!passwordInput.value) {
-        setFieldState(passwordGroup, 'invalid', '请设置密码');
-      } else if (passwordInput.value.length < 6) {
-        setFieldState(passwordGroup, 'invalid', '密码至少需要 6 位字符');
-      } else {
-        clearField(passwordGroup);
-      }
+      validatePassword(passwordGroup);
     });
 
     // 用户名输入时收起错误提示
@@ -407,17 +416,8 @@
     form.addEventListener('submit', function (event) {
       var okUsername = validateUsername(usernameGroup, '请输入用户名');
 
-      var okPassword = true;
-      if (!passwordInput.value) {
-        setFieldState(passwordGroup, 'invalid', '请设置密码');
-        okPassword = false;
-      } else if (passwordInput.value.length < 6) {
-        setFieldState(passwordGroup, 'invalid', '密码至少需要 6 位字符');
-        okPassword = false;
-      } else if (/\s/.test(passwordInput.value)) {
-        setFieldState(passwordGroup, 'invalid', '密码不能包含空格');
-        okPassword = false;
-      }
+      // 密码规则：8~20 位，必须同时包含字母和数字
+      var okPassword = validatePassword(passwordGroup);
 
       // 提交前再完整校验一次两次密码是否一致
       var okConfirm = true;

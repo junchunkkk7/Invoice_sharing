@@ -1,5 +1,7 @@
 from flask import Blueprint, render_template, request, redirect, url_for, session
 
+import re
+
 from app.common.database import con_my_sql
 
 
@@ -62,8 +64,10 @@ def register():
         return render_template("register.html", error="请填写用户名和密码", username=name), 400
     if len(name) < 3 or len(name) > 20:
         return render_template("register.html", error="用户名需为 3~20 位字符", username=name), 400
-    if len(password) < 6:
-        return render_template("register.html", error="密码至少需要 6 位字符", username=name), 400
+    if len(password) < 8 or len(password) > 20:
+        return render_template("register.html", error="密码需为 8~20 位字符", username=name), 400
+    if not re.search(r"[A-Za-z]", password) or not re.search(r"\d", password):
+        return render_template("register.html", error="密码需同时包含字母和数字", username=name), 400
     if password != password2:
         return render_template("register.html", error="两次输入的密码不一致", username=name), 400
 
