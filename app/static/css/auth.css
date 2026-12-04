@@ -1,0 +1,246 @@
+/* ==========================================================================
+   auth.css —— 登录页 / 注册页共用增强样式
+   在 login.css、register.css 之后引入，负责：
+   1. 服务端错误 / 成功提示条；
+   2. 字段级校验提示（红色错误、绿色通过）；
+   3. 输入框错误态 / 通过态；
+   4. 密码显示与隐藏按钮；
+   5. 提交按钮的加载态；
+   6. 小屏下的细节修正。
+   设计变量沿用“票夹”品牌：深绿主色 + 橙色强调。
+   ========================================================================== */
+
+/* ------------------------------ 1. 表单级提示条 ------------------------------ */
+.form-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-bottom: 22px;
+  padding: 11px 14px;
+  border: 1px solid #f2c4b0;
+  border-radius: 8px;
+  background: #fdf2ec;
+  color: #a8431d;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.form-alert svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+
+.form-alert.is-success {
+  border-color: #bfe3cd;
+  background: #eef8f1;
+  color: #2f7d54;
+}
+
+/* ------------------------------ 2. 字段级提示 ------------------------------ */
+.field-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+/* 没有内容时不占位 */
+.field-msg:empty {
+  display: none;
+}
+
+.field-msg svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+}
+
+.field-msg.is-error {
+  color: #c0402a;
+}
+
+.field-msg.is-success {
+  color: #2f8f5b;
+}
+
+/* 标签右侧的规则说明（如“至少 6 位”） */
+.form-group label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.label-hint {
+  color: #9aa39a;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+/* ------------------------------ 3. 输入框校验状态 ------------------------------ */
+.form-group.is-invalid .input-wrap input {
+  border-color: #dd8a76;
+  background: #fffbfa;
+}
+
+.form-group.is-invalid .input-wrap input:focus {
+  border-color: #c0402a;
+  box-shadow: 0 0 0 3px rgba(192, 64, 42, 0.1);
+}
+
+.form-group.is-valid .input-wrap input {
+  border-color: #8ec7a5;
+}
+
+.form-group.is-valid .input-wrap input:focus {
+  border-color: #2f8f5b;
+  box-shadow: 0 0 0 3px rgba(47, 143, 91, 0.1);
+}
+
+/* ------------------------------ 4. 密码显示 / 隐藏 ------------------------------ */
+.input-wrap.has-toggle input {
+  padding-right: 50px;
+}
+
+.pw-toggle {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #8a938b;
+  cursor: pointer;
+  place-items: center;
+  transform: translateY(-50%);
+  transition: color 0.2s, background 0.2s;
+}
+
+.pw-toggle:hover {
+  background: #f2f4ef;
+  color: var(--primary);
+}
+
+.pw-toggle:focus-visible {
+  outline: 2px solid rgba(243, 109, 53, 0.55);
+  outline-offset: 1px;
+}
+
+.pw-toggle svg {
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+
+/* 默认显示“睁眼”，点击后（aria-pressed=true）显示“闭眼” */
+.pw-toggle .icon-hide {
+  display: none;
+}
+
+.pw-toggle[aria-pressed="true"] .icon-show {
+  display: none;
+}
+
+.pw-toggle[aria-pressed="true"] .icon-hide {
+  display: block;
+}
+
+/* ------------------------------ 5. 提交按钮与加载态 ------------------------------ */
+.btn-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  height: 48px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 7px;
+  color: #fff;
+  background: var(--primary);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s, opacity 0.2s;
+}
+
+.btn-submit:hover {
+  background: var(--primary-hover);
+}
+
+.btn-submit:active {
+  transform: translateY(1px);
+}
+
+.btn-submit:focus-visible {
+  outline: 3px solid rgba(243, 109, 53, 0.3);
+  outline-offset: 3px;
+}
+
+.btn-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.78;
+}
+
+/* 提交中的小圆环，由 JS 添加 .is-loading 触发 */
+.btn-submit .spinner {
+  display: none;
+  width: 15px;
+  height: 15px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: auth-spin 0.7s linear infinite;
+}
+
+.btn-submit.is-loading .spinner {
+  display: block;
+}
+
+@keyframes auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ------------------------------ 6. 其他细节 ------------------------------ */
+/* 注册页协议与说明文字 */
+.form-note {
+  margin: 2px 0 18px;
+  color: #8b938b;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.form-note a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.form-note a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 登录页 / 注册页卡片在小屏下的间距压缩 */
+@media (max-width: 480px) {
+  .form-alert {
+    margin-bottom: 18px;
+    font-size: 12.5px;
+  }
+
+  .field-msg {
+    font-size: 12px;
+  }
+}

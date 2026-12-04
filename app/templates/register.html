@@ -1,13 +1,17 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="票夹 · 项目内发票共享平台注册页">
     <title>票夹 · 用户注册</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/register.css') }}">
+    <!-- auth.css 为登录 / 注册页共用样式：校验提示、密码显隐、按钮加载态 -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
 </head>
-<body>
+<body data-page="register">
     <main class="register-page">
+        <!-- ==================== 左侧：品牌介绍 ==================== -->
         <section class="brand-panel" aria-label="票夹发票共享平台介绍">
             <div class="brand">
                 <span class="brand-logo" aria-hidden="true">票</span>
@@ -30,54 +34,111 @@
             <div class="brand-footer">清晰可靠的发票共享协作平台</div>
         </section>
 
+        <!-- ==================== 右侧：注册表单 ==================== -->
         <section class="form-panel">
             <div class="register-card">
                 <h2>创建账户</h2>
                 <p class="register-intro">填写以下信息，加入发票共享平台。</p>
 
-                <form action="/register" method="post">
-                    <div class="form-group">
-                        <label for="username">用户名</label>
+                <!-- 服务端返回的错误提示（如用户名已存在、两次密码不一致） -->
+                {% if error %}
+                <div class="form-alert" role="alert" aria-live="assertive">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <path d="M12 8v4.5M12 16h.01" stroke-linecap="round"></path>
+                    </svg>
+                    <span>{{ error }}</span>
+                </div>
+                {% endif %}
+
+                <!--
+                    form 原生提交到 Flask 的 /register，字段名保持 username / password / password2，
+                    与 app/auth/routes.py 的 register() 一致；前端负责实时校验与提示。
+                -->
+                <form action="{{ url_for('auth.register') }}" method="post" id="registerForm" novalidate>
+                    <div class="form-group" id="usernameGroup">
+                        <label for="username">用户名<span class="label-hint">3~20 位，支持中英文</span></label>
                         <div class="input-wrap">
                             <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                 <circle cx="12" cy="8" r="4"></circle>
                                 <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"></path>
                             </svg>
-                            <input id="username" type="text" name="username" placeholder="请设置用户名" autocomplete="username" required>
+                            <input id="username" type="text" name="username" placeholder="请设置用户名"
+                                   autocomplete="username" maxlength="20" required
+                                   value="{{ username or '' }}"
+                                   aria-describedby="usernameMsg" aria-invalid="false">
                         </div>
+                        <p class="field-msg" id="usernameMsg" aria-live="polite"></p>
                     </div>
 
-                    <div class="form-group">
-                        <label for="password">密码</label>
-                        <div class="input-wrap">
+                    <div class="form-group" id="passwordGroup">
+                        <label for="password">密码<span class="label-hint">至少 6 位字符</span></label>
+                        <div class="input-wrap has-toggle">
                             <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                 <rect x="4" y="10" width="16" height="11" rx="2"></rect>
                                 <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"></path>
                             </svg>
-                            <input id="password" type="password" name="password" placeholder="请设置密码" autocomplete="new-password" required>
+                            <input id="password" type="password" name="password" placeholder="请设置密码"
+                                   autocomplete="new-password" maxlength="20" required
+                                   aria-describedby="passwordMsg" aria-invalid="false">
+                            <button class="pw-toggle" type="button" data-toggle-password="password"
+                                    aria-label="显示密码" aria-pressed="false">
+                                <svg class="icon-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" stroke-linejoin="round"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                                <svg class="icon-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path d="M4 4l16 16M9.9 5.9A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.2 3.9M6.3 7.8A16.9 16.9 0 0 0 2.5 12S6 18.5 12 18.5c1.1 0 2.1-.2 3-.6" stroke-linecap="round" stroke-linejoin="round"></path>
+                                    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" stroke-linecap="round"></path>
+                                </svg>
+                            </button>
                         </div>
+                        <p class="field-msg" id="passwordMsg" aria-live="polite"></p>
                     </div>
 
-                    <div class="form-group">
-                        <label for="password2">确认密码</label>
-                        <div class="input-wrap">
+                    <div class="form-group" id="password2Group">
+                        <label for="password2">确认密码<span class="label-hint">需与上方一致</span></label>
+                        <div class="input-wrap has-toggle">
                             <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                 <rect x="4" y="10" width="16" height="11" rx="2"></rect>
-                                <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"></path>
+                                <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+                                <path d="m9.5 15 1.8 1.8 3.4-3.6" stroke-linecap="round" stroke-linejoin="round"></path>
                             </svg>
-                            <input id="password2" type="password" name="password2" placeholder="请再次输入密码" autocomplete="new-password" required>
+                            <input id="password2" type="password" name="password2" placeholder="请再次输入密码"
+                                   autocomplete="new-password" maxlength="20" required
+                                   aria-describedby="password2Msg" aria-invalid="false">
+                            <button class="pw-toggle" type="button" data-toggle-password="password2"
+                                    aria-label="显示密码" aria-pressed="false">
+                                <svg class="icon-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" stroke-linejoin="round"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                                <svg class="icon-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path d="M4 4l16 16M9.9 5.9A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.2 3.9M6.3 7.8A16.9 16.9 0 0 0 2.5 12S6 18.5 12 18.5c1.1 0 2.1-.2 3-.6" stroke-linecap="round" stroke-linejoin="round"></path>
+                                    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" stroke-linecap="round"></path>
+                                </svg>
+                            </button>
                         </div>
+                        <!-- 确认密码的实时比对结果：不一致红色提示，一致绿色“验证通过” -->
+                        <p class="field-msg" id="password2Msg" aria-live="polite"></p>
                     </div>
 
-                    <input type="submit" value="注册">
+                    <button class="btn-submit" type="submit" id="submitBtn">
+                        <span class="spinner" aria-hidden="true"></span>
+                        <span class="btn-text">注 册</span>
+                    </button>
                 </form>
 
+                <p class="form-note">注册即表示你同意在项目范围内共享发票信息，账号仅限本人使用。</p>
+
                 <div class="login-row">
-                    已经有账户？<a href="/">返回登录</a>
+                    已经有账户？<a href="{{ url_for('auth.index_login') }}">返回登录</a>
                 </div>
             </div>
         </section>
     </main>
+
+    <!-- 校验、密码显隐与接口预留：见 app/static/js/auth.js -->
+    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
 </body>
 </html>
-

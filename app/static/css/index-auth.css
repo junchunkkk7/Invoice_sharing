@@ -1,0 +1,48 @@
+/* ==========================================================================
+   index-auth.css —— 工作台顶栏的登录态补充样式
+   说明：index.css 体量较大且为工作台主体样式，这里只追加登录 / 退出相关规则，
+        避免改动原有样式文件。
+   ========================================================================== */
+
+/* 已登录：用户名旁的“退出”入口 */
+.account-logout {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 12px;
+  border-radius: 7px;
+  color: #5f6b62;
+  background: #f1f4ef;
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s;
+}
+
+.account-logout:hover {
+  color: var(--deep, #24352d);
+  background: #e6ece5;
+}
+
+/* 未登录：把“注册”做成主按钮 */
+.account-logout.is-primary {
+  color: #fff;
+  background: var(--orange, #f36d35);
+}
+
+.account-logout.is-primary:hover {
+  color: #fff;
+  background: #e05f28;
+}
+
+/* 未登录时隐藏用户菜单按钮，避免出现无意义的演示提示 */
+.account #accountMenu[hidden] {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .account-logout {
+    padding: 6px 9px;
+    font-size: 11px;
+  }
+}

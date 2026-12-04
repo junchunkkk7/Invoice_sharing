@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, request,redirect,url_for
+from flask import Blueprint, render_template, request, redirect, url_for, session
 
 from app.common.database import con_my_sql
 
@@ -15,38 +15,66 @@ def index_login():
 def index_register():
     return render_template("register.html")
 
+
 @bp.get("/index")
 def index():
+    # 模板里通过 session 读取当前登录用户（见 templates/index.html 顶栏）
     return render_template("index.html")
+
+
+@bp.get("/logout")
+def logout():
+    """退出登录：清空会话中的登录信息，回到登录页。"""
+    session.clear()
+    return redirect(url_for("auth.index_login"))
+
 
 @bp.post("/login")
 def login():
-    name = request.form.get("username")
-    password = request.form.get("password")
+    name = (request.form.get("username") or "").strip()
+    password = request.form.get("password") or ""
+
+    # 前端已做必填校验，这里再兜底一次，避免直接构造请求绕过页面
+    if not name or not password:
+        return render_template("login.html", error="请输入用户名和密码", username=name), 400
 
     sql = "SELECT * FROM login_user WHERE username = %s"
     rows = con_my_sql(sql, (name,))
 
     if len(rows) > 0:
         if password == rows[0]["password"]:
-            return redirect(url_for("auth.index")) #url_for指得是函数名
-        return '密码错误 <a href="/">返回登录</a>'
-    return '用户不存在 <a href="/">返回登录</a>'
+            # 登录成功后写入会话，index.html 据此显示当前用户与“退出”入口
+            session["username"] = rows[0]["username"]
+            session["user_id"] = rows[0].get("id")
+            return redirect(url_for("auth.index"))  # url_for 指向视图函数名
+        return render_template("login.html", error="密码错误，请重新输入", username=name), 401
+    return render_template("login.html", error="用户不存在，请检查用户名", username=name), 401
 
 
 @bp.post("/register")
 def register():
-    name = request.form.get("username")
-    password = request.form.get("password")
-    password2 = request.form.get("password2")
-    if password != password2 :
-        return '两次密码输入不一致 <a href="/register">返回注册</a>' 
+    name = (request.form.get("username") or "").strip()
+    password = request.form.get("password") or ""
+    password2 = request.form.get("password2") or ""
+
+    # 服务端兜底校验，规则与前端 app/static/js/auth.js 保持一致
+    if not name or not password:
+        return render_template("register.html", error="请填写用户名和密码", username=name), 400
+    if len(name) < 3 or len(name) > 20:
+        return render_template("register.html", error="用户名需为 3~20 位字符", username=name), 400
+    if len(password) < 6:
+        return render_template("register.html", error="密码至少需要 6 位字符", username=name), 400
+    if password != password2:
+        return render_template("register.html", error="两次输入的密码不一致", username=name), 400
+
     sql = "SELECT * FROM login_user WHERE username = %s"
     rows = con_my_sql(sql, (name,))
 
     if rows:
-        return '用户已经存在 <a href="/">返回登录</a>'
+        return render_template("register.html", error="用户名已存在，请更换一个", username=name), 409
 
     sql = "INSERT INTO login_user (username, password) VALUES (%s, %s)"
     con_my_sql(sql, (name, password))
-    return '注册成功 <a href="/">返回登录</a>'
+
+    # 注册成功后回到登录页，并带上成功提示（登录页会读取 registered 参数）
+    return redirect(url_for("auth.index_login", registered=1))
