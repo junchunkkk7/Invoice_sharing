@@ -155,6 +155,12 @@
   display: block;
 }
 
+/* 隐藏 Edge 自带的密码显示按钮，避免与上面的自定义按钮重复 */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
 /* ------------------------------ 5. 提交按钮与加载态 ------------------------------ */
 .btn-submit {
   display: flex;
