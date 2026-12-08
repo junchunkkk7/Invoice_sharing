@@ -1,4 +1,6 @@
-from flask import Blueprint, render_template, request,redirect,url_for
+from pathlib import Path
+
+from flask import Blueprint, redirect, request, send_file, url_for
 
 from app.common.database import con_my_sql
 
@@ -6,18 +8,26 @@ from app.common.database import con_my_sql
 bp = Blueprint("auth", __name__)
 
 
+def vue_entry(path=""):
+    """Serve the Vue build, or send local Flask requests to the Vite dev server."""
+    entry = Path(__file__).resolve().parent.parent / "static" / "vue" / "index.html"
+    if entry.is_file():
+        return send_file(entry)
+    return redirect(f"http://localhost:5173/{path}")
+
+
 @bp.get("/")
 def index_login():
-    return render_template("login.html")
+    return vue_entry()
 
 
 @bp.get("/register")
 def index_register():
-    return render_template("register.html")
+    return vue_entry("register")
 
 @bp.get("/index")
 def index():
-    return render_template("index.html")
+    return vue_entry("index")
 
 @bp.post("/login")
 def login():
