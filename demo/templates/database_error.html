@@ -1,1 +1,0 @@
-{% extends "base.html" %}{% block title %}数据库连接失败{% endblock %}{% block content %}<section class="empty-state"><h2>暂时连不上本机 MySQL</h2><p>请确认 MySQL 服务已启动、账号密码正确并监听配置端口，然后刷新此页面。</p><pre>{{ database_error }}</pre><a class="save-button" href="{{ url_for('consumer.page') }}">返回登录页</a></section>{% endblock %}
