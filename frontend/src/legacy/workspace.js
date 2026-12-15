@@ -207,7 +207,7 @@ function processFile(i, files) {
     `<h2>核对发票信息 <small style="color:#9aa1a4;font-size:13px">${i + 1}/${files.length}</small></h2><div class="steps"><span class="step">1 上传文件</span><span class="step current">2 OCR 识别与校对</span><span class="step">3 保存到发票夹</span></div><div class="review-layout"><div class="preview">${url ? `<img src="${url}" alt="发票预览">` : '<div class="preview-placeholder">▧<br><small>PDF/OFD 预览为演示占位</small></div>'}</div><form class="review-form" id="reviewForm"><label>开票日期<input name="date" type="date" value="2026-05-05" required></label><label>发票金额（元）<input name="amount" type="number" step="0.01" value="295.00" min="0.01" max="999999999.99" required></label><label>销售方<input name="seller" value="郑立萍（个人）" maxlength="120" required></label><label>购买方<input name="buyer" value="广州粤色满园餐饮管理有限公司" maxlength="120"></label><label>货物/服务<input name="goods" value="餐饮服务*餐费" maxlength="160"></label><label>分类<select name="category"><option>餐饮费</option><option>差旅费</option><option>办公用品</option><option>交通费</option><option>其他</option></select></label></form></div><details style="margin-top:14px;color:#929ba0"><summary>查看 OCR 原始识别文字（演示）</summary>电子发票　开票日期 2026年05月05日　价税合计 ¥295.00</details><div class="modal-actions"><button class="secondary" id="cancelReview">取消</button><button class="primary orange-btn" id="saveReview">确认保存</button></div>`,
   );
   $("#cancelReview").onclick = closeModal;
-  $("#saveReview").onclick = () => {
+  $("#saveReview").onclick = async () => {
     let form = new FormData($("#reviewForm")),
       amount = Number(form.get("amount")),
       seller = String(form.get("seller") || "").trim();
@@ -221,6 +221,24 @@ function processFile(i, files) {
       toast("请检查开票日期、金额和销售方信息");
       return;
     }
+    let sharedInvoice;
+    try {
+      const uploadData = new FormData();
+      uploadData.append("file", f, f.name);
+      for (const field of ["date", "amount", "seller", "buyer", "goods", "category"]) {
+        uploadData.append(field, String(form.get(field) ?? ""));
+      }
+      const response = await fetch("/api/invoices", {
+        method: "POST",
+        body: uploadData,
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "共享上传失败");
+      sharedInvoice = payload.invoice;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "共享上传失败，请稍后重试");
+      return;
+    }
     let n = {
       id: createId(),
       date: form.get("date"),
@@ -232,8 +250,10 @@ function processFile(i, files) {
       name: f.name,
       status: "unlinked",
       color: "#f4f1ec",
+      sharedId: sharedInvoice.id,
     };
     invoices.unshift(n);
+    document.dispatchEvent(new Event("shared-invoices:uploaded"));
     if (i + 1 < files.length) processFile(i + 1, files);
     else {
       importHistory.push({
@@ -244,7 +264,7 @@ function processFile(i, files) {
       persist();
       closeModal();
       render();
-      toast("识别完成，发票已保存到全部发票");
+      toast("识别完成，发票已保存并共享给所有登录用户");
     }
   };
 }
@@ -646,6 +666,8 @@ $$("[data-back]").forEach((b) => (b.onclick = () => showPage()));
 $("#newFolder").onclick = newFolder;
 $("#projectShareNav").onclick = (event) => {
   event.preventDefault();
+  showPage("projectShare");
+  document.dispatchEvent(new Event("shared-invoices:open"));
 };
 $("#connectMail").onclick = () =>
   confirm("演示原型不会读取邮箱内容。确定查看模拟授权状态？") &&

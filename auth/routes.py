@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from flask import Blueprint, redirect, request, send_file, url_for
+from flask import Blueprint, redirect, request, send_file, session, url_for
 
 from app.common.database import con_my_sql
 
@@ -39,6 +39,8 @@ def login():
 
     if len(rows) > 0:
         if password == rows[0]["password"]:
+            session.clear()
+            session["username"] = rows[0]["username"]
             return redirect(url_for("auth.index")) #url_for指得是函数名
         return '密码错误 <a href="/">返回登录</a>'
     return '用户不存在 <a href="/">返回登录</a>'
