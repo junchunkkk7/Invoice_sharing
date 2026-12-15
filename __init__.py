@@ -1,11 +1,26 @@
+import os
+from pathlib import Path
+
 from flask import Flask
 
-#导入蓝图对象 `auth_bp`
 from app.auth import auth_bp
+from app.invoices import invoices_bp
 
-#Flask 应用工厂函数
-def create_app():
+
+def create_app(test_config=None):
     app = Flask(__name__)
-    #把蓝图对象挂载到flask实例对象中
+    app.secret_key = os.environ.get(
+        "FLASK_SECRET_KEY", "local-development-key-change-before-deploy"
+    )
+    app.config["MAX_CONTENT_LENGTH"] = 13 * 1024 * 1024
+    app.config["INVOICE_UPLOAD_FOLDER"] = os.environ.get(
+        "INVOICE_UPLOAD_FOLDER",
+        str(Path(app.instance_path) / "shared-invoices"),
+    )
+    if test_config:
+        app.config.update(test_config)
+    Path(app.config["INVOICE_UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)
+
     app.register_blueprint(auth_bp)
+    app.register_blueprint(invoices_bp)
     return app

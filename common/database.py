@@ -19,7 +19,6 @@ def con_my_sql(sql_code, params=()):
         # 检查当前连接是否可用
         conn.ping()
         # 打印 SQL 模板和参数，便于观察程序实际准备执行的内容。
-        print(sql_code, params)
         #通过游标对象对数据库服务发出sql语句
         #创建游标；DictCursor 会让查询结果以字典形式返回。
         cursor = conn.cursor(pymysql.cursors.DictCursor) #返回数据是字典形式，而不是数组
