@@ -10,7 +10,7 @@ def con_my_sql(sql_code, params=()):
         port=3306,
         user="root",        
         password="123456",       
-        database="demo01",        
+        database="invoice_app",        
         charset="utf8mb4"
     )
 
