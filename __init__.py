@@ -8,7 +8,10 @@ from app.invoices import invoices_bp
 
 
 def create_app(test_config=None):
-    app = Flask(__name__)
+    app = Flask(
+        __name__,
+        instance_path=str(Path(__file__).resolve().parent / "instance"),
+    )
     app.secret_key = os.environ.get(
         "FLASK_SECRET_KEY", "local-development-key-change-before-deploy"
     )

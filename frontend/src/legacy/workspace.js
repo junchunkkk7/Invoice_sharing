@@ -142,7 +142,7 @@ function closeModal() {
 }
 function uploadModal() {
   openModal(
-    `<h2>上传发票文件</h2><div class="upload-hint">支持 JPG、PNG、WEBP、BMP、PDF、OFD；单个文件不超过 12 MB。演示原型仅在浏览器本地处理。</div><div class="dropzone" id="dropzone"><b>＋</b>点击选择文件，或将文件拖放到此处<br><small>可一次选择多张发票图片</small></div><div class="file-list" id="fileList"></div><div class="modal-actions"><button class="secondary" id="cancelUpload">取消</button><button class="primary orange-btn" id="startReview">智能识别</button></div>`,
+    `<h2>上传发票文件</h2><div class="upload-hint">支持 JPG、PNG、WEBP、BMP 图片；单个文件不超过 12 MB。图片会发送到 Flask 进行 OCR。</div><div class="dropzone" id="dropzone"><b>＋</b>点击选择图片，或将图片拖放到此处<br><small>可一次选择多张发票图片</small></div><div class="file-list" id="fileList"></div><div class="modal-actions"><button class="secondary" id="cancelUpload">取消</button><button class="primary orange-btn" id="startReview">开始 OCR 识别</button></div>`,
   );
   $("#dropzone").onclick = () => $("#fileInput").click();
   $("#fileInput").onchange = (e) => setFiles([...e.target.files]);
@@ -156,7 +156,7 @@ function uploadModal() {
 }
 function setFiles(files) {
   const maxBytes = 12 * 1024 * 1024,
-    allowed = /\.(jpe?g|png|webp|bmp|pdf|ofd)$/i;
+    allowed = /\.(jpe?g|png|webp|bmp)$/i;
   const accepted = [],
     errors = [];
   files.forEach((f) => {
@@ -184,7 +184,7 @@ function beginReview() {
   let files = [...uploadFiles];
   processFile(0, files);
 }
-function processFile(i, files) {
+async function processFile(i, files) {
   if (i >= files.length) {
     importHistory.push({
       date: new Date().toLocaleString("zh-CN"),
@@ -203,8 +203,30 @@ function processFile(i, files) {
         ? URL.createObjectURL(f)
         : "";
   currentReview = { file: f, url };
+  let recognition = null;
+  let recognitionError = "";
+  try {
+    if (!window.invoiceApi) throw new Error("OCR 接口尚未初始化，请刷新页面重试");
+    recognition = await window.invoiceApi.recognize(f);
+  } catch (error) {
+    recognitionError = error instanceof Error ? error.message : "OCR 识别失败";
+  }
+  const recognizedFields = recognition?.fields || {};
+  const categories = ["餐饮费", "差旅费", "办公用品", "交通费", "其他"];
+  const selectedCategory = categories.includes(recognizedFields.category)
+    ? recognizedFields.category
+    : "其他";
+  const categoryOptions = categories
+    .map(
+      (category) =>
+        `<option ${category === selectedCategory ? "selected" : ""}>${esc(category)}</option>`,
+    )
+    .join("");
+  const rawText = recognition?.raw_text
+    ? esc(recognition.raw_text)
+    : esc(recognitionError || "没有识别到文字；可以手动填写发票信息。");
   openModal(
-    `<h2>核对发票信息 <small style="color:#9aa1a4;font-size:13px">${i + 1}/${files.length}</small></h2><div class="steps"><span class="step">1 上传文件</span><span class="step current">2 OCR 识别与校对</span><span class="step">3 保存到发票夹</span></div><div class="review-layout"><div class="preview">${url ? `<img src="${url}" alt="发票预览">` : '<div class="preview-placeholder">▧<br><small>PDF/OFD 预览为演示占位</small></div>'}</div><form class="review-form" id="reviewForm"><label>开票日期<input name="date" type="date" value="2026-05-05" required></label><label>发票金额（元）<input name="amount" type="number" step="0.01" value="295.00" min="0.01" max="999999999.99" required></label><label>销售方<input name="seller" value="郑立萍（个人）" maxlength="120" required></label><label>购买方<input name="buyer" value="广州粤色满园餐饮管理有限公司" maxlength="120"></label><label>货物/服务<input name="goods" value="餐饮服务*餐费" maxlength="160"></label><label>分类<select name="category"><option>餐饮费</option><option>差旅费</option><option>办公用品</option><option>交通费</option><option>其他</option></select></label></form></div><details style="margin-top:14px;color:#929ba0"><summary>查看 OCR 原始识别文字（演示）</summary>电子发票　开票日期 2026年05月05日　价税合计 ¥295.00</details><div class="modal-actions"><button class="secondary" id="cancelReview">取消</button><button class="primary orange-btn" id="saveReview">确认保存</button></div>`,
+    `<h2>核对发票信息 <small style="color:#9aa1a4;font-size:13px">${i + 1}/${files.length}</small></h2><div class="steps"><span class="step">1 上传文件</span><span class="step current">2 OCR 识别与校对</span><span class="step">3 保存到发票夹</span></div>${recognition ? `<p class="upload-hint">OCR 已识别 ${recognition.line_count} 行文字，平均置信度 ${(recognition.average_confidence * 100).toFixed(0)}%。请核对后保存。</p>` : `<p class="field-error" role="status">${esc(recognitionError)}。你仍可手动填写字段。</p>`}<div class="review-layout"><div class="preview">${url ? `<img src="${url}" alt="发票预览">` : '<div class="preview-placeholder">▧<br><small>图片预览暂不可用</small></div>'}</div><form class="review-form" id="reviewForm"><label>开票日期<input name="date" type="date" value="${esc(recognizedFields.invoice_date || "")}" required></label><label>发票金额（元）<input name="amount" type="number" step="0.01" value="${esc(recognizedFields.amount || "")}" min="0.01" max="999999999.99" required></label><label>销售方<input name="seller" value="${esc(recognizedFields.seller || "")}" maxlength="120" required></label><label>购买方<input name="buyer" value="${esc(recognizedFields.buyer || "")}" maxlength="120"></label><label>货物/服务<input name="goods" value="${esc(recognizedFields.goods || "")}" maxlength="160"></label><label>分类<select name="category">${categoryOptions}</select></label></form></div><details style="margin-top:14px;color:#929ba0"><summary>查看 OCR 原始识别文字</summary><pre style="white-space:pre-wrap;max-height:220px;overflow:auto">${rawText}</pre></details><div class="modal-actions"><button class="secondary" id="cancelReview">取消</button><button class="primary orange-btn" id="saveReview">确认保存到个人发票夹</button></div>`,
   );
   $("#cancelReview").onclick = closeModal;
   $("#saveReview").onclick = async () => {
@@ -221,39 +243,28 @@ function processFile(i, files) {
       toast("请检查开票日期、金额和销售方信息");
       return;
     }
-    let sharedInvoice;
+    let savedInvoice;
     try {
-      const uploadData = new FormData();
-      uploadData.append("file", f, f.name);
-      for (const field of ["date", "amount", "seller", "buyer", "goods", "category"]) {
-        uploadData.append(field, String(form.get(field) ?? ""));
-      }
-      const response = await fetch("/api/invoices", {
-        method: "POST",
-        body: uploadData,
+      if (!window.invoiceApi) throw new Error("发票保存接口尚未初始化，请刷新页面重试");
+      const response = await window.invoiceApi.save(f, {
+        invoice_date: String(form.get("date") || ""),
+        amount: String(form.get("amount") || ""),
+        seller,
+        buyer: String(form.get("buyer") || "").trim(),
+        goods: String(form.get("goods") || "").trim(),
+        category: String(form.get("category") || "其他"),
       });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "共享上传失败");
-      sharedInvoice = payload.invoice;
+      savedInvoice = response.invoice;
     } catch (error) {
-      toast(error instanceof Error ? error.message : "共享上传失败，请稍后重试");
+      toast(error instanceof Error ? error.message : "发票保存失败，请稍后重试");
       return;
     }
     let n = {
-      id: createId(),
-      date: form.get("date"),
-      amount,
-      seller,
-      buyer: form.get("buyer"),
-      goods: form.get("goods"),
-      category: form.get("category"),
-      name: f.name,
+      ...savedInvoice,
       status: "unlinked",
       color: "#f4f1ec",
-      sharedId: sharedInvoice.id,
     };
     invoices.unshift(n);
-    document.dispatchEvent(new Event("shared-invoices:uploaded"));
     if (i + 1 < files.length) processFile(i + 1, files);
     else {
       importHistory.push({
@@ -264,7 +275,7 @@ function processFile(i, files) {
       persist();
       closeModal();
       render();
-      toast("识别完成，发票已保存并共享给所有登录用户");
+      toast("发票已保存到你的个人发票夹");
     }
   };
 }
@@ -807,10 +818,36 @@ function updateSelectionActions() {
     );
   if (!box) return;
   box.hidden = !ids.length;
+  const shareIds = ids.filter((id) => {
+    const invoice = invoices.find((item) => item.id === id);
+    return invoice?.file_url && !invoice.is_shared;
+  });
   box.innerHTML = ids.length
-    ? `<span>${ids.length} 张待报销发票已选</span><button class=\"selection-primary\" id=\"selectionClaim\">创建报销单</button><label class=\"move-folder-label\">归档到 <select id=\"moveFolderSelect\" aria-label=\"选择归档文件夹\"><option value=\"\">选择文件夹…</option>${folders.map((f) => `<option value=\"${esc(f.id)}\">${esc(f.name)}</option>`).join("")}</select></label>${folders.length ? "" : '<button class=\"selection-quiet\" id=\"selectionNewFolder\">新建文件夹</button>'}<button class=\"selection-quiet\" id=\"selectionClear\">取消选择</button>`
+    ? `<span>${ids.length} 张待报销发票已选</span><button class=\"selection-primary\" id=\"selectionClaim\">创建报销单</button>${shareIds.length ? `<button class=\"selection-quiet\" id=\"selectionShare\">分享到共享（${shareIds.length}）</button>` : ""}<label class=\"move-folder-label\">归档到 <select id=\"moveFolderSelect\" aria-label=\"选择归档文件夹\"><option value=\"\">选择文件夹…</option>${folders.map((f) => `<option value=\"${esc(f.id)}\">${esc(f.name)}</option>`).join("")}</select></label>${folders.length ? "" : '<button class=\"selection-quiet\" id=\"selectionNewFolder\">新建文件夹</button>'}<button class=\"selection-quiet\" id=\"selectionClear\">取消选择</button>`
     : "";
   $("#selectionClaim")?.addEventListener("click", () => showPage("reimburse"));
+  $("#selectionShare")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    let sharedCount = 0;
+    for (const id of shareIds) {
+      try {
+        await window.invoiceApi.share(id);
+        const invoice = invoices.find((item) => item.id === id);
+        if (invoice) invoice.is_shared = true;
+        sharedCount += 1;
+      } catch (error) {
+        toast(error instanceof Error ? error.message : "发票共享失败");
+      }
+    }
+    selected.clear();
+    persist();
+    render();
+    if (sharedCount) {
+      toast(`已将 ${sharedCount} 张发票分享到共享发票`);
+      document.dispatchEvent(new Event("shared-invoices:uploaded"));
+    }
+  });
   $("#moveFolderSelect")?.addEventListener("change", (e) => {
     if (e.target.value) moveInvoices(ids, e.target.value);
   });
@@ -866,8 +903,37 @@ function createClaimFromSelection() {
 function detailInvoice(x) {
   const folderId = x.folder || "";
   openModal(
-    `<h2>\u53d1\u7968\u8be6\u60c5</h2><div class="detail-grid"><p><b>\u91d1\u989d</b><strong>\u00a5${Number(x.amount || 0).toFixed(2)}</strong></p><p><b>\u5f00\u7968\u65e5\u671f</b>${esc(x.date || "\u5f85\u8865\u5145")}</p><p><b>\u9500\u552e\u65b9</b>${esc(x.seller || "\u5f85\u8865\u5145")}</p><p><b>\u8d2d\u4e70\u65b9</b>${esc(x.buyer || "\u5f85\u8865\u5145")}</p><p><b>\u8d27\u7269 / \u670d\u52a1</b>${esc(x.goods || "\u5f85\u8865\u5145")}</p><p><b>\u5206\u7c7b</b>${esc(x.category || "\u5f85\u5206\u7c7b")}</p><p><b>\u6240\u5c5e\u6587\u4ef6\u5939</b><select id="detailFolder" ${x.status === "linked" ? "disabled" : ""}><option value="" ${folderId === "" ? "selected" : ""}>\u672a\u5f52\u6863</option>${folders.map((f) => `<option value="${esc(f.id)}" ${folderId === f.id ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select></p><p><b>\u53d1\u7968\u72b6\u6001</b><span class="status-pill ${x.status === "linked" ? "status-done" : "status-pending"}">${x.status === "linked" ? "\u5df2\u5173\u8054\u62a5\u9500" : "\u5f85\u62a5\u9500"}</span>${x.claimId ? `<small>\u6240\u5c5e\u62a5\u9500\u5355\uff1a${esc(claims.find((c) => c.id === x.claimId)?.name || "\u62a5\u9500\u5355")}</small>` : ""}</p><p><b>\u67e5\u9a8c\u8bf4\u660e</b><span class="status-pill status-verify">\u4ec5\u6a21\u62df\uff0c\u4e0d\u4ee3\u8868\u771f\u5b9e\u67e5\u9a8c</span></p></div><div class="modal-actions">${x.status !== "linked" ? '<button class="secondary" id="editInvoice">\u7f16\u8f91\u4fe1\u606f</button><button class="secondary" id="deleteInvoice">\u79fb\u81f3\u56de\u6536\u7ad9</button>' : ""}<button class="primary" id="detailDone">\u5b8c\u6210</button></div>`,
+    `<h2>\u53d1\u7968\u8be6\u60c5</h2><div class="detail-grid"><p><b>\u91d1\u989d</b><strong>\u00a5${Number(x.amount || 0).toFixed(2)}</strong></p><p><b>\u5f00\u7968\u65e5\u671f</b>${esc(x.date || "\u5f85\u8865\u5145")}</p><p><b>\u9500\u552e\u65b9</b>${esc(x.seller || "\u5f85\u8865\u5145")}</p><p><b>\u8d2d\u4e70\u65b9</b>${esc(x.buyer || "\u5f85\u8865\u5145")}</p><p><b>\u8d27\u7269 / \u670d\u52a1</b>${esc(x.goods || "\u5f85\u8865\u5145")}</p><p><b>\u5206\u7c7b</b>${esc(x.category || "\u5f85\u5206\u7c7b")}</p><p><b>\u6240\u5c5e\u6587\u4ef6\u5939</b><select id="detailFolder" ${x.status === "linked" ? "disabled" : ""}><option value="" ${folderId === "" ? "selected" : ""}>\u672a\u5f52\u6863</option>${folders.map((f) => `<option value="${esc(f.id)}" ${folderId === f.id ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select></p><p><b>\u53d1\u7968\u72b6\u6001</b><span class="status-pill ${x.status === "linked" ? "status-done" : "status-pending"}">${x.status === "linked" ? "\u5df2\u5173\u8054\u62a5\u9500" : "\u5f85\u62a5\u9500"}</span>${x.claimId ? `<small>\u6240\u5c5e\u62a5\u9500\u5355\uff1a${esc(claims.find((c) => c.id === x.claimId)?.name || "\u62a5\u9500\u5355")}</small>` : ""}</p><p><b>\u67e5\u9a8c\u8bf4\u660e</b><span class="status-pill status-verify">\u4ec5\u6a21\u62df\uff0c\u4e0d\u4ee3\u8868\u771f\u5b9e\u67e5\u9a8c</span></p></div><div class="modal-actions">${!x.file_url && x.status !== "linked" ? '<button class="secondary" id="editInvoice">\u7f16\u8f91\u4fe1\u606f</button><button class="secondary" id="deleteInvoice">\u79fb\u81f3\u56de\u6536\u7ad9</button>' : ""}<button class="primary" id="detailDone">\u5b8c\u6210</button></div>`,
   );
+  if (x.file_url) {
+    const downloadLink = document.createElement("a");
+    downloadLink.className = "secondary";
+    downloadLink.href = x.file_url;
+    downloadLink.textContent = "下载原始发票";
+    $("#modalContent .modal-actions")?.prepend(downloadLink);
+  }
+  if (x.file_url && !x.is_shared) {
+    const shareButton = document.createElement("button");
+    shareButton.className = "selection-primary";
+    shareButton.id = "detailShare";
+    shareButton.textContent = "分享到共享";
+    $("#modalContent .modal-actions")?.prepend(shareButton);
+    shareButton.addEventListener("click", async () => {
+      shareButton.disabled = true;
+      try {
+        await window.invoiceApi.share(x.id);
+        x.is_shared = true;
+        persist();
+        closeModal();
+        render();
+        toast("已分享到共享发票");
+        document.dispatchEvent(new Event("shared-invoices:uploaded"));
+      } catch (error) {
+        shareButton.disabled = false;
+        toast(error instanceof Error ? error.message : "发票共享失败");
+      }
+    });
+  }
   $("#detailFolder")?.addEventListener("change", (e) => {
     if (e.target.value) x.folder = e.target.value;
     else delete x.folder;
@@ -956,7 +1022,7 @@ function render() {
   $("#invoiceList").innerHTML = visible
     .map(
       (x) =>
-        `<article class="invoice-row" data-id="${esc(x.id)}"><input type="checkbox" ${selected.has(x.id) ? "checked" : ""} ${x.status === "linked" ? 'disabled title="已关联报销单"' : ""} aria-label="选择发票：${esc(x.seller || x.name)}"><button type="button" class="invoice-row-details" aria-label="查看发票，${esc(x.seller || x.name)}，金额 ¥${Number(x.amount || 0).toFixed(2)}，${x.status === "linked" ? "已关联报销" : "待报销"}"><span class="money"><strong>¥${Number(x.amount || 0).toFixed(2)}</strong><small>${esc(x.date || "待补日期")}</small></span><span class="seller">${esc(x.seller || "待补充销方")}<small>${esc(x.buyer || "")}</small></span><span class="goods">${esc(x.goods || x.name)}</span><span class="category">${esc(x.category || "待分类")}</span><span class="status-pill ${x.status === "linked" ? "status-done" : "status-pending"}">${x.status === "linked" ? "已关联报销" : "待报销"}</span></button></article>`,
+        `<article class="invoice-row" data-id="${esc(x.id)}"><input type="checkbox" ${selected.has(x.id) ? "checked" : ""} ${x.status === "linked" ? 'disabled title="已关联报销单"' : ""} aria-label="选择发票：${esc(x.seller || x.name)}"><button type="button" class="invoice-row-details" aria-label="查看发票，${esc(x.seller || x.name)}，金额 ¥${Number(x.amount || 0).toFixed(2)}，${x.status === "linked" ? "已关联报销" : "待报销"}"><span class="money"><strong>¥${Number(x.amount || 0).toFixed(2)}</strong><small>${esc(x.date || "待补日期")}</small></span><span class="seller">${esc(x.seller || "待补充销方")}<small>${esc(x.buyer || "")}</small></span><span class="goods">${esc(x.goods || x.name)}</span><span class="category">${esc(x.category || "待分类")}</span><span class="invoice-row-status"><span class="status-pill ${x.status === "linked" ? "status-done" : "status-pending"}">${x.status === "linked" ? "已关联报销" : "待报销"}</span>${x.is_shared ? '<small class="shared-tag">已共享</small>' : ""}</span></button></article>`,
     )
     .join("");
   $("#pageSummary").textContent = rows.length
@@ -1277,4 +1343,30 @@ $$(".nav-icon").forEach((el) => {
 $$(".nav-item").forEach((a) =>
   a.setAttribute("aria-label", a.textContent.replace(/\s+/g, " ").trim()),
 );
+
+async function loadUserInvoices() {
+  if (!window.invoiceApi) return;
+  try {
+    const result = await window.invoiceApi.list();
+    const localById = new Map(invoices.map((invoice) => [String(invoice.id), invoice]));
+    invoices = result.invoices.map((invoice) => {
+      const localInvoice = localById.get(String(invoice.id));
+      return {
+        ...localInvoice,
+        ...invoice,
+        status: localInvoice?.status || invoice.status || "unlinked",
+        color: localInvoice?.color || "#f4f1ec",
+      };
+    });
+    persist();
+    render();
+  } catch (error) {
+    invoices = [];
+    selected.clear();
+    render();
+    toast(error instanceof Error ? error.message : "个人发票列表加载失败");
+  }
+}
+
 render();
+loadUserInvoices();
