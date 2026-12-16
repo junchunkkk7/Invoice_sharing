@@ -70,8 +70,8 @@ python -m venv .venv
 如果尚未创建数据库，可按当前代码使用的数据库名创建基础表：
 
 ```sql
-CREATE DATABASE demo01 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE demo01;
+CREATE DATABASE invoice_app CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE invoice_app;
 
 CREATE TABLE login_user (
   id INT AUTO_INCREMENT PRIMARY KEY,
