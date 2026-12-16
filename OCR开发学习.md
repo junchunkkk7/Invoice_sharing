@@ -509,6 +509,9 @@ ORDER BY user_invoice.uploaded_at DESC, user_invoice.id DESC
 - 点列表项可打开详情。详情中“下载原始发票”链接由 Flask 下载接口提供。
 - 详情中可以单张“分享到共享”；勾选多张后，列表上方会出现批量共享按钮。
 - 共享后，行状态显示“已共享”；打开左侧“共享发票”菜单，前端请求 `GET /api/invoices`，并显示共享列表及原图预览。
+- 全部发票工作台的地址是 `/index#all_invoice`。直接打开 `/index` 时，前端会补上 `#all_invoice`；左侧“全部发票”“待报销”“已关联”和品牌标志都会回到这个工作台路由。
+- 每个独立页面使用自己的 hash，例如共享发票是 `/index#projectShare`。切换页面会更新地址并保留浏览器历史，因此可以用浏览器“后退”回到刚才的页面；旧地址 `#workspace` 会自动转成 `#all_invoice`。
+- 页面路由由 `frontend/src/legacy/workspace.js` 中的 `syncPageFromHash()` 统一读取，`navigateToPage()` 负责导航；切换发票筛选时会先回到工作台，避免在共享页只更新了一个不可见列表。
 
 之前出现过“侧栏计数已更新、右侧却整片空白”的情况。原因是 Vue 模板把“全部发票”列表误放进了带 `hidden` 属性的演示区容器中；浏览器会隐藏该容器的所有后代节点，所以列表数据虽已加载，用户仍看不到内容。现在隐藏容器只包住演示欢迎区、演示横幅和演示统计卡片，实际发票列表所在的 `dashboard-columns` 在容器之外。重新运行 `npm run build` 后，Vue 页面会显示列表。
 
@@ -556,6 +559,7 @@ python -m pip install -r requirements.txt
 2. `cd frontend; npm run build`：TypeScript 类型检查和 Vite 生产构建通过；产物输出到 `static/vue`。
 3. 本机真实 MySQL 临时闭环：实际执行 OCR → 向 `user_invoice` 写入 → 个人列表 → 原图下载 → 分享 → 另一临时用户看见共享列表并预览图片。测试结束删除了两个临时账号、发票行和图片。
 4. 分享验证期间发现项目查询函数的空查询结果是空元组而不是列表；已修正 Flask `_query` 对查询结果的标准化，然后真实闭环通过。
+5. 本次页面路由修正后重新运行 `cd frontend; npm run build`，TypeScript 类型检查和 Vite 生产构建通过；另用 `node --check frontend/src/legacy/workspace.js` 检查工作台脚本语法。
 
 项目根目录中的三个样例文件实际扩展名是 JPG（不是 PNG）：
 

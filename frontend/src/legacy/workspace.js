@@ -279,18 +279,49 @@ async function processFile(i, files) {
     }
   };
 }
-function showPage(id) {
-  $(".workspace").style.display = "none";
-  $$(".page-view").forEach((p) => p.classList.remove("visible"));
-  if (id && $("#" + id)) {
-    $("#" + id).classList.add("visible");
-    if (location.hash !== "#" + id) {
-      window.history.replaceState(null, "", "#" + id);
+function showPage(id = "all_invoice") {
+  let pageId = !id || id === "workspace" ? "all_invoice" : id;
+  const pageView = pageId === "all_invoice" ? null : document.getElementById(pageId);
+  if (pageId !== "all_invoice" && !pageView?.classList.contains("page-view")) {
+    pageId = "all_invoice";
+  }
+
+  $(".workspace").style.display = pageId === "all_invoice" ? "block" : "none";
+  $$(".page-view").forEach((page) =>
+    page.classList.toggle("visible", page.id === pageId),
+  );
+  return pageId;
+}
+
+function navigateToPage(id = "all_invoice") {
+  const pageId = !id || id === "workspace" ? "all_invoice" : id;
+  if (location.hash === `#${pageId}`) {
+    showPage(pageId);
+    if (pageId === "projectShare") {
+      document.dispatchEvent(new Event("shared-invoices:open"));
     }
-  } else {
-    $(".workspace").style.display = "block";
-    if (location.hash !== "#workspace")
-      window.history.replaceState(null, "", "#workspace");
+    return;
+  }
+  // Setting the hash creates a browser-history entry and lets direct links work.
+  location.hash = pageId;
+}
+
+function syncPageFromHash() {
+  let pageId = location.hash.slice(1);
+  if (!pageId || pageId === "workspace") pageId = "all_invoice";
+  if (
+    pageId !== "all_invoice" &&
+    !document.getElementById(pageId)?.classList.contains("page-view")
+  ) {
+    pageId = "all_invoice";
+  }
+  if (location.hash !== `#${pageId}`) {
+    window.history.replaceState(null, "", `#${pageId}`);
+  }
+
+  showPage(pageId);
+  if (pageId === "projectShare") {
+    document.dispatchEvent(new Event("shared-invoices:open"));
   }
 }
 function csvCell(value) {
@@ -543,8 +574,8 @@ function renderClaims() {
       }),
   );
   $("#claimSelectEmpty")?.addEventListener("click", () => {
-    showPage();
-    $('[data-scope="unlinked"]')?.click();
+    navigateToPage("all_invoice");
+    setScope("unlinked");
   });
 }
 function renderHistory() {
@@ -673,12 +704,13 @@ document.addEventListener("keydown", (e) => {
     }
   }
 });
-$$("[data-back]").forEach((b) => (b.onclick = () => showPage()));
+document.querySelectorAll("[data-back]").forEach(
+  (button) => (button.onclick = () => navigateToPage("all_invoice")),
+);
 $("#newFolder").onclick = newFolder;
 $("#projectShareNav").onclick = (event) => {
   event.preventDefault();
-  showPage("projectShare");
-  document.dispatchEvent(new Event("shared-invoices:open"));
+  navigateToPage("projectShare");
 };
 $("#connectMail").onclick = () =>
   confirm("演示原型不会读取邮箱内容。确定查看模拟授权状态？") &&
@@ -694,13 +726,8 @@ $("#makeReimburse").onclick = () => {
   toast("已生成本地演示报销清单");
 };
 $("#accountMenu").onclick = () => toast("本地演示用户");
-window.addEventListener("hashchange", () => {
-  let id = location.hash.slice(1);
-  if (id && id !== "workspace") showPage(id);
-  else showPage();
-});
-if (location.hash && location.hash !== "#workspace")
-  showPage(location.hash.slice(1));
+window.addEventListener("hashchange", syncPageFromHash);
+syncPageFromHash();
 $("#prevPage").onclick = () => {
   if (currentPage > 1) {
     currentPage--;
@@ -825,7 +852,7 @@ function updateSelectionActions() {
   box.innerHTML = ids.length
     ? `<span>${ids.length} 张待报销发票已选</span><button class=\"selection-primary\" id=\"selectionClaim\">创建报销单</button>${shareIds.length ? `<button class=\"selection-quiet\" id=\"selectionShare\">分享到共享（${shareIds.length}）</button>` : ""}<label class=\"move-folder-label\">归档到 <select id=\"moveFolderSelect\" aria-label=\"选择归档文件夹\"><option value=\"\">选择文件夹…</option>${folders.map((f) => `<option value=\"${esc(f.id)}\">${esc(f.name)}</option>`).join("")}</select></label>${folders.length ? "" : '<button class=\"selection-quiet\" id=\"selectionNewFolder\">新建文件夹</button>'}<button class=\"selection-quiet\" id=\"selectionClear\">取消选择</button>`
     : "";
-  $("#selectionClaim")?.addEventListener("click", () => showPage("reimburse"));
+  $("#selectionClaim")?.addEventListener("click", () => navigateToPage("reimburse"));
   $("#selectionShare")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;
     button.disabled = true;
@@ -1235,7 +1262,7 @@ function renderFolders() {
       (f) =>
         '<div class="folder-row"><a class="nav-item ' +
         (activeScope === "folder" && activeFolder === f.id ? "active" : "") +
-        '" href="#workspace" data-folder="' +
+        '" href="#all_invoice" data-folder="' +
         esc(f.id) +
         '" data-scope="folder"><i class="nav-icon" data-custom-icon="' +
         (folderIcons[f.icon] ? f.icon : "folder") +
@@ -1327,13 +1354,13 @@ $("#verificationForm").onreset = () => {
   result.className = "verification-result-note";
 };
 $("#newFolder").onclick = newFolder;
-$$("[data-scope]").forEach(
-  (a) =>
-    (a.onclick = (e) => {
-      e.preventDefault();
-      setScope(a.dataset.scope);
-    }),
-);
+document.addEventListener("click", (event) => {
+  const link = event.target.closest?.("[data-scope]");
+  if (!link) return;
+  event.preventDefault();
+  navigateToPage("all_invoice");
+  setScope(link.dataset.scope, link.dataset.folder || "");
+});
 $("#sortBtn").setAttribute("aria-label", "切换开票日期排序");
 $("#sortBtn").setAttribute("aria-pressed", String(sortAsc));
 $("#searchBtn").setAttribute("aria-label", "搜索发票");
