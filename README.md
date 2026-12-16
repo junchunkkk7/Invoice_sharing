@@ -1,135 +1,257 @@
-# 票夹：发票管理与项目共享平台
+# 票夹：发票管理与共享平台
 
-票夹是一个 Flask + Vue 的发票管理项目，提供登录注册页面和发票工作台界面。工作台包含发票列表、筛选与搜索、文件夹归档、报销单、项目共享、导入记录和模拟查验等交互。
+票夹是一个 Vue + TypeScript 前端、Flask 后端和 MySQL 数据库组成的发票管理项目。用户可以上传发票图片，Flask 调用 RapidOCR 识别文字，前端展示可编辑的识别结果；用户核对确认后，服务器保存图片和发票字段。个人发票可以在“全部发票”中查看，也可以主动分享到共享发票列表。
 
-> 当前项目仍包含本地演示功能：个人发票夹、文件夹和报销单保存在浏览器本地；共享发票保存在服务器，登录用户可以共同查看。查验、邮箱和微信导入仍为界面演示，不会连接真实服务。登录注册使用 Flask 和 MySQL。
+当前项目面向本机开发和演示。OCR、个人发票保存、个人列表/下载、共享列表/下载已经接入 Flask 和 MySQL；模拟查验、收票邮箱、微信导入、部分报销与归档交互仍是演示界面。
 
 ## 目录
 
 - [项目结构](#项目结构)
-- [技术栈与依赖](#技术栈与依赖)
+- [技术栈](#技术栈)
 - [环境要求](#环境要求)
-- [开发启动](#开发启动)
-- [生产构建](#生产构建)
-- [页面与路由](#页面与路由)
-- [数据与配置](#数据与配置)
-- [当前范围](#当前范围)
+- [首次设置](#首次设置)
+- [运行项目](#运行项目)
+- [发票功能流程](#发票功能流程)
+- [页面和接口](#页面和接口)
+- [数据保存位置](#数据保存位置)
+- [构建前端](#构建前端)
+- [学习文档](#学习文档)
 
 ## 项目结构
 
 ```text
-app/
-├─ auth/                     # Flask 登录、注册和页面入口
+E:\app/
+├─ auth/                       # Flask 登录、注册和 Vue 页面入口
 │  └─ routes.py
 ├─ common/
-│  └─ database.py            # MySQL 连接
-├─ frontend/                 # Vue 3 + TypeScript + Vite
+│  └─ database.py              # PyMySQL 数据库连接
+├─ invoices/
+│  ├─ ocr.py                   # RapidOCR 初始化和字段提取
+│  └─ routes.py                # OCR、个人发票、共享发票 API
+├─ frontend/                   # Vue 3 + TypeScript + Vite 前端
 │  ├─ src/
-│  │  ├─ views/              # 登录、注册、工作台页面
-│  │  ├─ router/             # Vue Router 路由
-│  │  ├─ styles/             # 页面样式
-│  │  └─ legacy/             # 工作台现有交互的兼容代码
+│  │  ├─ api/invoices.ts       # 发票 API 客户端
+│  │  ├─ router/               # Vue Router
+│  │  ├─ views/                # 登录、注册、工作台页面
+│  │  ├─ styles/               # 页面样式
+│  │  └─ legacy/               # 工作台交互兼容脚本（JavaScript）
 │  ├─ package.json
 │  └─ vite.config.ts
-├─ static/vue/                # Vue 生产构建产物，由构建命令生成
-├─ __init__.py                # Flask 应用工厂
-└─ run.py                     # Flask 开发服务器入口
+├─ instance/
+│  └─ invoices/                # Flask 保存的发票原图
+├─ static/vue/                 # Vite 构建输出，供 Flask 提供前端页面
+├─ tests/                      # OCR 和发票接口测试
+├─ __init__.py                 # Flask 应用工厂及上传目录设置
+├─ run.py                      # Flask 启动入口
+├─ requirements.txt            # Python 依赖
+├─ 发票案例1.jpg               # OCR 示例图片
+├─ 发票案例2.jpg
+└─ 发票案例3.jpg
 ```
 
-## 技术栈与依赖
+## 技术栈
 
-| 部分 | 技术 |
-|---|---|
-| 前端 | Vue 3、TypeScript、Vue Router、Vite、原生 CSS |
-| 后端 | Python、Flask |
-| 数据库访问 | MySQL、PyMySQL |
-| 演示数据 | 浏览器 `localStorage` |
+| 部分 | 技术 | 用途 |
+|---|---|---|
+| 前端框架 | Vue 3 | 页面组件和界面状态 |
+| 前端语言 | TypeScript | API 客户端、Vue 页面和类型检查 |
+| 前端路由/构建 | Vue Router、Vite | 前端路由、开发服务器和生产构建 |
+| 后端 | Python 3.10、Flask | 页面路由、文件接收和 JSON API |
+| OCR | RapidOCR、ONNX Runtime | 从 JPG、PNG 等图片中识别文字 |
+| 数据库 | MySQL、PyMySQL | 用户、个人发票和共享发票元数据 |
+| 图片存储 | Flask `instance/invoices/` | 保存发票图片本体；MySQL 保存文件名和发票字段 |
 
-Python 直接依赖列在根目录的 [requirements.txt](requirements.txt)：Flask 提供 Web 路由，PyMySQL 连接 MySQL。Python 标准库（例如 `pathlib`、`sys`）无需单独安装。
+工作台中仍有一些旧的原生 JavaScript 交互代码，位于 `frontend/src/legacy/`。因此项目整体使用 Vue 和 TypeScript，但并非每段前端逻辑都已经迁移成 TypeScript。
 
-清单固定了 Python 直接依赖的版本。前端依赖版本由 `frontend/package-lock.json` 固定，使用 `npm ci` 可按锁文件安装。
+Python 依赖及版本见根目录 [requirements.txt](requirements.txt)。前端依赖版本由 `frontend/package-lock.json` 管理。
 
 ## 环境要求
 
-- Python 3.13.11（当前开发环境；Flask 和 PyMySQL 也要求 Python 3.9 或更高版本）
-- Node.js 24.14.0、npm 11.9.0（当前开发环境；项目的 `package.json` 也声明了兼容的 Node 版本范围）
-- MySQL 8.x（用于登录和注册）
+- 已创建并使用 Conda 环境 `invoice-demo`，Python 3.10。
+- Node.js 22.18 或更高版本，或 24.12 或更高版本；范围以 `frontend/package.json` 的 `engines` 为准。
+- 本机 MySQL 服务和 `invoice_app` 数据库。
+- Conda 已安装并可在 PowerShell 中使用。
 
-## 开发启动
+## 首次设置
 
-先在项目根目录 `app/` 创建 Python 虚拟环境并安装依赖：
+### 1. 激活 Python 环境并安装后端依赖
+
+在项目根目录 `E:\app` 打开 PowerShell：
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+conda activate invoice-demo
+python -m pip install -r requirements.txt
 ```
 
-然后准备 MySQL 数据库和 `login_user` 用户表，并确认 [common/database.py](common/database.py) 中的连接地址、用户名、密码和数据库名称与本机环境一致。
+依赖应安装在现有 `invoice-demo` 环境中，不要另外创建 `.venv`。
 
-如果尚未创建数据库，可按当前代码使用的数据库名创建基础表：
+### 2. 准备 MySQL 数据库和表
+
+当前连接信息在 [common/database.py](common/database.py)：主机 `localhost`、端口 `3306`、用户 `root`、数据库 `invoice_app`。运行前确认这些值与你本机 MySQL 一致。
+
+先创建数据库和登录用户表：
 
 ```sql
-CREATE DATABASE invoice_app CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS invoice_app
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
 USE invoice_app;
 
-CREATE TABLE login_user (
-  id INT AUTO_INCREMENT PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS login_user (
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   username VARCHAR(50) NOT NULL UNIQUE,
   password VARCHAR(255) NOT NULL
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ```
 
-在项目根目录 `app/` 下打开两个终端。
+登录和注册代码直接读写 `login_user`。首次请求个人发票或共享发票 API 时，Flask 会自动创建下面两个发票表。也可以在初始化数据库时手动执行这两段，字段与当前 `invoices/routes.py` 的建表语句一致：
 
-**终端一：启动 Flask**
+```sql
+CREATE TABLE IF NOT EXISTS user_invoice (
+  id CHAR(32) NOT NULL PRIMARY KEY,
+  owner_user_id INT NOT NULL,
+  original_name VARCHAR(255) NOT NULL,
+  stored_name VARCHAR(64) NOT NULL UNIQUE,
+  mime_type VARCHAR(127) NOT NULL,
+  file_size_bytes BIGINT NOT NULL,
+  invoice_date DATE NOT NULL,
+  amount DECIMAL(12, 2) NOT NULL,
+  seller VARCHAR(120) NOT NULL,
+  buyer VARCHAR(120) NOT NULL DEFAULT '',
+  goods VARCHAR(160) NOT NULL DEFAULT '',
+  category VARCHAR(80) NOT NULL DEFAULT '其他',
+  uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_user_invoice_owner_uploaded (owner_user_id, uploaded_at),
+  CONSTRAINT fk_user_invoice_owner
+    FOREIGN KEY (owner_user_id) REFERENCES login_user(id)
+    ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS shared_invoice (
+  id CHAR(32) NOT NULL PRIMARY KEY,
+  original_name VARCHAR(255) NOT NULL,
+  stored_name VARCHAR(64) NOT NULL UNIQUE,
+  mime_type VARCHAR(127) NOT NULL,
+  invoice_date DATE NOT NULL,
+  amount DECIMAL(12, 2) NOT NULL,
+  seller VARCHAR(120) NOT NULL,
+  buyer VARCHAR(120) NOT NULL DEFAULT '',
+  goods VARCHAR(160) NOT NULL DEFAULT '',
+  category VARCHAR(80) NOT NULL,
+  uploaded_by VARCHAR(50) NOT NULL,
+  uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_shared_invoice_uploaded_at (uploaded_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+```
+
+#### 数据库表关系
+
+```text
+login_user.id  1 ───── 多  user_invoice.owner_user_id
+user_invoice.id       ────  shared_invoice.id（主动分享时复用发票 ID）
+```
+
+- `login_user` 保存登录账号。`id` 是用户主键，发票表用它判断记录归属。
+- `user_invoice` 保存个人发票元数据及 OCR 校对后的字段。个人列表 SQL 使用当前登录用户的 `id` 过滤，因此每人只取到自己的记录。图片字节不放进 MySQL。
+- `shared_invoice` 保存共享列表的发票元数据和 `uploaded_by` 上传者名称。用户主动分享个人发票时，后端把发票元数据插入该表并沿用原 `id`、`stored_name`；图片仍是同一个服务器文件。共享列表据此读取共享记录。
+- `user_invoice.owner_user_id` 有指向 `login_user.id` 的外键；`shared_invoice.id` 当前没有声明外键，以兼容 `/api/invoices` 的直接共享上传接口。
+- 删除 `login_user` 中的用户时，外键的 `ON DELETE CASCADE` 会删除该用户的个人发票记录；共享表没有对应级联关系。
+
+### 3. 安装前端依赖
 
 ```powershell
-.\.venv\Scripts\python.exe run.py
+cd E:\app\frontend
+npm ci
+```
+
+## 运行项目
+
+### 开发模式
+
+打开两个 PowerShell 终端，并确保当前目录都是 `E:\app` 或其子目录。
+
+终端一启动 Flask：
+
+```powershell
+cd E:\app
+conda activate invoice-demo
+python run.py
 ```
 
 Flask 默认监听 `http://127.0.0.1:5000`。
 
-**终端二：启动 Vue**
+终端二启动 Vite：
 
 ```powershell
-cd frontend
-npm ci
+cd E:\app\frontend
 npm run dev
 ```
 
-打开 Vite 输出的本地网址，默认是 `http://localhost:5173/`。开发时需要同时运行 Flask 和 Vite；Vite 会把登录与注册表单提交转发给 Flask。
+打开 Vite 显示的本地网址（通常为 `http://localhost:5173`）。Vite 配置会把 `/api`、`/login` 和 `/register` 请求转发给本机 Flask。
 
-## 生产构建
+### 使用 Flask 提供构建后的前端
 
-在 `app/frontend/` 目录运行：
+先完成“[构建前端](#构建前端)”，再运行 Flask 并打开：
+
+```text
+http://127.0.0.1:5000/
+```
+
+页面路径：
+
+| 地址 | 页面 |
+|---|---|
+| `/` | 登录 |
+| `/register` | 注册 |
+| `/index#all_invoice` | 全部发票工作台 |
+| `/index#projectShare` | 共享发票 |
+
+直接打开 `/index` 会进入全部发票；前端会将 hash 规范为 `#all_invoice`。从共享发票点选“全部发票”可以回到该工作台。其他工作台页面也使用 hash 路由。
+
+## 发票功能流程
+
+1. Vue 将选中的图片以 `multipart/form-data` 上传至 `POST /api/invoices/recognize`。
+2. Flask 校验文件后调用 RapidOCR，返回 OCR 原始文字和识别出的候选字段。
+3. 前端显示可编辑表单，用户核对并修改识别结果。
+4. 用户确认后，前端把原图和确认后的字段提交至 `POST /api/user/invoices`。
+5. Flask 使用生成的随机文件名将原图保存到 `instance/invoices/`，并把用户 ID、原文件名、存储文件名和发票字段写入 `user_invoice`。
+6. 前端调用 `GET /api/user/invoices` 获取当前用户的个人发票列表；下载原图时请求个人下载接口。
+7. 用户主动分享个人发票后，Flask 将其加入 `shared_invoice`；共享页面通过 `GET /api/invoices` 查看共享列表。
+
+OCR 当前支持 JPG、JPEG、PNG、WEBP、BMP；OCR 接口限制单文件不超过 12 MB。项目也允许部分非 OCR 类型用于共享上传，具体以后端 `invoices/routes.py` 的扩展名校验为准。
+
+## 页面和接口
+
+| 方法 | 接口 | 用途 |
+|---|---|---|
+| `POST` | `/api/invoices/recognize` | 上传图片并返回 OCR 识别结果 |
+| `POST` | `/api/user/invoices` | 保存用户确认后的发票字段和原图 |
+| `GET` | `/api/user/invoices` | 获取当前登录用户的个人发票 |
+| `GET` | `/api/user/invoices/<id>/file` | 下载个人发票原图 |
+| `POST` | `/api/user/invoices/<id>/share` | 将个人发票加入共享列表 |
+| `GET` | `/api/invoices` | 获取共享发票列表 |
+| `POST` | `/api/invoices` | 直接上传共享发票（兼容接口） |
+| `GET` | `/api/invoices/<id>/file` | 下载共享发票原图 |
+
+发票 API 需要 Flask 登录会话。浏览器不会自行传入发票所属用户 ID；后端从登录会话确定当前用户。
+
+## 数据保存位置
+
+- MySQL `login_user`：登录注册账户信息。
+- MySQL `user_invoice`：个人发票记录及 OCR 校对确认后的字段。列表查询按当前登录用户筛选。
+- MySQL `shared_invoice`：已分享发票的元信息和上传者信息。
+- `instance/invoices/`：原始发票图片文件。数据库通过随机生成的 `stored_name` 找到图片，并保留 `original_name` 供下载命名。
+- 浏览器 `localStorage`：部分演示性的报销单、文件夹和导入历史状态；这些状态尚未同步到 MySQL。
+
+图片目录由 Flask 应用工厂在 [__init__.py](__init__.py) 中设为项目内的 `instance/invoices/`，启动时会自动创建。该目录需要保留，删除其中的图片后，相应数据库记录仍在，但原图无法下载。
+
+## 构建前端
+
+在 `E:\app\frontend` 执行：
 
 ```powershell
-npm ci
 npm run build
 ```
 
-Vite 会先进行 TypeScript 检查，再把构建文件输出到 `app/static/vue/`。之后从 `app/` 目录启动 Flask：
-
-```powershell
-.\.venv\Scripts\python.exe run.py
-```
-
-访问 `http://127.0.0.1:5000/`。Flask 会提供 Vue 构建页面；`/register` 和 `/index` 分别进入注册页和工作台。
-
-## 页面与路由
-
-| 路径 | 页面 | 说明 |
-|---|---|---|
-| `/` | 登录 | 登录表单由 Flask 处理 |
-| `/register` | 注册 | 注册表单由 Flask 处理 |
-| `/index` | 发票工作台 | Vue 工作台界面及本地演示交互 |
-
-## 数据与配置
-
-- 登录与注册通过 MySQL 的 `login_user` 表读写账户信息。项目没有提供数据库建表迁移脚本；首次运行前需要自行创建该表。
-- 个人发票夹、文件夹、回收站和报销单演示数据保存在当前浏览器的 `localStorage`，清理浏览器站点数据会移除这些记录。
-- 共享发票的字段保存在 MySQL 的 `shared_invoice` 表中；首次访问共享发票接口时会自动创建该表。原始文件保存在 `instance/shared-invoices/`，可用 `INVOICE_UPLOAD_FOLDER` 指定其他持久化目录。
-- 登录使用 Flask session。部署时应设置稳定且私密的 `FLASK_SECRET_KEY`，并确保所有 Flask worker 使用同一个值。
-- 当前工作台交互仍有一层原生 JavaScript 兼容代码，位于 `frontend/src/legacy/`；页面模板和样式已纳入 Vue 项目。
-- 数据库连接参数目前写在 `common/database.py`。本地使用时请按实际环境修改；不要将真实密码提交到公开仓库。
+该命令先执行 Vue/TypeScript 类型检查，再由 Vite 构建，输出到 `E:\app\static\vue`。Flask 从该目录提供页面和静态资源。
