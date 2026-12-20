@@ -5,7 +5,7 @@ import mimetypes
 from pathlib import Path
 import uuid
 
-from flask import Blueprint, current_app, jsonify, request, send_from_directory, session, url_for
+from flask import Blueprint, current_app, g, jsonify, request, send_from_directory, session, url_for
 
 from app.common.database import con_my_sql
 from app.invoices.ocr import recognize_invoice_fields
@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS shared_invoice (
 CREATE_USER_INVOICE_TABLE = """
 CREATE TABLE IF NOT EXISTS user_invoice (
   id CHAR(32) PRIMARY KEY,
-  owner_user_id INT NOT NULL,
+  owner_user_id BIGINT UNSIGNED NOT NULL,
   original_name VARCHAR(255) NOT NULL,
   stored_name VARCHAR(64) NOT NULL UNIQUE,
   mime_type VARCHAR(127) NOT NULL,
@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS user_invoice (
   uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_user_invoice_owner_uploaded (owner_user_id, uploaded_at),
   CONSTRAINT fk_user_invoice_owner FOREIGN KEY (owner_user_id)
-    REFERENCES login_user(id) ON DELETE CASCADE
+    REFERENCES `user`(user_id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
 """
 
@@ -80,20 +80,34 @@ def _ensure_user_invoice_table():
 
 
 def _current_user_id():
+    if getattr(g, "current_user_id", None) is not None:
+        return g.current_user_id
+    user_id = session.get("user_id")
+    if not isinstance(user_id, int) or user_id <= 0:
+        raise LookupError("当前登录用户不存在")
     rows = _query(
-        "SELECT id FROM login_user WHERE username = %s",
-        (session["username"],),
+        "SELECT user_id FROM `user` WHERE user_id = %s AND account_status = 'ACTIVE'",
+        (user_id,),
     )
     if not isinstance(rows, list) or not rows:
         raise LookupError("当前登录用户不存在")
-    return rows[0]["id"]
+    g.current_user_id = int(rows[0]["user_id"])
+    return g.current_user_id
 
 
 def _login_required(handler):
     @wraps(handler)
     def wrapped(*args, **kwargs):
-        if not session.get("username"):
+        if not isinstance(session.get("user_id"), int):
             return jsonify({"error": "请先登录后查看共享发票"}), 401
+        try:
+            _current_user_id()
+        except LookupError:
+            session.clear()
+            return jsonify({"error": "登录状态已失效，请重新登录。"}), 401
+        except Exception:
+            current_app.logger.exception("Could not verify the current user")
+            return jsonify({"error": "暂时无法确认当前用户，请稍后重试。"}), 503
         return handler(*args, **kwargs)
 
     return wrapped

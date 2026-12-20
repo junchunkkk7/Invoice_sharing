@@ -1,0 +1,333 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" modified="2026-11-25T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+  <diagram id="usecase_overview" name="用例总览">
+    <mxGraphModel dx="1900" dy="1080" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1900" pageHeight="1080" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="项目内发票共享平台｜UML 用例图" style="text;html=1;align=left;verticalAlign=middle;fontColor=#17324A;fontSize=26;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="28" y="22" width="1844" height="44" />
+        </mxCell>
+        <mxCell id="subtitle" value="参与者与主要业务目标｜实线表示参与关系；虚线箭头表示用例间依赖。" style="text;html=1;align=left;verticalAlign=middle;fontColor=#607987;fontSize=13;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="30" y="67" width="1840" height="26" />
+        </mxCell>
+        <mxCell id="system_boundary" value="项目内发票共享平台" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#527C8C;strokeWidth=2;fontColor=#29465B;fontSize=18;fontStyle=1;align=left;verticalAlign=top;spacingTop=12;spacingLeft=16;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="220" y="115" width="1460" height="925" />
+        </mxCell>
+        <mxCell id="overview_user" value="普通用户" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;strokeColor=#29465B;fillColor=#FFFFFF;fontColor=#17324A;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="45" y="500" width="74" height="105" />
+        </mxCell>
+        <mxCell id="overview_admin" value="管理员" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;strokeColor=#29465B;fillColor=#FFFFFF;fontColor=#17324A;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="1780" y="500" width="74" height="105" />
+        </mxCell>
+        <mxCell id="ov_apply" value="申请开通账号" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="475" y="155" width="330" height="88" />
+        </mxCell>
+        <mxCell id="a_ov_apply" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="overview_user" target="ov_apply">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ov_upload" value="提交发票至共享池" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="475" y="292" width="330" height="88" />
+        </mxCell>
+        <mxCell id="a_ov_upload" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="overview_user" target="ov_upload">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ov_browse" value="浏览与筛选共享发票" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="475" y="429" width="330" height="88" />
+        </mxCell>
+        <mxCell id="a_ov_browse" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="overview_user" target="ov_browse">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ov_redeem" value="请求匹配并兑换发票" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="475" y="566" width="330" height="88" />
+        </mxCell>
+        <mxCell id="a_ov_redeem" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="overview_user" target="ov_redeem">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ov_points" value="查看积分与记录 / 申请积分" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="475" y="703" width="330" height="88" />
+        </mxCell>
+        <mxCell id="a_ov_points" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="overview_user" target="ov_points">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ov_message" value="查看站内消息" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="475" y="840" width="330" height="88" />
+        </mxCell>
+        <mxCell id="a_ov_message" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="overview_user" target="ov_message">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ov_account_admin" value="审批账号与管理账号状态" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="1090" y="135" width="400" height="82" />
+        </mxCell>
+        <mxCell id="a_ov_account_admin" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="overview_admin" target="ov_account_admin">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ov_user_info" value="查看用户与积分记录" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="1090" y="254" width="400" height="82" />
+        </mxCell>
+        <mxCell id="a_ov_user_info" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="overview_admin" target="ov_user_info">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ov_points_adjust" value="调整用户积分" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="1090" y="373" width="400" height="82" />
+        </mxCell>
+        <mxCell id="a_ov_points_adjust" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="overview_admin" target="ov_points_adjust">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ov_invoice_admin" value="审核与管理发票" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="1090" y="492" width="400" height="82" />
+        </mxCell>
+        <mxCell id="a_ov_invoice_admin" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="overview_admin" target="ov_invoice_admin">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ov_points_request" value="审批积分申请" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="1090" y="611" width="400" height="82" />
+        </mxCell>
+        <mxCell id="a_ov_points_request" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="overview_admin" target="ov_points_request">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ov_revoke" value="撤销发票兑换" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="1090" y="730" width="400" height="82" />
+        </mxCell>
+        <mxCell id="a_ov_revoke" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="overview_admin" target="ov_revoke">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ov_admin_message" value="查看提醒与操作记录" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="1090" y="849" width="400" height="82" />
+        </mxCell>
+        <mxCell id="a_ov_admin_message" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="overview_admin" target="ov_admin_message">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="legend" value="UML 关系说明：关联表示参与；«include» 表示每次执行的包含行为；«extend» 表示条件满足时执行的扩展行为。" style="text;html=1;align=left;verticalAlign=middle;fontColor=#607987;fontSize=13;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="245" y="1045" width="1400" height="26" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="usecase_user" name="用户端用例">
+    <mxGraphModel dx="1660" dy="1830" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1660" pageHeight="1830" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="项目内发票共享平台｜UML 用例图" style="text;html=1;align=left;verticalAlign=middle;fontColor=#17324A;fontSize=26;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="28" y="22" width="1604" height="44" />
+        </mxCell>
+        <mxCell id="subtitle" value="用户端｜OCR 作为平台内部能力；条件扩展标注在关系上。" style="text;html=1;align=left;verticalAlign=middle;fontColor=#607987;fontSize=13;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="30" y="67" width="1600" height="26" />
+        </mxCell>
+        <mxCell id="system_boundary" value="项目内发票共享平台" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#527C8C;strokeWidth=2;fontColor=#29465B;fontSize=18;fontStyle=1;align=left;verticalAlign=top;spacingTop=12;spacingLeft=16;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="230" y="115" width="1380" height="1680" />
+        </mxCell>
+        <mxCell id="user_actor" value="普通用户" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;strokeColor=#29465B;fillColor=#FFFFFF;fontColor=#17324A;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="55" y="870" width="74" height="105" />
+        </mxCell>
+        <mxCell id="u_apply" value="申请开通账号" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="365" y="135" width="385" height="88" />
+        </mxCell>
+        <mxCell id="a_u_apply" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="user_actor" target="u_apply">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="u_upload" value="上传并提交发票" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="365" y="300" width="385" height="88" />
+        </mxCell>
+        <mxCell id="a_u_upload" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="user_actor" target="u_upload">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="u_browse" value="浏览共享池可用发票" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="365" y="465" width="385" height="88" />
+        </mxCell>
+        <mxCell id="a_u_browse" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="user_actor" target="u_browse">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="u_view_invoice" value="查看发票完整信息" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="365" y="630" width="385" height="88" />
+        </mxCell>
+        <mxCell id="a_u_view_invoice" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="user_actor" target="u_view_invoice">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="u_exchange_request" value="提交发票匹配请求" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="365" y="795" width="385" height="88" />
+        </mxCell>
+        <mxCell id="a_u_exchange_request" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="user_actor" target="u_exchange_request">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="u_confirm_exchange" value="确认兑换发票" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="365" y="960" width="385" height="88" />
+        </mxCell>
+        <mxCell id="a_u_confirm_exchange" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="user_actor" target="u_confirm_exchange">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="u_view_points" value="查看积分余额与变动明细" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="365" y="1125" width="385" height="88" />
+        </mxCell>
+        <mxCell id="a_u_view_points" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="user_actor" target="u_view_points">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="u_request_points" value="申请积分" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="365" y="1290" width="385" height="88" />
+        </mxCell>
+        <mxCell id="a_u_request_points" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="user_actor" target="u_request_points">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="u_read_messages" value="查看站内消息" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="365" y="1455" width="385" height="88" />
+        </mxCell>
+        <mxCell id="a_u_read_messages" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="user_actor" target="u_read_messages">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="u_ocr" value="执行 OCR 识别&lt;br&gt;（含类别识别）" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="995" y="135" width="390" height="88" />
+        </mxCell>
+        <mxCell id="u_verify_ocr" value="核对识别结果并确认提交" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="995" y="300" width="390" height="88" />
+        </mxCell>
+        <mxCell id="u_manual_info" value="手动补充发票信息" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="995" y="465" width="390" height="88" />
+        </mxCell>
+        <mxCell id="u_filter" value="按类别、金额和日期筛选" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="995" y="630" width="390" height="88" />
+        </mxCell>
+        <mxCell id="u_match_lock" value="匹配发票并临时锁定" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="995" y="795" width="390" height="88" />
+        </mxCell>
+        <mxCell id="u_settle" value="扣减与发放兑换积分" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="995" y="960" width="390" height="88" />
+        </mxCell>
+        <mxCell id="r_u_ocr" value="«include»" style="endArrow=open;endFill=0;html=1;strokeColor=#547B96;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontColor=#375D78;fontSize=12;labelBackgroundColor=#FFFFFF;rounded=0;" parent="1" edge="1" source="u_upload" target="u_ocr">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="r_u_verify" value="«extend»&lt;br&gt;[OCR 识别成功]" style="endArrow=open;endFill=0;html=1;strokeColor=#9B7042;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontColor=#815A31;fontSize=12;labelBackgroundColor=#FFFFFF;rounded=0;" parent="1" edge="1" source="u_verify_ocr" target="u_upload">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="r_u_manual" value="«extend»&lt;br&gt;[OCR 无法识别]" style="endArrow=open;endFill=0;html=1;strokeColor=#9B7042;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontColor=#815A31;fontSize=12;labelBackgroundColor=#FFFFFF;rounded=0;" parent="1" edge="1" source="u_manual_info" target="u_upload">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="r_u_filter" value="«extend»&lt;br&gt;[用户设置筛选条件]" style="endArrow=open;endFill=0;html=1;strokeColor=#9B7042;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontColor=#815A31;fontSize=12;labelBackgroundColor=#FFFFFF;rounded=0;" parent="1" edge="1" source="u_filter" target="u_browse">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="r_u_match" value="«include»" style="endArrow=open;endFill=0;html=1;strokeColor=#547B96;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontColor=#375D78;fontSize=12;labelBackgroundColor=#FFFFFF;rounded=0;" parent="1" edge="1" source="u_exchange_request" target="u_match_lock">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="r_u_settle" value="«include»" style="endArrow=open;endFill=0;html=1;strokeColor=#547B96;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontColor=#375D78;fontSize=12;labelBackgroundColor=#FFFFFF;rounded=0;" parent="1" edge="1" source="u_confirm_exchange" target="u_settle">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="legend" value="UML 关系说明：关联为参与者与用例之间的实线；«include» 为必需行为；«extend» 为带条件的可选/分支行为。" style="text;html=1;align=left;verticalAlign=middle;fontColor=#607987;fontSize=13;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="250" y="1780" width="1350" height="28" />
+        </mxCell>
+        <mxCell id="user_rules_note" value="业务约束&lt;br&gt;• 单次最多上传 10 张、合计不超过 50 MB；文件最多保留 360 天。&lt;br&gt;• 组合金额达到请求额，超额不超过 300 元；优先张数最少，同张数时取总额最接近的组合。&lt;br&gt;• 匹配结果锁定发票，兑换完成或流程结束后释放。&lt;br&gt;• 兑换扣分、上传者得分均按 1 元 = 10 积分计算。" style="shape=note;whiteSpace=wrap;html=1;size=18;fillColor=#FFF7E5;strokeColor=#D5A85A;fontColor=#614B2D;fontSize=13;align=left;verticalAlign=top;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="995" y="1100" width="390" height="430" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="usecase_admin" name="管理端用例">
+    <mxGraphModel dx="1660" dy="2100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1660" pageHeight="2100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="项目内发票共享平台｜UML 用例图" style="text;html=1;align=left;verticalAlign=middle;fontColor=#17324A;fontSize=26;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="28" y="22" width="1604" height="44" />
+        </mxCell>
+        <mxCell id="subtitle" value="管理端｜驳回、删除、下架统一表达为移除发票；审批结果按条件扩展。" style="text;html=1;align=left;verticalAlign=middle;fontColor=#607987;fontSize=13;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="30" y="67" width="1600" height="26" />
+        </mxCell>
+        <mxCell id="system_boundary" value="项目内发票共享平台" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#527C8C;strokeWidth=2;fontColor=#29465B;fontSize=18;fontStyle=1;align=left;verticalAlign=top;spacingTop=12;spacingLeft=16;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="230" y="115" width="1380" height="1950" />
+        </mxCell>
+        <mxCell id="admin_actor" value="管理员" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;strokeColor=#29465B;fillColor=#FFFFFF;fontColor=#17324A;fontSize=15;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="55" y="990" width="74" height="105" />
+        </mxCell>
+        <mxCell id="a_approve_account" value="审批账号开通申请" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="355" y="140" width="430" height="90" />
+        </mxCell>
+        <mxCell id="link_a_approve_account" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="admin_actor" target="a_approve_account">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="a_manage_account" value="管理用户账号状态" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="355" y="318" width="430" height="90" />
+        </mxCell>
+        <mxCell id="link_a_manage_account" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="admin_actor" target="a_manage_account">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="a_view_user" value="查看用户账号与积分记录" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="355" y="496" width="430" height="90" />
+        </mxCell>
+        <mxCell id="link_a_view_user" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="admin_actor" target="a_view_user">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="a_adjust_points" value="手动调整用户积分" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="355" y="674" width="430" height="90" />
+        </mxCell>
+        <mxCell id="link_a_adjust_points" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="admin_actor" target="a_adjust_points">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="a_review_invoice" value="审核用户提交的发票" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="355" y="852" width="430" height="90" />
+        </mxCell>
+        <mxCell id="link_a_review_invoice" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="admin_actor" target="a_review_invoice">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="a_manage_invoice" value="管理共享池发票" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="355" y="1030" width="430" height="90" />
+        </mxCell>
+        <mxCell id="link_a_manage_invoice" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="admin_actor" target="a_manage_invoice">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="a_view_invoice" value="查看全部发票与兑换记录" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="355" y="1208" width="430" height="90" />
+        </mxCell>
+        <mxCell id="link_a_view_invoice" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="admin_actor" target="a_view_invoice">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="a_process_points" value="审批用户积分申请" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="355" y="1386" width="430" height="90" />
+        </mxCell>
+        <mxCell id="link_a_process_points" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="admin_actor" target="a_process_points">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="a_revoke_exchange" value="撤销已完成的发票兑换" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="355" y="1564" width="430" height="90" />
+        </mxCell>
+        <mxCell id="link_a_revoke_exchange" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="admin_actor" target="a_revoke_exchange">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="a_read_notices" value="查看站内提醒与管理操作记录" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="355" y="1742" width="430" height="90" />
+        </mxCell>
+        <mxCell id="link_a_read_notices" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#6C7E89;strokeWidth=1.3;rounded=0;" parent="1" edge="1" source="admin_actor" target="a_read_notices">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="a_remove_invoice" value="移除发票&lt;br&gt;（驳回 / 删除 / 下架）" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="970" y="318" width="430" height="92" />
+        </mxCell>
+        <mxCell id="a_approve_points" value="批准积分申请并增加积分" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="970" y="675" width="430" height="92" />
+        </mxCell>
+        <mxCell id="a_reject_points" value="驳回积分申请" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="970" y="850" width="430" height="92" />
+        </mxCell>
+        <mxCell id="a_reverse_points" value="退还兑换用户积分并回收&lt;br&gt;上传者所得积分" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#527C8C;strokeWidth=1.5;fontColor=#17324A;fontSize=15;align=center;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="970" y="1260" width="430" height="92" />
+        </mxCell>
+        <mxCell id="r_a_remove" value="«extend»&lt;br&gt;[决定移除]" style="endArrow=open;endFill=0;html=1;strokeColor=#9B7042;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontColor=#815A31;fontSize=12;labelBackgroundColor=#FFFFFF;rounded=0;" parent="1" edge="1" source="a_remove_invoice" target="a_manage_invoice">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="r_a_approve_points" value="«extend»&lt;br&gt;[批准]" style="endArrow=open;endFill=0;html=1;strokeColor=#9B7042;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontColor=#815A31;fontSize=12;labelBackgroundColor=#FFFFFF;rounded=0;" parent="1" edge="1" source="a_approve_points" target="a_process_points">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="r_a_reject_points" value="«extend»&lt;br&gt;[驳回]" style="endArrow=open;endFill=0;html=1;strokeColor=#9B7042;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontColor=#815A31;fontSize=12;labelBackgroundColor=#FFFFFF;rounded=0;" parent="1" edge="1" source="a_reject_points" target="a_process_points">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="r_a_reverse_points" value="«include»" style="endArrow=open;endFill=0;html=1;strokeColor=#547B96;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontColor=#375D78;fontSize=12;labelBackgroundColor=#FFFFFF;rounded=0;" parent="1" edge="1" source="a_revoke_exchange" target="a_reverse_points">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="legend" value="UML 关系说明：关联为参与者与用例之间的实线；«include» 为必需行为；«extend» 为带条件的可选/分支行为。" style="text;html=1;align=left;verticalAlign=middle;fontColor=#607987;fontSize=13;" parent="1" vertex="1">
+          <mxGeometry as="geometry" relative="0" x="250" y="2070" width="1350" height="28" />
+        </mxCell>
+        <mxCell id="admin_rules_note" value="撤销兑换&lt;br&gt;退还兑换用户本次扣除的积分，并回收上传者本次所得积分。若上传者余额不足，允许积分变为负数。操作需记录发票、双方用户、管理员、时间和原因。" style="shape=note;whiteSpace=wrap;html=1;size=18;fillColor=#FFF7E5;strokeColor=#D5A85A;fontColor=#614B2D;fontSize=13;align=left;verticalAlign=top;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="970" y="1460" width="430" height="245" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
