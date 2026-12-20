@@ -236,10 +236,13 @@ async function processFile(i, files) {
     }
   };
 }
-// 工作台页面与独立路径一一对应：/index 以及 /index/<page>。
+// 工作台页面与独立路径一一对应：/index/all、/index/reimburse、/index/unlinked 等。
 const workspacePages = {
+  all: "all_invoice",
   all_invoice: "all_invoice",
   reimburse: "reimburse",
+  unlinked: "unlinked",
+  linked: "linked",
   projectshare: "projectShare",
   verify: "verify",
   mail: "mail",
@@ -250,7 +253,7 @@ const workspacePages = {
 };
 function workspacePath(id = "all_invoice") {
   const pageId = !id || id === "workspace" ? "all_invoice" : id;
-  return pageId === "all_invoice" ? "/index" : `/index/${pageId}`;
+  return pageId === "all_invoice" ? "/index/all" : `/index/${pageId}`;
 }
 function pageFromPath(pathname = location.pathname) {
   const segment = (pathname.split("/")[2] || "").toLowerCase();
@@ -258,17 +261,24 @@ function pageFromPath(pathname = location.pathname) {
 }
 function showPage(id = "all_invoice") {
   let pageId = !id || id === "workspace" ? "all_invoice" : id;
-  const pageView = pageId === "all_invoice" ? null : document.getElementById(pageId);
-  if (pageId !== "all_invoice" && !pageView?.classList.contains("page-view")) {
+  let isScopePage = pageId === "unlinked" || pageId === "linked";
+  let isWorkspace = pageId === "all_invoice" || isScopePage;
+  const pageView = isWorkspace ? null : document.getElementById(pageId);
+  if (!isWorkspace && !pageView?.classList.contains("page-view")) {
     pageId = "all_invoice";
+    isScopePage = false;
+    isWorkspace = true;
   }
 
-  $(".workspace").style.display = pageId === "all_invoice" ? "block" : "none";
+  $(".workspace").style.display = isWorkspace ? "block" : "none";
   $$(".sidebar .nav-item").forEach((link) => {
-    const active = link.dataset.scope
-      ? pageId === "all_invoice" && link.dataset.scope === activeScope &&
-        (activeScope !== "folder" || link.dataset.folder === activeFolder)
-      : link.getAttribute("href") === workspacePath(pageId);
+    const scope = link.dataset.scope;
+    let active = false;
+    if (scope === "all") active = pageId === "all_invoice" && activeScope === "all";
+    else if (scope === "unlinked" || scope === "linked") active = pageId === scope;
+    else if (scope === "folder") {
+      active = pageId === "all_invoice" && activeScope === "folder" && link.dataset.folder === activeFolder;
+    } else active = link.getAttribute("href") === workspacePath(pageId);
     link.classList.toggle("active", active);
   });
   $$(".page-view").forEach((page) =>
@@ -279,8 +289,19 @@ function showPage(id = "all_invoice") {
 
 function showPageById(id) {
   const pageId = showPage(id);
+  if (pageId === "unlinked" || pageId === "linked") {
+    if (activeScope !== pageId || activeFolder) setScope(pageId);
+  } else if (pageId === "all_invoice" && activeScope !== "all" && activeScope !== "folder") {
+    setScope("all");
+  }
   if (pageId === "projectShare") {
     document.dispatchEvent(new Event("shared-invoices:open"));
+  }
+  if (pageId === "reimburse") {
+    const modal = $("#claimCreateModal");
+    if (modal && !modal.hidden) {
+      requestAnimationFrame(() => $("#reimburseName")?.focus());
+    }
   }
 }
 
@@ -342,112 +363,264 @@ function renderTrash() {
     };
   });
 }
-function renderClaims() {
-  if (!$("#reimburseOutput")) return;
-  const pending = invoices.filter((x) => x.status !== "linked"),
-    linked = invoices.filter((x) => x.status === "linked"),
-    pendingAmount = pending.reduce((s, x) => s + Number(x.amount || 0), 0);
-  $("#reimburseClaimTotal").textContent = String(claims.length).padStart(
-    2,
-    "0",
-  );
-  $("#reimbursePendingTotal").textContent = String(pending.length).padStart(
-    2,
-    "0",
-  );
-  $("#reimburseLinkedTotal").textContent = String(linked.length).padStart(
-    2,
-    "0",
-  );
-  $("#heroPendingCount").textContent = String(pending.length).padStart(2, "0");
-  $("#reimburseAmount").textContent = "¥" + pendingAmount.toFixed(2);
-  $("#reimburseRecordBadge").textContent = claims.length;
-  $("#reimburseOutput").innerHTML = claims.length
-    ? '<div class="claim-output-toolbar"><span>共 ' +
-      claims.length +
-      " 份报销单</span><span>已归档 " +
-      linked.length +
-      " 张发票</span></div>" +
-      claims
-        .map((c) => {
-          const total = c.items.reduce((s, x) => s + Number(x.amount || 0), 0);
-          return (
-            '<article class="claim-card reimbursement-claim-card" data-claim-id="' +
-            esc(c.id) +
-            '" data-claim-amount="' +
-            total.toFixed(2) +
-            '" data-claim-count="' +
-            c.items.length +
-            '" data-claim-created="' +
-            esc(c.created) +
-            '"><div class="claim-header"><div class="claim-mark">▤</div><div class="claim-title"><h3>' +
-            esc(c.name) +
-            "</h3><small>" +
-            esc(c.created) +
-            ' 创建</small></div><div class="claim-card-total"><div><b>¥' +
-            total.toFixed(2) +
-            '</b><small>报销单金额</small></div></div><div class="claim-count"><b>' +
-            String(c.items.length).padStart(2, "0") +
-            ' <i>张</i></b><small><span class="claim-state">已归档</span></small></div><div class="claim-actions"><button type="button" class="claim-expand" aria-expanded="false">查看明细</button><button type="button" class="claim-export" data-claim-export="' +
-            esc(c.id) +
-            '">导出</button></div></div><div class="claim-items">' +
-            c.items
-              .map(
-                (x) =>
-                  '<div class="claim-invoice-line"><i>▤</i><span><b>' +
-                  esc(x.seller || x.name || "未命名发票") +
-                  "</b><small>" +
-                  esc(x.date || "待补日期") +
-                  "　·　" +
-                  esc(x.category || "未分类") +
-                  '</small></span><span class="claim-goods">' +
-                  esc(x.goods || "待补充内容") +
-                  "</span><strong>¥" +
-                  Number(x.amount || 0).toFixed(2) +
-                  "</strong></div>",
-              )
-              .join("") +
-            "</div></article>"
-          );
-        })
-        .join("")
-    : '<div class="claim-empty"><div class="claim-empty-art"><span>▤</span><i>✓</i></div><b>还没有报销单</b><small>先选择待报销发票，再建立报销归档记录。</small><button type="button" id="claimSelectEmpty">选择待报销发票　↗</button></div>';
-  $$("[data-claim-export]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        let c = claims.find((x) => x.id === b.dataset.claimExport);
-        downloadText(
-          c.name + "-汇总.csv",
-          [
-            ["报销单名称", "日期", "金额", "销售方", "货物服务", "分类"],
-            ...c.items.map((x) => [
-              c.name,
-              x.date,
-              x.amount,
-              x.seller,
-              x.goods,
-              x.category,
-            ]),
-          ]
-            .map((row) => row.map(csvCell).join(","))
-            .join("\r\n"),
-        );
-        toast("报销单汇总已下载");
-      }),
-  );
-  $$(".claim-expand").forEach(
-    (b) =>
-      (b.onclick = () => {
-        const card = b.closest(".reimbursement-claim-card"),
-          open = card.classList.toggle("expanded");
-        b.setAttribute("aria-expanded", String(open));
-        b.innerHTML = open ? "收起发票明细　⌃" : "查看发票明细　⌄";
-      }),
-  );
-  $("#claimSelectEmpty")?.addEventListener("click", () => {
-    navigateToPage("all_invoice");
-    setScope("unlinked");
+const CLAIM_PAGE_SIZE = 10;
+let claimPage = 1;
+const CLAIM_ARROW_LEFT =
+  '<svg viewBox="64 64 896 896" aria-hidden="true" focusable="false"><path d="M724 218.3V141c0-6.7-7.7-10.4-12.9-6.3L260.3 486.8a31.86 31.86 0 000 50.3l450.8 352.1c5.3 4.1 12.9.4 12.9-6.3v-77.3c0-4.9-2.3-9.6-6.1-12.6l-360-281 360-281.1c3.8-3 6.1-7.7 6.1-12.6z"></path></svg>';
+const CLAIM_ARROW_RIGHT =
+  '<svg viewBox="64 64 896 896" aria-hidden="true" focusable="false"><path d="M765.7 486.8L314.9 134.7A7.97 7.97 0 00302 141v77.3c0 4.9 2.3 9.6 6.1 12.6l360 281.1-360 281.1c-3.9 3-6.1 7.7-6.1 12.6V883c0 6.7 7.7 10.4 12.9 6.3l450.8-352.1a31.96 31.96 0 000-50.4z"></path></svg>';
+function parseClaimDay(value) {
+  const match = String(value || "").trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (!match) return null;
+  return { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
+}
+function formatClaimDate(value) {
+  const day = parseClaimDay(value);
+  return day ? `${day.year}年${day.month}月${day.day}日` : "日期待补";
+}
+function formatShortClaimDate(value) {
+  const day = parseClaimDay(value);
+  return day ? `${String(day.year).slice(2)}年${day.month}月${day.day}日` : "";
+}
+function formatClaimGroup(value) {
+  const day = parseClaimDay(value);
+  return day ? `${String(day.year).slice(2)}年${day.month}月归档` : "未归档";
+}
+function claimItemRange(claim) {
+  const dates = claim.items
+    .map((item) => String(item.date || "").trim())
+    .filter((date) => parseClaimDay(date))
+    .sort();
+  if (!dates.length) {
+    const fallback = formatShortClaimDate(claim.created) || "日期待补";
+    return `${fallback}-${fallback}`;
+  }
+  return `${formatShortClaimDate(dates[0])}-${formatShortClaimDate(dates[dates.length - 1])}`;
+}
+function defaultClaimName() {
+  const now = new Date();
+  return `报销单 ${now.getMonth() + 1}月${now.getDate()}日`;
+}
+function renderClaimPagination(total) {
+  const pagination = $("#claimPagination");
+  if (!pagination) return;
+  const pageCount = Math.max(1, Math.ceil(total / CLAIM_PAGE_SIZE));
+  if (claimPage > pageCount) claimPage = pageCount;
+  if (claimPage < 1) claimPage = 1;
+  const prevDisabled = total === 0 || claimPage <= 1;
+  const nextDisabled = total === 0 || claimPage >= pageCount;
+  let pages = "";
+  if (total === 0) {
+    pages =
+      '<li class="rb-page-item is-disabled" title="1"><button type="button" disabled aria-label="第 1 页">1</button></li>';
+  } else {
+    for (let page = 1; page <= pageCount; page += 1) {
+      const active = page === claimPage;
+      pages +=
+        `<li class="rb-page-item${active ? " is-active" : ""}" title="${page}"><button type="button" data-claim-page="${page}" aria-label="第 ${page} 页"${active ? ' aria-current="page"' : ""}>${page}</button></li>`;
+    }
+  }
+  pagination.innerHTML =
+    `<li class="rb-page-item rb-page-prev${prevDisabled ? " is-disabled" : ""}" title="上一页"><button type="button" class="rb-page-link" data-claim-page="${claimPage - 1}" aria-label="上一页"${prevDisabled ? " disabled" : ""}>${CLAIM_ARROW_LEFT}</button></li>` +
+    pages +
+    `<li class="rb-page-item rb-page-next${nextDisabled ? " is-disabled" : ""}" title="下一页"><button type="button" class="rb-page-link" data-claim-page="${claimPage + 1}" aria-label="下一页"${nextDisabled ? " disabled" : ""}>${CLAIM_ARROW_RIGHT}</button></li>`;
+  pagination.querySelectorAll("[data-claim-page]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const target = Number(button.dataset.claimPage);
+      if (!Number.isFinite(target)) return;
+      claimPage = Math.min(Math.max(1, target), pageCount);
+      renderClaims();
+      $("#reimburseOutput")?.scrollTo({ top: 0 });
+    });
   });
+}
+function claimRowHtml(claim) {
+  const total = claim.items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const count = claim.items.length;
+  const categories = [
+    ...new Set(
+      claim.items
+        .map((item) => String(item.category || "").trim())
+        .filter(Boolean),
+    ),
+  ];
+  const categoryText = categories.length ? categories.join("、") : "未分类";
+  const range = claimItemRange(claim);
+  const detailRows = claim.items
+    .map(
+      (item) =>
+        '<div class="claim-invoice-line"><span class="claim-invoice-main"><b>' +
+        esc(item.seller || item.name || "未命名发票") +
+        "</b><small>" +
+        esc(formatClaimDate(item.date)) +
+        " · " +
+        esc(item.category || "未分类") +
+        '</small></span><span class="claim-goods">' +
+        esc(item.goods || "待补充内容") +
+        "</span><strong>¥" +
+        Number(item.amount || 0).toFixed(2) +
+        "</strong></div>",
+    )
+    .join("");
+  return (
+    '<div class="claim-entry" data-claim-id="' +
+    esc(claim.id) +
+    '"><article class="claim-card reimbursement-claim-card" data-claim-id="' +
+    esc(claim.id) +
+    '" data-claim-amount="' +
+    total.toFixed(2) +
+    '" data-claim-count="' +
+    count +
+    '" data-claim-created="' +
+    esc(claim.created) +
+    '" role="row" tabindex="0" aria-expanded="false">' +
+    '<div class="rb-cell rb-cell-amount claim-cell-amount" role="cell"><span class="claim-amount">¥' +
+    total.toFixed(2) +
+    '</span><span class="claim-date">' +
+    esc(formatClaimDate(claim.created)) +
+    "</span></div>" +
+    '<div class="rb-cell rb-cell-name claim-cell-name" role="cell"><span class="claim-name">' +
+    esc(claim.name || "未命名报销单") +
+    '</span><span class="claim-meta">' +
+    count +
+    "个报销项目 " +
+    esc(range) +
+    "</span></div>" +
+    '<div class="rb-cell rb-cell-project claim-cell-project" role="cell"><span class="claim-projects">' +
+    esc(categoryText) +
+    "</span></div>" +
+    '<div class="rb-cell claim-cell-download" role="cell"><div class="claim-downloads"><button type="button" class="claim-download claim-download-excel" data-claim-download="excel" data-claim-id="' +
+    esc(claim.id) +
+    '" aria-label="导出 ' +
+    esc(claim.name || "报销单") +
+    ' Excel" title="导出 Excel"><span class="claim-dl-icon claim-dl-excel" aria-hidden="true"></span></button><button type="button" class="claim-download claim-download-pdf" data-claim-download="pdf" data-claim-id="' +
+    esc(claim.id) +
+    '" aria-label="下载 ' +
+    esc(claim.name || "报销单") +
+    ' PDF" title="下载 PDF"><span class="claim-dl-icon claim-dl-pdf" aria-hidden="true"></span></button></div></div>' +
+    '</article><div class="claim-items" hidden><div class="claim-detail-head">发票明细 <span>' +
+    count +
+    " 张</span></div>" +
+    detailRows +
+    "</div></div>"
+  );
+}
+async function downloadClaimFile(claimId, kind, button) {
+  const claim = claims.find((item) => item.id === claimId);
+  if (!claim) return;
+  const ids = claim.items.map((item) => item.id);
+  if (!ids.length) {
+    toast("报销单没有可下载的发票");
+    return;
+  }
+  if (!window.invoiceApi) {
+    toast("下载接口尚未初始化");
+    return;
+  }
+  button.disabled = true;
+  try {
+    if (kind === "excel") {
+      await window.invoiceApi.exportExcel(ids);
+      toast("Excel 已导出");
+    } else {
+      await window.invoiceApi.mergePdf(ids);
+      toast("PDF 已合并下载");
+    }
+  } catch (error) {
+    toast(error?.message || "下载失败");
+  } finally {
+    button.disabled = false;
+  }
+}
+function bindClaimRows(output) {
+  output.querySelectorAll(".claim-entry").forEach((entry) => {
+    const card = entry.querySelector(".claim-card");
+    const detail = entry.querySelector(".claim-items");
+    if (!card) return;
+    const toggle = (event) => {
+      if (event.target.closest?.("button, a")) return;
+      const open = !card.classList.contains("expanded");
+      card.classList.toggle("expanded", open);
+      card.setAttribute("aria-expanded", String(open));
+      if (detail) detail.hidden = !open;
+    };
+    card.addEventListener("click", toggle);
+    card.addEventListener("keydown", (event) => {
+      if (event.target !== card) return;
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        toggle(event);
+      }
+    });
+  });
+  output.querySelectorAll("[data-claim-download]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      downloadClaimFile(
+        button.dataset.claimId,
+        button.dataset.claimDownload,
+        button,
+      );
+    });
+  });
+}
+function renderClaims() {
+  const output = $("#reimburseOutput");
+  if (!output) return;
+  const empty = $("#reimburseEmpty");
+  const root = $("#reimburse");
+  const totalClaims = claims.length;
+  const pageCount = Math.max(1, Math.ceil(totalClaims / CLAIM_PAGE_SIZE));
+  if (claimPage > pageCount) claimPage = pageCount;
+  if (claimPage < 1) claimPage = 1;
+  renderClaimPagination(totalClaims);
+  root?.classList.toggle("is-empty", totalClaims === 0);
+  output.hidden = totalClaims === 0;
+  if (empty) empty.hidden = totalClaims !== 0;
+  if (!totalClaims) {
+    output.innerHTML = "";
+    return;
+  }
+  const pageClaims = claims.slice(
+    (claimPage - 1) * CLAIM_PAGE_SIZE,
+    claimPage * CLAIM_PAGE_SIZE,
+  );
+  const groups = [];
+  for (const claim of pageClaims) {
+    const label = formatClaimGroup(claim.created);
+    let group = groups[groups.length - 1];
+    if (!group || group.label !== label) {
+      group = { label, claims: [] };
+      groups.push(group);
+    }
+    group.claims.push(claim);
+  }
+  output.innerHTML = groups
+    .map(
+      (group) =>
+        '<div class="claim-group" role="row"><div class="claim-group-label" role="cell"><span>' +
+        esc(group.label) +
+        "</span></div></div>" +
+        group.claims.map(claimRowHtml).join(""),
+    )
+    .join("");
+  bindClaimRows(output);
+}
+function openClaimCreateModal() {
+  const modal = $("#claimCreateModal");
+  if (!modal || !selected.size) return;
+  const count = $("#claimCreateCount");
+  if (count) count.textContent = String(selected.size);
+  const input = $("#reimburseName");
+  if (input) input.value = defaultClaimName();
+  modal.hidden = false;
+  requestAnimationFrame(() => {
+    if (!modal.hidden) $("#reimburseName")?.focus();
+  });
+}
+function closeClaimCreateModal() {
+  const modal = $("#claimCreateModal");
+  if (modal) modal.hidden = true;
 }
 function renderHistory() {
   $("#historyList").innerHTML = importHistory.length
@@ -508,7 +681,6 @@ $("#projectShareNav").onclick = (event) => {
 $("#connectMail").onclick = () =>
   confirm("演示原型不会读取邮箱内容。确定查看模拟授权状态？") &&
   toast("演示状态：未连接邮箱");
-syncPageFromLocation();
 $$("[data-action]").forEach((b) => {
   const key =
     b.dataset.action === "upload"
@@ -522,7 +694,7 @@ $$("[data-action]").forEach((b) => {
 const invoiceIcon = (name) => {
   const paths = {
     folder: '<path d="M3 6.5h7l2 2h9v10H3z"/><path d="M3 9h18"/>',
-    all: '<path d="M4 5h16v14H4z"/><path d="M7 9h10M7 12h10M7 15h7"/>',
+    all: '<path fill="currentColor" stroke="none" d="M22.9688 10.3725C22.8295 10.1795 22.6464 10.0224 22.4345 9.91416C22.2226 9.80592 21.988 9.74965 21.75 9.75H20.25V8.25C20.25 7.85218 20.092 7.47064 19.8107 7.18934C19.5294 6.90804 19.1478 6.75 18.75 6.75H12.2503L9.65063 4.8C9.39054 4.60611 9.07503 4.50094 8.75062 4.5H3.75C3.35218 4.5 2.97064 4.65804 2.68934 4.93934C2.40804 5.22064 2.25 5.60218 2.25 6V19.5C2.25 19.6989 2.32902 19.8897 2.46967 20.0303C2.61032 20.171 2.80109 20.25 3 20.25H19.7906C19.948 20.25 20.1015 20.2005 20.2292 20.1085C20.3569 20.0164 20.4524 19.8865 20.5022 19.7372L23.1731 11.7244C23.2482 11.4989 23.2689 11.2589 23.2334 11.0239C23.1978 10.7889 23.1072 10.5657 22.9688 10.3725ZM8.75062 6L11.3503 7.95C11.6103 8.14401 11.9259 8.2492 12.2503 8.25H18.75V9.75H6.54094C6.2261 9.74998 5.91924 9.84902 5.66382 10.0331C5.4084 10.2172 5.21738 10.4769 5.11781 10.7756L3.75 14.8781V6H8.75062ZM19.2506 18.75H4.04062L6.54094 11.25H21.75L19.2506 18.75Z"/>',
     claim: '<path d="M6 3.5h12v17l-6-3-6 3z"/><path d="M9 8h6M9 11h6"/>',
     pending: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
     linked: '<circle cx="12" cy="12" r="8.5"/><path d="m8 12 2.5 2.5L16 9"/>',
@@ -555,12 +727,15 @@ const setScope = (scope, id = "") => {
 };
 async function createClaimFromSelection() {
   if (!selected.size) return toast("请先在发票列表勾选待报销发票");
-  const name = $("#reimburseName").value.trim() || "报销单 " + new Date().toLocaleDateString("zh-CN");
+  const input = $("#reimburseName");
+  const name = (input?.value || "").trim() || defaultClaimName();
   $("#makeReimburse").disabled = true;
   try {
     await window.invoiceApi.claim([...selected], name);
     selected.clear();
-    $("#reimburseName").value = "";
+    if (input) input.value = "";
+    closeClaimCreateModal();
+    claimPage = 1;
     await loadUserInvoices();
     toast("已创建「" + name + "」");
   } catch (error) {
@@ -588,7 +763,10 @@ function render(error = "") {
     invoices: [...invoices], folders, activeScope, activeFolder, error,
     upload: uploadModal, refresh: loadUserInvoices, toast,
     select: (ids) => { selected = new Set(ids); },
-    claim: () => navigateToPage("reimburse"),
+    claim: () => {
+      navigateToPage("reimburse");
+      openClaimCreateModal();
+    },
   });
   renderTrash();
   renderHistory();
@@ -762,8 +940,8 @@ function renderFolders() {
     .map(
       (f) =>
         '<div class="folder-row"><a class="nav-item ' +
-        (location.pathname === "/index" && activeScope === "folder" && activeFolder === f.id ? "active" : "") +
-        '" href="/index" data-folder="' +
+        (pageFromPath() === "all_invoice" && activeScope === "folder" && activeFolder === f.id ? "active" : "") +
+        '" href="/index/all" data-folder="' +
         esc(f.id) +
         '" data-scope="folder"><i class="nav-icon" data-custom-icon="' +
         (folderIcons[f.icon] ? f.icon : "folder") +
@@ -800,6 +978,20 @@ function newFolder() {
   openFolderDialog();
 }
 $("#makeReimburse").onclick = createClaimFromSelection;
+$("#reimburseName")?.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    $("#makeReimburse")?.click();
+  }
+});
+$("#cancelClaimCreate")?.addEventListener("click", closeClaimCreateModal);
+$("#claimCreateModal")?.addEventListener("click", (event) => {
+  if (event.target.id === "claimCreateModal") closeClaimCreateModal();
+});
+document.addEventListener("keydown", (event) => {
+  const modal = $("#claimCreateModal");
+  if (event.key === "Escape" && modal && !modal.hidden) closeClaimCreateModal();
+});
 $("#verifyBtn").onclick = () => {
   const number = $("#verifyNumber").value.trim(),
     date = $("#verifyDate").value.trim(),
@@ -835,11 +1027,16 @@ document.addEventListener("click", (event) => {
   const scopeLink = event.target.closest?.("[data-scope]");
   if (scopeLink) {
     event.preventDefault();
+    const scope = scopeLink.dataset.scope;
+    if (scope === "unlinked" || scope === "linked") {
+      navigateToPage(scope);
+      return;
+    }
     navigateToPage("all_invoice");
-    setScope(scopeLink.dataset.scope, scopeLink.dataset.folder || "");
+    setScope(scope, scopeLink.dataset.folder || "");
     return;
   }
-  // 工作台内部链接（/index、/index/<page>）交给前端路由，不整页刷新。
+  // 工作台内部链接（/index/all、/index/<page>）交给前端路由，不整页刷新。
   if (
     event.defaultPrevented ||
     event.button !== 0 ||
@@ -853,7 +1050,9 @@ document.addEventListener("click", (event) => {
   const link = event.target.closest?.('a[href^="/index"]');
   if (!link || link.target === "_blank") return;
   event.preventDefault();
-  navigateToPage(pageFromPath(link.getAttribute("href")));
+  const targetPage = pageFromPath(link.getAttribute("href"));
+  navigateToPage(targetPage);
+  if (targetPage === "all_invoice") setScope("all");
 });
 $$(".nav-icon").forEach((el) => {
   el.innerHTML = invoiceIcon(el.dataset.navIcon || "folder");
@@ -881,4 +1080,5 @@ document.querySelector(".sidebar").addEventListener("click", (event) => {
   if (event.target.closest("a, [data-action]")) $(".sidebar").classList.remove("open");
   if (!event.target.closest("#addMenu")) $("#addDropdown").classList.remove("open");
 });
+syncPageFromLocation();
 loadUserInvoices();

@@ -65,6 +65,7 @@ export interface UserInvoice extends InvoiceMetadata {
 }
 
 export type ShareScope = 'selected' | 'all'
+export type RenameTemplate = 'date_seller_amount' | 'seller_date_amount' | 'number_seller' | 'category_date_amount'
 export interface Recipient { id: number; username: string }
 export interface SharedInvoice extends Pick<UserInvoice, 'id' | 'name' | 'file_url' | 'mime_type' | 'date'
   | 'amount' | 'seller' | 'buyer' | 'category' | 'goods' | 'invoice_number' | 'uploaded_at'> {
@@ -95,6 +96,37 @@ async function readResponse<T>(response: Response): Promise<T> {
 }
 
 const base = '/api/user/invoices'
+
+function filenameFromDisposition(disposition: string, fallback: string) {
+  const utf8 = disposition.match(/filename\*=UTF-8''([^;]+)/i)
+  if (utf8) {
+    try {
+      return decodeURIComponent((utf8[1] ?? '').trim())
+    } catch {
+      // 非标准编码时继续尝试普通 filename
+    }
+  }
+  const plain = disposition.match(/filename="?([^";]+)"?/i)
+  return plain ? (plain[1] ?? fallback).trim() : fallback
+}
+
+async function downloadFromPost(url: string, ids: string[], fallback: string) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  })
+  if (!response.ok) await readResponse<never>(response)
+  const blob = await response.blob()
+  const name = filenameFromDisposition(response.headers.get('Content-Disposition') || '', fallback)
+  const href = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = href
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(href), 30000)
+  return name
+}
 
 async function send<T>(url: string, method: string, data?: unknown) {
   const form = data instanceof FormData
@@ -144,6 +176,13 @@ export const invoiceApi = {
   restore: (id: string) => send(`${base}/${id}/restore`, 'POST'),
   move: (ids: string[], folder_id: string) => send(base + '/move', 'POST', { ids, folder_id }),
   claim: (ids: string[], name: string) => send('/api/user/claims', 'POST', { ids, name }),
+  batchCategory: (ids: string[], category: string) =>
+    send<{ updated: number }>(base + '/category', 'POST', { ids, category }),
+  batchDelete: (ids: string[]) => send<{ deleted: number }>(base + '/delete', 'POST', { ids }),
+  batchRename: (ids: string[], template: RenameTemplate) =>
+    send<{ updated: number; renamed: { id: string; name: string }[] }>(base + '/rename', 'POST', { ids, template }),
+  exportExcel: (ids: string[]) => downloadFromPost(base + '/export', ids, '发票导出.xlsx'),
+  mergePdf: (ids: string[]) => downloadFromPost(base + '/merge', ids, '合并发票.pdf'),
   saveFolder: (name: string, icon = 'folder', id?: string) =>
     send<{ folder: Folder }>(id ? `/api/user/folders/${id}` : '/api/user/folders', id ? 'PATCH' : 'POST', { name, icon }),
   deleteFolder: (id: string) => send(`/api/user/folders/${id}`, 'DELETE'),

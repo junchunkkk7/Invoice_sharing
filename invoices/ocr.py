@@ -98,6 +98,7 @@ def _read_header(image_bytes, lines, height):
     # A red stamp can split the heading or hide it from text detection.
     # Read the central line directly without running detection a second time.
     try:
+        from PIL import Image
         with Image.open(BytesIO(image_bytes)) as image:
             w, h = image.size
             if w > h:

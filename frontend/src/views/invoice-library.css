@@ -196,22 +196,177 @@
 .il .il-empty button:hover { text-decoration: underline; }
 .il .il-empty button#emptyAdd { margin-top: 14px; height: 34px; padding: 0 16px; border: 1px solid #d9d9d9; border-radius: 6px; background: #fff; color: #1d1f23; font-size: 13px; font-weight: 400; box-shadow: 0 2px 0 #00000005; }
 .il .il-empty button#emptyAdd:hover { border-color: #bfbfbf; text-decoration: none; }
+.il .il-confirm button, .il .il-add-item { border: 1px solid #d3d9e3; border-radius: 7px; padding: 8px 14px; }
 .il-batch {
   position: sticky;
   bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: stretch;
+  padding: 0 10px 0 14px;
+  background: #fff;
+  border-top: 1px solid #e5e5e5;
+  box-shadow: 0 -4px 16px #00000008;
+}
+.il-batch-status {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-  padding: 16px;
-  background: #fff;
-  border-top: 1px solid #e8e9ec;
-  box-shadow: 0 -4px 16px #00000009;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 0 16px 0 4px;
+  margin-right: 6px;
+  border-right: 1px solid #f0f0f0;
+  color: #616161;
+  font-size: 14px;
+  white-space: nowrap;
 }
-.il-batch select { width: auto; max-width: 150px; }
-.il .il-batch button, .il .il-confirm button, .il .il-add-item { border: 1px solid #d3d9e3; border-radius: 7px; padding: 8px 14px; }
-.il-batch button:hover, .il-actions :is(button,a):hover { background: #fff7e8; }
+.il-batch-status b { color: var(--accent); font-weight: 600; }
+.il-batch-actions {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: clamp(0px, 1.2vw, 14px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.il-batch-actions::-webkit-scrollbar { display: none; }
+.il .il-batch-item {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-width: 78px;
+  height: 70px;
+  padding: 6px 8px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #616161;
+  font-size: 14px;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.il .il-batch-item:hover:not(:disabled) { background: #faf7f2; color: #2b2f36; }
+.il .il-batch-item svg { width: 23px; height: 23px; opacity: .88; }
+.il .il-batch-item.accent svg { color: var(--accent); opacity: 1; }
+.il .il-batch-item .batch-icon-excel { color: #1fa463; opacity: 1; }
+.il .il-batch-item .batch-icon-pdf { color: #e5483f; opacity: 1; }
+.il .il-batch-item.cancel { color: #8a919c; }
+.il .il-batch-item.cancel:hover:not(:disabled) { color: #c94f3d; background: #fff5f2; }
+.il .il-batch-item:disabled { cursor: not-allowed; }
+.il-more-wrap { position: relative; display: flex; align-items: stretch; }
+.il .il-more-menu {
+  position: fixed;
+  z-index: 30;
+  width: 168px;
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  padding: 6px 0;
+  border: 1px solid #f0f0f0;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 32px #1c253229, 0 3px 8px #1c25320d;
+}
+.il .il-more-menu > button, .il .il-more-folders button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: #3b4047;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.il .il-more-menu > button:hover { background: #faf7f2; color: var(--accent); }
+.il .il-more-menu button svg { width: 18px; height: 18px; color: #8a919c; }
+.il .il-more-menu > button:hover svg { color: inherit; }
+.il .il-more-menu .il-more-chevron { width: 16px; height: 16px; margin-left: auto; transition: transform .15s; }
+.il .il-more-menu > button[aria-expanded="true"] .il-more-chevron { transform: rotate(180deg); }
+.il-more-folders {
+  max-height: 190px;
+  padding: 4px 0;
+  border-block: 1px solid #f0f0f0;
+  background: #fafafa;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.il .il-more-folders button { padding: 8px 16px 8px 24px; color: #59606a; font-size: 13px; }
+.il .il-more-folders button:hover { background: #fff3e3; color: var(--accent); }
+.il .il-more-folders button svg { width: 16px; height: 16px; color: #9aa1ab; }
+.il .il-more-folders > span { display: block; padding: 7px 16px 7px 24px; color: #a2a8b0; font-size: 12px; }
+.il .il-batch-dialog {
+  width: min(500px, calc(100vw - 32px));
+  max-height: min(82vh, 720px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #eef0f2;
+  border-radius: 14px;
+  background: #fff;
+  color: #1d1f23;
+  font: 14px/1.6 "Segoe UI", "Microsoft YaHei", sans-serif;
+  box-shadow: 0 24px 60px #10141a33;
+  overflow: hidden;
+}
+.il .il-batch-dialog[open] { display: flex; flex-direction: column; }
+.il .il-batch-dialog::backdrop { background: #10141a66; }
+.il .il-bd-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px 12px; }
+.il .il-bd-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.il .il-bd-close { width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #959ba3; font-size: 24px; line-height: 1; cursor: pointer; }
+.il .il-bd-close:hover { background: #f5f6f8; color: #333; }
+.il .il-bd-body { padding: 0 22px 16px; overflow-y: auto; }
+.il .il-bd-body > p { margin: 0 0 14px; color: #5e6670; }
+.il .il-bd-body > p b { color: #1d1f23; }
+.il .il-bd-field { display: grid; gap: 7px; color: #4b525b; font-size: 13px; font-weight: 600; }
+.il .il-batch-dialog select { width: 100%; }
+.il .il-rename-preview { margin-top: 14px; padding: 12px 14px; border: 1px solid #eef0f2; border-radius: 10px; background: #fafbfc; color: #646c76; font-size: 12px; }
+.il .il-rename-preview > span { display: block; margin-bottom: 8px; color: #4b525b; font-weight: 600; }
+.il .il-rename-preview ul { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.il .il-rename-preview li { min-width: 0; }
+.il .il-rename-preview li b { display: block; color: #2a3038; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.il .il-rename-preview li small { display: block; color: #8d959f; overflow-wrap: anywhere; }
+.il-bd-error { margin: 12px 0 0; color: #c9432f; font-size: 13px; }
+.il .il-bd-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px 18px; border-top: 1px solid #f0f0f0; }
+.il .il-bd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 92px;
+  height: 38px;
+  padding: 0 20px;
+  border: 1px solid #d3d9e3;
+  border-radius: 8px;
+  background: #fff;
+  color: #333;
+  font-size: 14px;
+  cursor: pointer;
+}
+.il .il-bd-btn:hover:not(:disabled) { background: #fafafa; }
+.il .il-bd-btn.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+.il .il-bd-btn.primary:hover:not(:disabled) { background: #c65f00; border-color: #c65f00; }
+.il .il-bd-btn.danger { border-color: #c9432f; background: #c9432f; color: #fff; }
+.il .il-bd-btn.danger:hover:not(:disabled) { background: #b23927; border-color: #b23927; }
+.il .il-bd-btn:disabled { opacity: .55; cursor: not-allowed; }
+.il-confirm-dialog { width: min(420px, calc(100vw - 32px)); }
+.il-verify-dialog { width: min(560px, calc(100vw - 32px)); }
+.il-verify-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.il-verify-list > li { padding: 11px 13px; border: 1px solid #eef0f2; border-radius: 9px; background: #fafbfc; }
+.il-verify-list > li > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.il-verify-list > li > div b { color: #262c34; font-weight: 600; overflow-wrap: anywhere; }
+.il-verify-list > li > div span { color: #7c848e; font-size: 12px; white-space: nowrap; }
+.il-verify-list p { margin: 5px 0 0; font-size: 13px; }
+.il-ok { color: #248352 !important; }
+.il-warn { color: #c9761a !important; }
+.il-verify-issues { margin: 5px 0 0; padding-left: 18px; color: #b85032; font-size: 13px; }
 
 .il .il-dialog {
   width: min(1168px, 96vw);
@@ -348,7 +503,15 @@
   .il-panel { padding: 0 10px; flex: auto; }
   .il-actions { gap: 5px; padding: 10px 6px; }
   .il-actions :is(button,a) { flex: 1; justify-content: center; padding: 7px 0; font-size: 13px; gap: 4px; flex-direction: column; }
-  .il-batch { font-size: 13px; padding: 8px; gap: 6px; bottom: 0; }
+  .il-batch { padding: 0 4px; bottom: 0; }
+  .il-batch-status { padding: 0 9px 0 4px; margin-right: 0; gap: 2px; font-size: 12px; }
+  .il-batch-actions { justify-content: flex-start; gap: 0; }
+  .il .il-batch-item { min-width: 64px; height: 64px; padding: 6px 3px 4px; gap: 3px; font-size: 12px; }
+  .il .il-batch-item svg { width: 21px; height: 21px; }
+  .il .il-batch-dialog { width: calc(100vw - 20px); max-height: 84vh; }
+  .il .il-bd-head { padding: 15px 16px 10px; }
+  .il .il-bd-body { padding: 0 16px 14px; }
+  .il .il-bd-foot { padding: 12px 16px 14px; }
   #workspace.workspace { border: 0; border-radius: 0; padding: 0; }
   .il-empty { min-height: 50vh; gap: 4px; }
   .il .il-empty-art { width: 190px; }

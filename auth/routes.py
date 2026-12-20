@@ -1,6 +1,7 @@
 import secrets
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import click
 from flask import Blueprint, current_app, jsonify, redirect, request, send_file, session, url_for
@@ -44,6 +45,13 @@ def _verify_password(stored, password):
     return secrets.compare_digest(stored.encode("utf-8"), password.encode("utf-8"))
 
 
+def _first_query_row(result: object) -> dict[str, Any]:
+    """只从数据库返回的行列表中读取首行。"""
+    if isinstance(result, list) and result and isinstance(result[0], dict):
+        return result[0]
+    return {}
+
+
 def _too_many_failures(name, ip):
     """统计该用户名 + IP 在锁定时间窗口内的失败次数是否达到上限。"""
     cutoff = datetime.now() - timedelta(minutes=LOCK_MINUTES)
@@ -53,9 +61,9 @@ def _too_many_failures(name, ip):
         (name, ip, cutoff),
     )
     # 查库失败或表不存在时返回的不是列表，容错跳过，避免误伤正常登录
-    if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+    if not isinstance(rows, list) or len(rows) != 1:
         return False
-    return rows[0].get("n", 0) >= MAX_FAILURES
+    return _first_query_row(rows).get("n", 0) >= MAX_FAILURES
 
 
 def _record_attempt(name, ip, success):
@@ -89,10 +97,12 @@ def index_login():
 def index_register():
     return vue_entry("register")
 
-# 工作台子页面：每个页面对应一条独立路径 /index/<page>。
+# 工作台子页面：每个页面对应一条独立路径 /index/<page>（全部发票为 /index/all）。
 WORKSPACE_PAGES = {
-    "all_invoice",
+    "all",
     "reimburse",
+    "unlinked",
+    "linked",
     "projectshare",
     "verify",
     "mail",
@@ -106,12 +116,11 @@ WORKSPACE_PAGES = {
 @bp.get("/index")
 @bp.get("/index/<page>")
 def index(page=None):
-    if page is not None:
-        if page.lower() == "all_invoice":
-            return redirect(url_for("auth.index"))
-        if page.lower() not in WORKSPACE_PAGES:
-            return redirect(url_for("auth.index"))
-    return vue_entry("index" + (f"/{page}" if page else ""))
+    if page is None:
+        return redirect(url_for("auth.index", page="all"))
+    if page.lower() not in WORKSPACE_PAGES or page.lower() == "all_invoice":
+        return redirect(url_for("auth.index", page="all"))
+    return vue_entry("index/" + page)
 
 
 @bp.post("/login")
@@ -126,9 +135,9 @@ def login():
 
     sql = "SELECT * FROM login_user WHERE username = %s"
     rows = con_my_sql(sql, (name,))
-    user = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else None
-    stored = user.get("password") if user else None
-    user_id = user.get("id") if user else None
+    user = _first_query_row(rows)
+    stored = user.get("password")
+    user_id = user.get("id")
 
     if stored is None:
         # 用户不存在也执行一次哈希校验，让耗时和“密码错误”接近，避免通过响应快慢猜用户名
@@ -143,7 +152,7 @@ def login():
 
     session.clear()                      # 防止会话固定攻击：登录成功后换用全新会话
     session["user_id"] = user_id
-    session["username"] = user.get("username", name)
+    session["username"] = user.get("username") or name
     # 历史明文密码在首次成功登录后立刻升级为哈希，之后库里不再出现明文
     if not _is_hashed(stored) and user_id is not None:
         con_my_sql(
@@ -204,13 +213,16 @@ def change_password():
         return '两次输入的新密码不一致 <a href="/index/personal">返回</a>', 400
 
     rows = con_my_sql("SELECT id, password FROM login_user WHERE username = %s", (name,))
+    user = _first_query_row(rows)
+    stored = user.get("password")
+    user_id = user.get("id")
     # 原密码不对、或查不到当前用户，统一提示“原密码错误”
-    if not isinstance(rows, list) or not rows or not _verify_password(rows[0]["password"], old):
+    if not isinstance(stored, str) or user_id is None or not _verify_password(stored, old):
         return '原密码错误 <a href="/index/personal">返回</a>', 400
 
     con_my_sql(
         "UPDATE login_user SET password = %s WHERE id = %s",
-        (_hash_password(new), rows[0]["id"]),
+        (_hash_password(new), user_id),
     )
     session.clear()  # 改密后清空当前会话，要求用新密码重新登录
     return redirect(url_for("auth.index_login"))
@@ -249,11 +261,12 @@ def me():
 def reset_password(username, password):
     """管理员在服务器上重置指定用户的密码（本机演示版的“找回密码”）。"""
     rows = con_my_sql("SELECT id FROM login_user WHERE username = %s", (username,))
-    if not isinstance(rows, list) or not rows:
+    user_id = _first_query_row(rows).get("id")
+    if user_id is None:
         raise click.ClickException("用户不存在")
     con_my_sql(
         "UPDATE login_user SET password = %s WHERE id = %s",
-        (_hash_password(password), rows[0]["id"]),
+        (_hash_password(password), user_id),
     )
     click.echo("密码已重置")
 

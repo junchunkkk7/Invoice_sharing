@@ -107,15 +107,14 @@ class WorkspaceRouteTests(unittest.TestCase):
         app = create_app({"TESTING": True})
         client = app.test_client()
         with patch("app.auth.routes.vue_entry", side_effect=lambda path="": f"vue:{path}"):
-            for page in ("reimburse", "projectShare", "personal", "verify", "mail", "trash", "imports", "home"):
+            for page in ("all", "unlinked", "linked", "reimburse", "projectShare", "personal", "verify", "mail", "trash", "imports", "home"):
                 response = client.get(f"/index/{page}")
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.get_data(as_text=True), f"vue:index/{page}")
-            self.assertEqual(client.get("/index").get_data(as_text=True), "vue:index")
-        for path in ("/index/all_invoice", "/index/unknown"):
+        for path in ("/index", "/index/all_invoice", "/index/unknown"):
             response = client.get(path)
             self.assertEqual(response.status_code, 302)
-            self.assertTrue(response.headers["Location"].endswith("/index"))
+            self.assertTrue(response.headers["Location"].endswith("/index/all"))
 
 
 @unittest.skipUnless(os.environ.get("INVOICE_MYSQL_TEST") == "1", "Requires temporary MySQL schema")

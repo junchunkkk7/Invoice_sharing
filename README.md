@@ -29,6 +29,7 @@ E:\app/
 │  └─ app_loader.py            # 按路径加载项目根目录为 app 包
 ├─ invoices/
 │  ├─ library.py               # 发票字段校验、列表查询与一致性检查
+│  ├─ batch.py                 # 批量导出 Excel、合并 PDF 与重命名
 │  ├─ ocr.py                   # RapidOCR 初始化和字段提取
 │  ├─ settings.py              # 自定义分类与重复发票清理
 │  └─ routes.py                # OCR、个人发票、共享发票 API
@@ -222,8 +223,11 @@ http://127.0.0.1:5000/
 |---|---|
 | `/` | 登录 |
 | `/register` | 注册 |
-| `/index` | 全部发票工作台 |
+| `/index` | 重定向到 `/index/all` |
+| `/index/all` | 全部发票 |
 | `/index/reimburse` | 报销单 |
+| `/index/unlinked` | 待报销发票 |
+| `/index/linked` | 已关联发票 |
 | `/index/projectShare` | 共享发票 |
 | `/index/personal` | 个人中心 |
 | `/index/verify` | 模拟查验说明 |
@@ -231,7 +235,7 @@ http://127.0.0.1:5000/
 | `/index/trash` | 回收站 |
 | `/index/imports` | 导入记录 |
 
-直接打开 `/index` 会进入全部发票；`/index/all_invoice` 和未知的 `/index/...` 路径会重定向回 `/index`，旧的 `/index#personal` 等 hash 地址也会自动转换为对应路径。其他工作台页面均使用独立路径，直接访问或刷新页面由 Flask 返回 Vue 入口，再由 vue-router 匹配页面。从共享发票点选“全部发票”可以回到该工作台。
+全部发票使用独立路径 `/index/all`；直接访问 `/index` 会重定向到 `/index/all`，`/index/all_invoice` 和未知的 `/index/...` 路径也会重定向到 `/index/all`。旧的 `/index#personal`、`/index#unlinked` 等 hash 地址会自动转换为对应路径。其他工作台页面均使用独立路径，直接访问或刷新页面由 Flask 返回 Vue 入口，再由 vue-router 匹配页面。从共享发票点选“全部发票”可以回到该工作台。
 
 ## 发票功能流程
 
@@ -254,6 +258,13 @@ OCR 当前支持 JPG、JPEG、PNG、WEBP、BMP；OCR 接口限制单文件不超
 - `min_amount`、`max_amount`、`start_date` 和 `end_date` 包含上下边界。日期格式为 YYYY-MM-DD。传入 `context=1` 会同时返回当前用户的文件夹和回收站。
 - 点击发票行查看原图、基础信息和项目明细。旧票缺少票号、票种、标题、销售方税号、金额明细、开票人或项目明细时，详情接口会从原图识别并预览候选值，`ocr_preview_fields` 标明补充的字段。打开详情不会写库，列表和筛选仍使用已保存的数据。点击“编辑”核对后选择“保存修改”即可保存。附件支持图片和 PDF，每个文件最多 12 MB。附加信息限 100 字。
 - 查验检查票号格式、当前账户的重复票号、未来日期和价税合计。结果不代表税务机关验真。移动和删除只适用于未关联报销单的发票。删除后可从回收站恢复。共享记录保留分享时的数据，个人编辑、附件、附加信息和删除不影响共享副本。
+- 勾选未关联发票后，底部快捷栏提供创建报销单、共享发票和取消选择，以及导出 excel（所选发票明细和合计）、合并发票（图片与 PDF 按顺序合并为一个 PDF，最多 50 张）、批量重命名（按日期/销售方/金额等预设格式更新原文件名）、修改分类，和更多功能中的移动到、删除发票、发票查验。
+
+### 报销单
+
+在 `/index/reimburse` 查看已归档报销单。表格顶部显示报销单总数分页（每页 10 份），表头为合集金额、报销单名称、报销项目和下载；列表按归档月份显示为「YY年MM月归档」分组，行内展示金额、创建日期、名称、报销项目数与开票日期区间、分类，以及 Excel 导出和 PDF 合并下载按钮。没有报销单时显示空状态插画（`frontend/src/assets/empty-claims.svg`）。
+
+点击报销单行可展开或收起该报销单关联的发票明细。从全部发票勾选发票并点击「创建报销单」后进入本页并打开创建弹层，输入名称后归档；刷新页面后报销单仍从后端加载。移动端宽度下改为卡片式行布局。
 
 ### 共享发票
 
@@ -275,6 +286,11 @@ OCR 当前支持 JPG、JPEG、PNG、WEBP、BMP；OCR 接口限制单文件不超
 | `POST` | `/api/user/invoices/<id>/attachments` | 上传附件 |
 | `GET` | `/api/user/invoices/<id>/attachments/<attachment_id>` | 下载附件 |
 | `POST` | `/api/user/invoices/move` | 提交 ids 和 folder_id，空文件夹 ID 表示取消归档 |
+| `POST` | `/api/user/invoices/export` | 提交 ids，下载所选发票明细的 Excel 文件 |
+| `POST` | `/api/user/invoices/merge` | 提交 ids，将所选图片/PDF 合并为一个 PDF（最多 50 张） |
+| `POST` | `/api/user/invoices/rename` | 提交 ids 和 template，按格式批量重命名原文件 |
+| `POST` | `/api/user/invoices/category` | 提交 ids 和 category，批量修改发票分类 |
+| `POST` | `/api/user/invoices/delete` | 提交 ids，批量移至回收站（已关联报销单的发票不可删除） |
 | `POST` | `/api/user/claims` | 提交 ids 和 name 创建报销单 |
 | `POST` | `/api/user/folders` | 新建文件夹 |
 | `PATCH / DELETE` | `/api/user/folders/<id>` | 编辑或删除文件夹 |

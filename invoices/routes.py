@@ -1,15 +1,16 @@
 from datetime import datetime
 from functools import lru_cache, wraps
+from io import BytesIO
 import mimetypes
 from pathlib import Path
 import uuid
 
 from pymysql import IntegrityError
 from werkzeug.exceptions import HTTPException
-from flask import abort, Blueprint, current_app, jsonify, request, send_from_directory, session, url_for
+from flask import abort, Blueprint, current_app, jsonify, request, send_file, send_from_directory, session, url_for
 
 from app.common.database import con_my_sql, transaction
-from app.invoices import settings, sharing
+from app.invoices import batch, settings, sharing
 from app.invoices.library import clean_text, extra_fields, invoice_fields, list_query, local_checks
 from app.invoices.ocr import recognize_invoice_fields
 
@@ -526,6 +527,112 @@ def _batch_ids(data):
     if not isinstance(ids, list) or not ids or not all(isinstance(i, str) and len(i) == 32 for i in ids):
         abort(400, "请选择要操作的发票")
     return sorted(set(ids))
+
+
+def _selected_rows(owner, data, limit=200):
+    """按客户端传入顺序取出当前用户的发票行，用于批量操作。"""
+    ids = data.get("ids")
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, str) and len(i) == 32 for i in ids):
+        abort(400, "请选择要操作的发票")
+    ids = list(dict.fromkeys(ids))
+    if len(ids) > limit:
+        abort(400, f"一次最多选择 {limit} 张发票")
+    placeholders = ", ".join(["%s"] * len(ids))
+    rows = _query(
+        "SELECT * FROM user_invoice WHERE owner_user_id = %s AND deleted_at IS NULL "
+        f"AND id IN ({placeholders})", (owner, *ids),
+    )
+    by_id = {row["id"]: row for row in rows}
+    if len(by_id) != len(ids):
+        abort(404, "部分发票不存在或已删除，请刷新列表")
+    return [by_id[invoice_id] for invoice_id in ids]
+
+
+@bp.post("/api/user/invoices/export")
+@_personal
+def export_user_invoices(owner):
+    rows = _selected_rows(owner, _body())
+    content = batch.export_excel(rows)
+    return send_file(
+        BytesIO(content),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        as_attachment=True,
+        download_name=f"发票导出_{datetime.now():%Y%m%d_%H%M}.xlsx",
+    )
+
+
+@bp.post("/api/user/invoices/merge")
+@_personal
+def merge_user_invoices(owner):
+    rows = _selected_rows(owner, _body(), limit=50)
+    try:
+        content = batch.merge_invoices(rows, current_app.config["INVOICE_UPLOAD_FOLDER"])
+    except FileNotFoundError as error:
+        abort(404, f"找不到“{error.args[0]}”的发票原件")
+    except ValueError as error:
+        abort(400, str(error))
+    except RuntimeError as error:
+        abort(503, str(error))
+    return send_file(
+        BytesIO(content),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=f"合并发票_{datetime.now():%Y%m%d_%H%M}.pdf",
+    )
+
+
+@bp.post("/api/user/invoices/rename")
+@_personal
+def rename_user_invoices(owner):
+    data = _body()
+    rows = _selected_rows(owner, data)
+    try:
+        renamed = batch.renamed_names(rows, data.get("template"))
+    except ValueError as error:
+        abort(400, str(error))
+    with transaction() as cursor:
+        for item in renamed:
+            cursor.execute(
+                "UPDATE user_invoice SET original_name = %s WHERE id = %s "
+                "AND owner_user_id = %s AND deleted_at IS NULL",
+                (item["name"], item["id"], owner),
+            )
+    return jsonify(updated=len(renamed), renamed=renamed)
+
+
+@bp.post("/api/user/invoices/category")
+@_personal
+def batch_update_category(owner):
+    data = _body()
+    rows = _selected_rows(owner, data)
+    category = clean_text(data.get("category", ""), 80)
+    if not category:
+        abort(400, "请选择分类")
+    placeholders = ", ".join(["%s"] * len(rows))
+    with transaction() as cursor:
+        cursor.execute(
+            "UPDATE user_invoice SET category = %s WHERE owner_user_id = %s AND deleted_at IS NULL "
+            f"AND id IN ({placeholders})", (category, owner, *(row["id"] for row in rows)),
+        )
+    return jsonify(updated=len(rows))
+
+
+@bp.post("/api/user/invoices/delete")
+@_personal
+def batch_delete_invoices(owner):
+    rows = _selected_rows(owner, _body())
+    if any(row.get("claim_id") for row in rows):
+        abort(409, "已关联报销单的发票不能删除，请先解除关联")
+    placeholders = ", ".join(["%s"] * len(rows))
+    with transaction() as cursor:
+        cursor.execute(
+            "UPDATE user_invoice SET deleted_at = NOW() WHERE owner_user_id = %s AND deleted_at IS NULL "
+            f"AND claim_id IS NULL AND id IN ({placeholders})",
+            (owner, *(row["id"] for row in rows)),
+        )
+        if cursor.rowcount != len(rows):
+            abort(409, "发票状态已更改，请刷新列表")
+    return jsonify(deleted=len(rows))
 
 
 @bp.post("/api/user/invoices/move")

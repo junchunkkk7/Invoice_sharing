@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { invoiceApi, type Folder, type UserInvoice } from '@/api/invoices'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { invoiceApi, type Folder, type RenameTemplate, type UserInvoice } from '@/api/invoices'
 import InvoiceDetail from './InvoiceDetail.vue'
 import './invoice-library.css'
 
@@ -30,6 +30,12 @@ const choices = [
   { key: 'status', title: '是否关联报销单', values: [['', '全部'], ['linked', '是'], ['unlinked', '否']] },
 ] as const
 const selects = [['seller', '销售方'], ['buyer', '购买方'], ['category', '分类']] as const
+const renameTemplates = [
+  ['date_seller_amount', '日期_销售方_金额'],
+  ['seller_date_amount', '销售方_日期_金额'],
+  ['number_seller', '发票号码_销售方'],
+  ['category_date_amount', '分类_日期_金额'],
+] as const
 function emptyFilters() {
   return { invoice_type: '', status: '', buyer: '', seller: '', category: '',
     min_amount: '', max_amount: '', start_date: '', end_date: '' }
@@ -56,19 +62,30 @@ const categorySearch = ref<HTMLInputElement>()
 const categoryRow = ref<UserInvoice>()
 const categoryQuery = ref('')
 const categoryBusy = ref(false)
+const categoryMode = ref<'single' | 'batch' | null>(null)
+const moreWrap = ref<HTMLElement>()
+const moreOpen = ref(false)
+const moveOpen = ref(false)
+const moreMenuStyle = ref<Record<string, string>>({})
+const renameDialog = ref<HTMLDialogElement>()
+const renameTemplate = ref<RenameTemplate>('date_seller_amount')
+const renameError = ref('')
+const deleteDialog = ref<HTMLDialogElement>()
+const deleteError = ref('')
+const verifyDialog = ref<HTMLDialogElement>()
+const verifyResults = ref<{ row: UserInvoice; issues: string[] }[]>([])
+const selectedRows = computed(() => rows.value.filter(row => selection.value.has(row.id)))
+const verifyPassCount = computed(() => verifyResults.value.filter(item => item.issues.length === 0).length)
+const verifyIssueCount = computed(() => verifyResults.value.length - verifyPassCount.value)
 const categoryNames = computed(() => [...new Set([...props.categories.map(category => category.name), '其他'])])
 const filteredCategories = computed(() => [...new Set([
   ...categoryNames.value, ...(categoryRow.value ? [categoryRow.value.category] : []),
 ])].filter(name => name.toLowerCase().includes(categoryQuery.value.trim().toLowerCase())))
 
-function chooseCategoryFor(row: UserInvoice, event: MouseEvent) {
+function positionCategoryPicker(anchorEl: HTMLElement) {
   const picker = categoryPicker.value
-  if (!picker || categoryBusy.value) return
-  if (categoryRow.value?.id === row.id && picker.matches(':popover-open')) {
-    picker.hidePopover()
-    return
-  }
-  const anchor = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  if (!picker) return
+  const anchor = anchorEl.getBoundingClientRect()
   const width = Math.min(288, innerWidth - 16)
   const above = anchor.top > innerHeight - anchor.bottom
   const space = above ? anchor.top : innerHeight - anchor.bottom
@@ -77,13 +94,64 @@ function chooseCategoryFor(row: UserInvoice, event: MouseEvent) {
   picker.style.maxHeight = `${Math.max(120, Math.min(350, space - 12))}px`
   picker.style.top = above ? 'auto' : `${anchor.bottom + 6}px`
   picker.style.bottom = above ? `${innerHeight - anchor.top + 6}px` : 'auto'
+}
+
+function chooseCategoryFor(row: UserInvoice, event: MouseEvent) {
+  const picker = categoryPicker.value
+  if (!picker || categoryBusy.value) return
+  if (categoryMode.value === 'single' && categoryRow.value?.id === row.id && picker.matches(':popover-open')) {
+    picker.hidePopover()
+    return
+  }
+  positionCategoryPicker(event.currentTarget as HTMLElement)
+  categoryMode.value = 'single'
   categoryRow.value = row
   categoryQuery.value = ''
   if (!picker.matches(':popover-open')) picker.showPopover()
   categorySearch.value?.focus()
 }
 
+function toggleBatchCategory(event: MouseEvent) {
+  const picker = categoryPicker.value
+  if (!picker || categoryBusy.value || !selection.value.size) return
+  if (categoryMode.value === 'batch' && picker.matches(':popover-open')) {
+    picker.hidePopover()
+    return
+  }
+  positionCategoryPicker(event.currentTarget as HTMLElement)
+  categoryMode.value = 'batch'
+  categoryRow.value = undefined
+  categoryQuery.value = ''
+  if (!picker.matches(':popover-open')) picker.showPopover()
+  categorySearch.value?.focus()
+}
+
+function categoryToggle(event: ToggleEvent) {
+  if (event.newState === 'closed') {
+    categoryRow.value = undefined
+    categoryMode.value = null
+  }
+}
+
 async function setCategory(category: string) {
+  if (categoryBusy.value) return
+  if (categoryMode.value === 'batch') {
+    const ids = selectedRows.value.map(row => row.id)
+    const count = ids.length
+    if (!count) return
+    categoryBusy.value = true
+    try {
+      await invoiceApi.batchCategory(ids, category)
+      categoryPicker.value?.hidePopover()
+      await workspace.value?.refresh()
+      workspace.value?.toast(`已将 ${count} 张发票改为「${category}」`)
+    } catch (error) {
+      workspace.value?.toast((error as Error).message)
+    } finally {
+      categoryBusy.value = false
+    }
+    return
+  }
   const row = categoryRow.value
   if (!row || categoryBusy.value) return
   if (row.category === category) {
@@ -107,6 +175,8 @@ function sync(state: Workspace) {
   if (state.activeScope !== workspace.value?.activeScope || state.activeFolder !== workspace.value?.activeFolder) {
     reset()
     menu.value = ''
+    moreOpen.value = false
+    moveOpen.value = false
     collapsed.value.clear()
   }
   workspace.value = state
@@ -229,11 +299,34 @@ function reset() {
   filters.value = emptyFilters()
   search.value = ''
 }
+function closeMore() {
+  moreOpen.value = false
+  moveOpen.value = false
+}
+function positionMoreMenu() {
+  const trigger = document.getElementById('selectionMore')
+  if (!trigger) return
+  const rect = trigger.getBoundingClientRect()
+  const width = 168
+  const left = Math.max(8, Math.min(rect.right + 12 - width, innerWidth - width - 8))
+  const bottom = Math.max(8, innerHeight - rect.top + 8)
+  moreMenuStyle.value = { left: `${left}px`, bottom: `${bottom}px` }
+}
+function viewportChanged() {
+  if (moreOpen.value) closeMore()
+}
 function outside(e: Event) {
-  if (!toolbar.value?.contains(e.target as Node)) menu.value = ''
+  const target = e.target as Node
+  if (!toolbar.value?.contains(target)) menu.value = ''
+  if (moreWrap.value && !moreWrap.value.contains(target)) closeMore()
 }
 function escape(e: KeyboardEvent) {
-  if (e.key === 'Escape' && menu.value) {
+  if (e.key !== 'Escape') return
+  if (moreOpen.value) {
+    closeMore()
+    return
+  }
+  if (menu.value) {
     document.getElementById(menu.value + 'Btn')?.focus()
     menu.value = ''
   }
@@ -241,17 +334,22 @@ function escape(e: KeyboardEvent) {
 onMounted(() => {
   document.addEventListener('pointerdown', outside)
   document.addEventListener('keydown', escape)
+  window.addEventListener('scroll', viewportChanged, true)
+  window.addEventListener('resize', viewportChanged)
 })
 onUnmounted(() => {
   clearTimeout(timer)
   controller?.abort()
   document.removeEventListener('pointerdown', outside)
   document.removeEventListener('keydown', escape)
+  window.removeEventListener('scroll', viewportChanged, true)
+  window.removeEventListener('resize', viewportChanged)
 })
 
 function select(ids: string[]) {
   selection.value = new Set(ids)
   workspace.value?.select(ids)
+  if (!ids.length) closeMore()
 }
 function toggleChecks(ids: string[]) {
   const all = ids.every(id => selection.value.has(id))
@@ -262,8 +360,160 @@ function toggleChecks(ids: string[]) {
   workspace.value?.select([...selection.value])
 }
 const shareable = computed(() => rows.value.filter(row => selection.value.has(row.id) && !row.is_shared))
+
+function selectedIds() {
+  return selectedRows.value.map(row => row.id)
+}
+async function toggleMore() {
+  moreOpen.value = !moreOpen.value
+  if (!moreOpen.value) {
+    moveOpen.value = false
+    return
+  }
+  positionMoreMenu()
+  await nextTick()
+  positionMoreMenu()
+}
+async function exportSelected() {
+  if (busy.value || !workspace.value) return
+  const ids = selectedIds()
+  if (!ids.length) return
+  busy.value = true
+  closeMore()
+  try {
+    await invoiceApi.exportExcel(ids)
+    workspace.value.toast(`已导出 ${ids.length} 张发票`)
+  } catch (error) {
+    workspace.value.toast((error as Error).message)
+  } finally {
+    busy.value = false
+  }
+}
+async function mergeSelected() {
+  if (busy.value || !workspace.value) return
+  const ids = selectedIds()
+  if (!ids.length) return
+  busy.value = true
+  closeMore()
+  try {
+    await invoiceApi.mergePdf(ids)
+    workspace.value.toast(`已合并 ${ids.length} 张发票为 PDF`)
+  } catch (error) {
+    workspace.value.toast((error as Error).message)
+  } finally {
+    busy.value = false
+  }
+}
+
+function sanitizeNamePart(value: string) {
+  return value.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/^[ .]+|[ .]+$/g, '') || '未命名'
+}
+function renameBase(row: UserInvoice) {
+  const amount = row.amount.toFixed(2)
+  const seller = row.seller || '未知销售方'
+  const number = (row.invoice_number || '').trim()
+  let parts: string[]
+  switch (renameTemplate.value) {
+    case 'seller_date_amount':
+      parts = [seller, row.date, amount]
+      break
+    case 'number_seller':
+      parts = number ? [number, seller] : [row.date, seller, amount]
+      break
+    case 'category_date_amount':
+      parts = [row.category || '其他', row.date, amount]
+      break
+    default:
+      parts = [row.date, seller, amount]
+  }
+  return parts.map(sanitizeNamePart).join('_').slice(0, 120).replace(/^[ ._]+|[ ._]+$/g, '') || '发票'
+}
+function renamePreview(row: UserInvoice) {
+  const extension = row.name.match(/\.[^.]+$/)?.[0] ?? ''
+  return renameBase(row) + extension.replace(/[\\/:*?"<>|\x00-\x1f]/g, '').slice(0, 10)
+}
+function openRename() {
+  if (busy.value || !selection.value.size) return
+  closeMore()
+  renameTemplate.value = 'date_seller_amount'
+  renameError.value = ''
+  renameDialog.value?.showModal()
+}
+function closeRename() {
+  if (busy.value) return
+  renameDialog.value?.close()
+}
+async function renameSelected() {
+  if (busy.value || !workspace.value) return
+  const ids = selectedIds()
+  if (!ids.length) return
+  busy.value = true
+  renameError.value = ''
+  try {
+    const result = await invoiceApi.batchRename(ids, renameTemplate.value)
+    renameDialog.value?.close()
+    await workspace.value.refresh()
+    workspace.value.toast(`已重命名 ${result.updated} 张发票`)
+  } catch (error) {
+    renameError.value = (error as Error).message
+  } finally {
+    busy.value = false
+  }
+}
+function openDelete() {
+  if (busy.value || !selection.value.size) return
+  closeMore()
+  deleteError.value = ''
+  deleteDialog.value?.showModal()
+}
+function closeDelete() {
+  if (busy.value) return
+  deleteDialog.value?.close()
+}
+async function deleteSelected() {
+  if (busy.value || !workspace.value) return
+  const ids = selectedIds()
+  if (!ids.length) return
+  busy.value = true
+  deleteError.value = ''
+  try {
+    await invoiceApi.batchDelete(ids)
+    deleteDialog.value?.close()
+    await workspace.value.refresh()
+    workspace.value.toast(`已将 ${ids.length} 张发票移到回收站`)
+  } catch (error) {
+    deleteError.value = (error as Error).message
+  } finally {
+    busy.value = false
+  }
+}
+async function verifySelected() {
+  if (busy.value || !selection.value.size) return
+  closeMore()
+  const targets = selectedRows.value.slice()
+  if (!targets.length) return
+  busy.value = true
+  try {
+    verifyResults.value = await Promise.all(targets.map(async row => {
+      try {
+        const result = await invoiceApi.verify(row.id)
+        return { row, issues: result.issues }
+      } catch (error) {
+        return { row, issues: [(error as Error).message] }
+      }
+    }))
+    await nextTick()
+    verifyDialog.value?.showModal()
+  } finally {
+    busy.value = false
+  }
+}
+function closeVerify() {
+  verifyDialog.value?.close()
+}
 async function batch(folder: string) {
   if (busy.value || !workspace.value) return
+  closeMore()
   busy.value = true
   try {
     await invoiceApi.move([...selection.value], folder)
@@ -412,16 +662,54 @@ async function batch(folder: string) {
       </section>
     </div>
     <div v-if="selection.size" id="selectionActions" class="il-batch">
-      <span>已选 {{ selection.size }} 张</span>
-      <button id="selectionClaim" :disabled="busy" @click="workspace?.claim()">创建报销单</button>
-      <button v-if="shareable.length" id="selectionShare" :disabled="busy" @click="$emit('share', shareable)">共享发票（{{ shareable.length }}）</button>
-      <select v-if="workspace?.folders.length" aria-label="批量移动到" :disabled="busy" @change="batch(($event.target as HTMLSelectElement).value)">
-        <option disabled selected value="">移动到</option><option v-for="folder in workspace.folders" :key="folder.id" :value="folder.id">{{ folder.name }}</option>
-      </select>
-      <button @click="select([])">取消选择</button>
+      <span class="il-batch-status">已选 <b>{{ selection.size }}</b> 张</span>
+      <div class="il-batch-actions" role="group" aria-label="已选发票批量操作">
+        <button id="selectionClaim" class="il-batch-item" type="button" :disabled="busy" @click="workspace?.claim()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 7.8 12 11.6l3.5-3.8M12 11.6V17M8.8 12.6h6.4M8.8 15h6.4"/></svg><span>创建报销单</span>
+        </button>
+        <button v-if="shareable.length" id="selectionShare" class="il-batch-item accent" type="button" :disabled="busy" @click="$emit('share', shareable)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.8" r="2.6"/><circle cx="17.5" cy="18.2" r="2.6"/><path d="m8.3 10.8 6.7-3.7M8.3 13.2l6.7 3.7"/></svg><span>共享发票（{{ shareable.length }}）</span>
+        </button>
+        <button id="selectionExport" class="il-batch-item" type="button" :disabled="busy" @click="exportSelected">
+          <svg class="batch-icon-excel" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h9.2L19 8.3V20a.5.5 0 0 1-.5.5h-13A.5.5 0 0 1 5 20z" fill="currentColor" stroke="none"/><path d="M14.2 3.5v4.8H19" fill="none" stroke="#fff" stroke-width="1.4"/><path d="M8 11h8M8 14h8M8 17h8M12 10v7.5" stroke="#fff" stroke-width="1.3"/></svg><span>导出excel</span>
+        </button>
+        <button id="selectionMerge" class="il-batch-item" type="button" :disabled="busy" @click="mergeSelected">
+          <svg class="batch-icon-pdf" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5A2 2 0 0 1 7 3.5h7.3L19 8.2V20a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" fill="currentColor" stroke="none"/><path d="M14.3 3.5v4.7H19" fill="none" stroke="#fff" stroke-width="1.4"/><path d="M8.4 16.6c2-.8 3.7-4.1 4.7-5.8.8 1.5 1.2 4.4.4 5.9M8.8 14.7c2.4-.2 5.6-.8 6.9-1.4" fill="none" stroke="#fff" stroke-width="1.35"/></svg><span>合并发票</span>
+        </button>
+        <button id="selectionRename" class="il-batch-item" type="button" :disabled="busy" @click="openRename">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3.5h9l5 5V20a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><path d="M14.5 3.5V9h5"/><path d="m9.4 16.7 5.3-5.3 1.8 1.8-5.3 5.3-2.4.5z"/></svg><span>批量重命名</span>
+        </button>
+        <button id="selectionCategory" class="il-batch-item" type="button" :disabled="busy" :aria-expanded="categoryMode === 'batch'" aria-controls="il-category-picker" @click="toggleBatchCategory">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 4.2 7.2H7.8z"/><circle cx="8" cy="16.5" r="3.2"/><rect x="13.5" y="13.3" width="6.2" height="6.2" rx="1"/></svg><span>修改分类</span>
+        </button>
+        <div ref="moreWrap" class="il-more-wrap">
+          <button id="selectionMore" class="il-batch-item" type="button" :disabled="busy" aria-haspopup="menu" :aria-expanded="moreOpen" @click="toggleMore">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.8" fill="currentColor" stroke="none"/></svg><span>更多功能</span>
+          </button>
+          <div v-if="moreOpen" id="selectionMoreMenu" class="il-more-menu" role="menu" :style="moreMenuStyle">
+            <button type="button" role="menuitem" aria-haspopup="true" :aria-expanded="moveOpen" @click="moveOpen = !moveOpen">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M9 14h7m-2.5-2.5L16 14l-2.5 2.5"/></svg><span>移动到</span><svg class="il-more-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg>
+            </button>
+            <div v-if="moveOpen" class="il-more-folders" role="group" aria-label="选择目标文件夹">
+              <button v-for="folder in workspace?.folders || []" :key="folder.id" type="button" @click="batch(folder.id)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>{{ folder.name }}
+              </button>
+              <span v-if="!workspace?.folders?.length">暂无自定义文件夹</span>
+            </div>
+            <button type="button" role="menuitem" @click="openDelete">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l.8 12.5a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7M10 11v5.5M14 11v5.5"/></svg><span>删除发票</span>
+            </button>
+            <button type="button" role="menuitem" @click="verifySelected">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 19 6v5.5c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6z"/><path d="m8.7 12 2.2 2.2 4.4-4.6"/></svg><span>发票查验</span>
+            </button>
+          </div>
+        </div>
+        <button id="selectionCancel" class="il-batch-item cancel" type="button" :disabled="busy" @click="select([])">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m9.2 9.2 5.6 5.6m0-5.6-5.6 5.6"/></svg><span>取消选择</span>
+        </button>
+      </div>
     </div>
-    <div id="il-category-picker" ref="categoryPicker" class="il-category-picker" popover="auto"
-      @toggle="($event as ToggleEvent).newState === 'closed' && (categoryRow = undefined)">
+    <div id="il-category-picker" ref="categoryPicker" class="il-category-picker" popover="auto" @toggle="categoryToggle">
       <input ref="categorySearch" v-model="categoryQuery" type="search" placeholder="搜索分类" aria-label="搜索分类">
       <div class="il-category-options" role="group" aria-label="选择发票分类">
         <button v-for="category in filteredCategories" :key="category" type="button" :disabled="categoryBusy"
@@ -432,6 +720,71 @@ async function batch(folder: string) {
       </div>
       <button type="button" class="il-category-manage" @click="categoryPicker?.hidePopover(); emit('manageCategories')">管理分类</button>
     </div>
+    <dialog ref="renameDialog" class="il-batch-dialog" aria-labelledby="renameTitle" @cancel.prevent="closeRename">
+      <header class="il-bd-head">
+        <h2 id="renameTitle">批量重命名</h2>
+        <button type="button" class="il-bd-close" aria-label="关闭重命名窗口" :disabled="busy" @click="closeRename">×</button>
+      </header>
+      <div class="il-bd-body">
+        <p>为已选 <b>{{ selection.size }}</b> 张发票统一生成新的文件名，原文件扩展名保持不变。</p>
+        <label class="il-bd-field">命名格式
+          <select v-model="renameTemplate" :disabled="busy">
+            <option v-for="[key, label] in renameTemplates" :key="key" :value="key">{{ label }}</option>
+          </select>
+        </label>
+        <div class="il-rename-preview">
+          <span>重命名预览</span>
+          <ul>
+            <li v-for="row in selectedRows.slice(0, 3)" :key="row.id">
+              <b>{{ renamePreview(row) }}</b>
+              <small>原文件：{{ row.name }}</small>
+            </li>
+          </ul>
+          <small v-if="selectedRows.length > 3">其余 {{ selectedRows.length - 3 }} 张按同样格式生成，重名时自动追加序号。</small>
+          <small v-else>重名时自动追加序号。</small>
+        </div>
+        <p v-if="renameError" class="il-bd-error" role="alert">{{ renameError }}</p>
+      </div>
+      <footer class="il-bd-foot">
+        <button type="button" class="il-bd-btn" :disabled="busy" @click="closeRename">取消</button>
+        <button type="button" class="il-bd-btn primary" :disabled="busy" @click="renameSelected">{{ busy ? '正在重命名…' : '确认重命名' }}</button>
+      </footer>
+    </dialog>
+    <dialog ref="deleteDialog" class="il-batch-dialog il-confirm-dialog" aria-labelledby="deleteTitle" @cancel.prevent="closeDelete">
+      <header class="il-bd-head">
+        <h2 id="deleteTitle">删除发票</h2>
+        <button type="button" class="il-bd-close" aria-label="关闭删除窗口" :disabled="busy" @click="closeDelete">×</button>
+      </header>
+      <div class="il-bd-body">
+        <p>确定将已选的 <b>{{ selection.size }}</b> 张发票移到回收站吗？删除后可在回收站中恢复。</p>
+        <p v-if="deleteError" class="il-bd-error" role="alert">{{ deleteError }}</p>
+      </div>
+      <footer class="il-bd-foot">
+        <button type="button" class="il-bd-btn" :disabled="busy" @click="closeDelete">取消</button>
+        <button type="button" class="il-bd-btn danger" :disabled="busy" @click="deleteSelected">{{ busy ? '正在删除…' : '移至回收站' }}</button>
+      </footer>
+    </dialog>
+    <dialog ref="verifyDialog" class="il-batch-dialog il-verify-dialog" aria-labelledby="verifyTitle" @cancel.prevent="closeVerify" @close="verifyResults = []">
+      <header class="il-bd-head">
+        <h2 id="verifyTitle">发票查验</h2>
+        <button type="button" class="il-bd-close" aria-label="关闭查验窗口" @click="closeVerify">×</button>
+      </header>
+      <div class="il-bd-body">
+        <p>已对 <b>{{ verifyResults.length }}</b> 张发票完成本地字段查验：<b class="il-ok">{{ verifyPassCount }}</b> 张未发现异常<template v-if="verifyIssueCount">，<b class="il-warn">{{ verifyIssueCount }}</b> 张需要核对</template>。</p>
+        <ul class="il-verify-list">
+          <li v-for="item in verifyResults" :key="item.row.id">
+            <div><b>{{ item.row.seller }}</b><span>¥{{ item.row.amount.toFixed(2) }} · {{ item.row.date }}</span></div>
+            <p v-if="!item.issues.length" class="il-ok">✓ 未发现异常</p>
+            <ul v-else class="il-verify-issues">
+              <li v-for="issue in item.issues" :key="issue">{{ issue }}</li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+      <footer class="il-bd-foot">
+        <button type="button" class="il-bd-btn primary" @click="closeVerify">知道了</button>
+      </footer>
+    </dialog>
     <InvoiceDetail v-if="detail && workspace" :row="detail" :folders="workspace.folders" :categories="categoryNames"
       @close="detail = undefined" @changed="workspace.refresh()" />
   </section>

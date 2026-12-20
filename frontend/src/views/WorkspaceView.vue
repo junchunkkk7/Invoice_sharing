@@ -6,6 +6,7 @@ import '../styles/shared-invoices.css'
 import InvoiceLibrary from './InvoiceLibrary.vue'
 import legacyBehavior from '../legacy/workspace.js?raw'
 import extraBehavior from './workspace-extra.js?raw'
+import emptyClaimsSvg from '../assets/empty-claims.svg?raw'
 import SharedInvoices from './SharedInvoices.vue'
 import ShareDialog from './ShareDialog.vue'
 import PersonalCenter from './PersonalCenter.vue'
@@ -95,7 +96,7 @@ onMounted(() => {
 <template>
   <header class="topbar">
     <button class="library-menu" aria-label="切换导航" @click="toggleNav">☰</button>
-    <a class="brand" href="/index"><span class="logo" aria-hidden="true">票</span><span class="brand-name">票夹<small>个人发票管理助手</small></span></a>
+    <a class="brand" href="/index/all"><span class="logo" aria-hidden="true">票</span><span class="brand-name">票夹<small>个人发票管理助手</small></span></a>
     <div class="top-actions">
       <nav class="top-links" aria-label="快捷入口">
         <a href="/index/verify">发票查验</a>
@@ -124,13 +125,13 @@ onMounted(() => {
       <button data-action="camera">手机拍照添加</button>
     </div>
     <div class="sidebar-menu">
-      <a class="nav-item active" href="/index" data-scope="all"><i class="nav-icon" data-nav-icon="all" aria-hidden="true"></i>全部发票 <span class="count" id="allCount">2</span></a>
+      <a class="nav-item active" href="/index/all" data-scope="all"><i class="nav-icon" data-nav-icon="all" aria-hidden="true"></i>全部发票 <span class="count" id="allCount">2</span></a>
       <div class="nav-sep" role="separator"></div>
       <a class="nav-item" href="/index/mail"><i class="nav-icon" data-nav-icon="mail" aria-hidden="true"></i>收票邮箱</a>
       <a class="nav-item" href="/index/verify"><i class="nav-icon" data-nav-icon="verify" aria-hidden="true"></i>发票查验</a>
       <a class="nav-item" href="/index/reimburse"><i class="nav-icon" data-nav-icon="claim" aria-hidden="true"></i>报销单 <span class="count" id="claimCount">0</span></a>
-      <a class="nav-item sub" href="/index" data-scope="unlinked"><i class="nav-icon" data-nav-icon="pending" aria-hidden="true"></i>待报销 <span class="count" id="unlinkedCount">2</span></a>
-      <a class="nav-item sub" href="/index" data-scope="linked"><i class="nav-icon" data-nav-icon="linked" aria-hidden="true"></i>已关联 <span class="count" id="linkedCount">0</span></a>
+      <a class="nav-item sub" href="/index/unlinked" data-scope="unlinked"><i class="nav-icon" data-nav-icon="pending" aria-hidden="true"></i>待报销 <span class="count" id="unlinkedCount">2</span></a>
+      <a class="nav-item sub" href="/index/linked" data-scope="linked"><i class="nav-icon" data-nav-icon="linked" aria-hidden="true"></i>已关联 <span class="count" id="linkedCount">0</span></a>
       <a class="nav-item" id="projectShareNav" href="/index/projectShare"><i class="nav-icon" data-nav-icon="projectShare" aria-hidden="true"></i>共享发票</a>
       <a class="nav-item" href="/index/trash"><i class="nav-icon" data-nav-icon="trash" aria-hidden="true"></i>回收站</a>
       <a class="nav-item" href="/index/imports"><i class="nav-icon" data-nav-icon="history" aria-hidden="true"></i>导入记录</a>
@@ -303,83 +304,36 @@ onMounted(() => {
     <button class="back-btn" data-back>← 返回发票列表</button>
   </section>
 
-  <section class="simple-page page-view reimbursement-screen" id="reimburse">
-    <div class="rb-toolbar">
-      <div class="rb-tools">
-        <button type="button" class="rb-icon-btn" id="claimSort" aria-label="按金额或创建时间排序" title="当前按创建时间排序，点击按金额从高到低">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.167 5.833h6.666M4.167 10h5M4.167 14.167H7.5"/><path d="m15.833 15 2.5-2.5m-2.5 2.5-2.5-2.5m2.5 2.5V5"/></svg>
-        </button>
-        <div class="rb-filter-wrap">
-          <button type="button" class="rb-icon-btn" id="claimFilter" aria-label="筛选报销单" aria-expanded="false" title="筛选报销单">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z"/></svg>
-          </button>
-          <div class="rb-filter-menu" id="claimFilterMenu" role="menu">
-            <button type="button" role="menuitemradio" data-claim-filter="all" aria-pressed="true">全部报销单</button>
-            <button type="button" role="menuitemradio" data-claim-filter="large" aria-pressed="false">金额 ≥ ¥100</button>
-            <button type="button" role="menuitemradio" data-claim-filter="multi" aria-pressed="false">多张发票的报销单</button>
-          </div>
-        </div>
-        <div class="rb-search">
-          <input id="claimSearch" type="search" placeholder="搜索（报销单名称、发票销售方）" aria-label="搜索报销单">
-          <button type="button" class="rb-search-btn" id="claimSearchBtn" aria-label="搜索报销单">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="m13.5 13.5 4 4"/></svg>
-          </button>
-        </div>
+  <section class="simple-page page-view reimbursement-screen is-empty" id="reimburse">
+    <header class="rb-head">
+      <h1 class="rb-title">报销单</h1>
+      <ul id="claimPagination" class="rb-pagination" aria-label="报销单分页"></ul>
+    </header>
+
+    <div class="rb-table" role="table" aria-label="报销单列表">
+      <div class="rb-table-head" role="row">
+        <div class="rb-th" role="columnheader">合集金额</div>
+        <div class="rb-th" role="columnheader">报销单名称</div>
+        <div class="rb-th" role="columnheader">报销项目</div>
+        <div class="rb-th" role="columnheader">下载</div>
+      </div>
+      <div id="reimburseOutput" class="rb-table-body" role="rowgroup"></div>
+      <div id="reimburseEmpty" class="rb-empty">
+        <div class="rb-empty-art" role="img" aria-label="暂未归档报销单" v-html="emptyClaimsSvg"></div>
       </div>
     </div>
 
-    <div class="rb-summary">
-      <div class="rb-stat"><span>报销单总数</span><b id="reimburseClaimTotal">00</b><em>份</em></div>
-      <div class="rb-stat"><span>待报销发票</span><b id="reimbursePendingTotal">02</b><em>张</em></div>
-      <div class="rb-stat"><span>已关联发票</span><b id="reimburseLinkedTotal">00</b><em>张</em></div>
-      <div class="rb-stat"><span>待报销金额</span><b id="reimburseAmount">¥0.00</b></div>
-      <b id="heroPendingCount" hidden>02</b>
-    </div>
-
-    <div class="rb-table-head">
-      <div></div>
-      <div>报销单名称 <span class="rb-count" id="reimburseRecordBadge">0</span></div>
-      <div>金额(元)/创建时间</div>
-      <div>关联发票</div>
-      <div>操作</div>
-    </div>
-
-    <div class="rb-body">
-      <div class="rb-create">
-        <span class="rb-create-label">新建报销单</span>
-        <input id="reimburseName" maxlength="100" aria-label="报销单名称" placeholder="例如：五月差旅报销">
-        <button class="primary" id="makeReimburse" type="button">创建报销单</button>
-        <small>先在发票列表勾选待报销发票，再创建报销单。</small>
+    <div id="claimCreateModal" class="rb-modal" hidden>
+      <div class="rb-modal-card" role="dialog" aria-modal="true" aria-labelledby="claimCreateTitle">
+        <h2 id="claimCreateTitle">创建报销单</h2>
+        <p class="rb-modal-tip">已选择 <b id="claimCreateCount">0</b> 张发票，填写名称后归档。</p>
+        <input id="reimburseName" maxlength="100" aria-label="报销单名称" placeholder="例如：差旅报销" autocomplete="off">
+        <div class="rb-modal-actions">
+          <button class="rb-modal-cancel" id="cancelClaimCreate" type="button">取消</button>
+          <button class="primary" id="makeReimburse" type="button">创建报销单</button>
+        </div>
       </div>
-      <div id="reimburseOutput"></div>
     </div>
-
-    <footer class="rb-dock" aria-label="报销单快捷操作">
-      <button type="button" class="rb-dock-item" id="rbNewClaim">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 8v8M8 12h8"/></svg>
-        <span>新建报销单</span>
-      </button>
-      <button type="button" class="rb-dock-item accent" id="selectPendingInvoices">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h4"/></svg>
-        <span>待报销发票</span>
-      </button>
-      <a class="rb-dock-item" href="/index" data-scope="all">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>
-        <span>全部发票</span>
-      </a>
-      <a class="rb-dock-item success" href="/index" data-scope="linked">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m8.5 12 2.4 2.4 4.6-5"/></svg>
-        <span>已关联发票</span>
-      </a>
-      <button type="button" class="rb-dock-item" @click="openPersonal('categories')">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>
-        <span>修改分类</span>
-      </button>
-      <a class="rb-dock-item" href="/index/trash">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V5.2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7M7 7l.8 12.1a1 1 0 0 0 1 .9h6.4a1 1 0 0 0 1-.9L17 7M10 11v5M14 11v5"/></svg>
-        <span>回收站</span>
-      </a>
-    </footer>
   </section>
 
   <section class="simple-page page-view" id="trash">
