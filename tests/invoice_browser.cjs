@@ -128,7 +128,7 @@ async function test(page) {
   await button('删除')
   await button('移至回收站')
   await wait('.il-empty')
-  await click('[href="#trash"]')
+  await click('[href="/index/trash"]')
   await click('[data-restore]')
   await wait('#trashList .placeholder-card')
   await click('[data-scope=all]')

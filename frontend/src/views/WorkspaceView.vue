@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import '../styles/index.css'
 import '../styles/shared-invoices.css'
 import InvoiceLibrary from './InvoiceLibrary.vue'
@@ -14,6 +15,8 @@ function toggleNav() {
   document.querySelector('.sidebar')?.classList.toggle('open')
 }
 
+const route = useRoute()
+const router = useRouter()
 const library = ref<InstanceType<typeof InvoiceLibrary>>()
 
 const shared = ref<InstanceType<typeof SharedInvoices>>()
@@ -31,17 +34,30 @@ async function loadCategories() {
   }
 }
 
+function currentPage() {
+  return typeof route.meta.page === 'string' ? route.meta.page : 'all_invoice'
+}
+
 function openPersonal(tab: 'import' | 'categories') {
   personalTab.value = tab
-  location.hash = 'personal'
+  if (currentPage() !== 'personal') void router.push('/index/personal')
   if (categoryError.value) void loadCategories()
 }
 
 function published(ids: string[]) {
   shareRows.value = undefined
   library.value?.changed(`已共享 ${ids.length} 张发票`)
-  if (location.hash === '#projectShare') shared.value?.showPublished(ids[0])
+  if (currentPage() === 'projectShare') shared.value?.showPublished(ids[0])
 }
+
+// 路由变化时通知 legacy 脚本切换对应页面（包括浏览器前进/后退）。
+watch(
+  () => route.meta.page,
+  (page) => {
+    const browserWindow = window as Window & { __workspaceRouteChanged?: (page: string) => void }
+    browserWindow.__workspaceRouteChanged?.(typeof page === 'string' ? page : 'all_invoice')
+  },
+)
 
 onMounted(() => {
   void loadCategories()
@@ -49,9 +65,11 @@ onMounted(() => {
     __invoiceWorkspaceInitialized?: boolean
     invoiceApi?: typeof invoiceApi
     invoiceLibrary?: InstanceType<typeof InvoiceLibrary>
+    workspaceNavigate?: (path: string) => void
   }
   browserWindow.invoiceApi = invoiceApi
   browserWindow.invoiceLibrary = library.value
+  browserWindow.workspaceNavigate = (path: string) => router.push(path)
   if (browserWindow.__invoiceWorkspaceInitialized) return
   browserWindow.__invoiceWorkspaceInitialized = true
   const script = document.createElement('script')
@@ -63,7 +81,7 @@ onMounted(() => {
 <template>
   <header class="topbar">
     <button class="library-menu" aria-label="切换导航" @click="toggleNav">☰</button>
-    <a class="brand" href="#all_invoice"><span class="logo" aria-hidden="true">票</span><span class="brand-name">票夹<small>INVOICE BOX</small></span></a>
+    <a class="brand" href="/index"><span class="logo" aria-hidden="true">票</span><span class="brand-name">票夹<small>INVOICE BOX</small></span></a>
     <div class="top-context">个人发票库 <span>·</span> 服务器同步</div>
     <div class="account">
       <span class="avatar">林</span><span>当前用户<small>发票同步到服务器</small></span>
@@ -79,18 +97,18 @@ onMounted(() => {
       <button data-action="camera">手机拍照添加</button>
     </div>
     <div class="nav-group-label">发票库</div>
-    <a class="nav-item active" href="#all_invoice" data-scope="all"><i class="nav-icon" data-nav-icon="all" aria-hidden="true"></i>全部发票 <span class="count" id="allCount">2</span></a>
+    <a class="nav-item active" href="/index" data-scope="all"><i class="nav-icon" data-nav-icon="all" aria-hidden="true"></i>全部发票 <span class="count" id="allCount">2</span></a>
     <div class="nav-group-label nav-group-spaced">处理与归档</div>
-    <a class="nav-item" href="#reimburse"><i class="nav-icon" data-nav-icon="claim" aria-hidden="true"></i>报销单 <span class="count" id="claimCount">0</span></a>
-    <a class="nav-item sub" href="#all_invoice" data-scope="unlinked"><i class="nav-icon" data-nav-icon="pending" aria-hidden="true"></i>待报销 <span class="count" id="unlinkedCount">2</span></a>
-    <a class="nav-item sub" href="#all_invoice" data-scope="linked"><i class="nav-icon" data-nav-icon="linked" aria-hidden="true"></i>已关联 <span class="count" id="linkedCount">0</span></a>
+    <a class="nav-item" href="/index/reimburse"><i class="nav-icon" data-nav-icon="claim" aria-hidden="true"></i>报销单 <span class="count" id="claimCount">0</span></a>
+    <a class="nav-item sub" href="/index" data-scope="unlinked"><i class="nav-icon" data-nav-icon="pending" aria-hidden="true"></i>待报销 <span class="count" id="unlinkedCount">2</span></a>
+    <a class="nav-item sub" href="/index" data-scope="linked"><i class="nav-icon" data-nav-icon="linked" aria-hidden="true"></i>已关联 <span class="count" id="linkedCount">0</span></a>
     <div class="nav-group-label nav-group-spaced">发票共享</div>
-    <a class="nav-item sub" id="projectShareNav" href="#projectShare"><i class="nav-icon" data-nav-icon="projectShare" aria-hidden="true"></i>共享发票</a>
+    <a class="nav-item sub" id="projectShareNav" href="/index/projectShare"><i class="nav-icon" data-nav-icon="projectShare" aria-hidden="true"></i>共享发票</a>
     <div class="nav-group-label nav-group-spaced">工具</div>
-    <a class="nav-item" href="#verify"><i class="nav-icon" data-nav-icon="verify" aria-hidden="true"></i>模拟查验说明</a>
-    <a class="nav-item" href="#mail"><i class="nav-icon" data-nav-icon="mail" aria-hidden="true"></i>收票邮箱</a>
-    <a class="nav-item" href="#trash"><i class="nav-icon" data-nav-icon="trash" aria-hidden="true"></i>回收站</a>
-    <a class="nav-item" href="#imports"><i class="nav-icon" data-nav-icon="history" aria-hidden="true"></i>导入记录</a>
+    <a class="nav-item" href="/index/verify"><i class="nav-icon" data-nav-icon="verify" aria-hidden="true"></i>模拟查验说明</a>
+    <a class="nav-item" href="/index/mail"><i class="nav-icon" data-nav-icon="mail" aria-hidden="true"></i>收票邮箱</a>
+    <a class="nav-item" href="/index/trash"><i class="nav-icon" data-nav-icon="trash" aria-hidden="true"></i>回收站</a>
+    <a class="nav-item" href="/index/imports"><i class="nav-icon" data-nav-icon="history" aria-hidden="true"></i>导入记录</a>
     <div class="nav-group-label nav-group-spaced folder-head">自定义文件夹
       <button id="newFolder" aria-label="新建文件夹">＋</button>
     </div>

@@ -25,9 +25,29 @@ def index_login():
 def index_register():
     return vue_entry("register")
 
+# 工作台子页面：每个页面对应一条独立路径 /index/<page>。
+WORKSPACE_PAGES = {
+    "all_invoice",
+    "reimburse",
+    "projectshare",
+    "verify",
+    "mail",
+    "trash",
+    "imports",
+    "personal",
+    "home",
+}
+
+
 @bp.get("/index")
-def index():
-    return vue_entry("index")
+@bp.get("/index/<page>")
+def index(page=None):
+    if page is not None:
+        if page.lower() == "all_invoice":
+            return redirect(url_for("auth.index"))
+        if page.lower() not in WORKSPACE_PAGES:
+            return redirect(url_for("auth.index"))
+    return vue_entry("index" + (f"/{page}" if page else ""))
 
 @bp.post("/login")
 def login():

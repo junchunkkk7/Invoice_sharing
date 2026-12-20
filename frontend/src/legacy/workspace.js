@@ -236,6 +236,26 @@ async function processFile(i, files) {
     }
   };
 }
+// 工作台页面与独立路径一一对应：/index 以及 /index/<page>。
+const workspacePages = {
+  all_invoice: "all_invoice",
+  reimburse: "reimburse",
+  projectshare: "projectShare",
+  verify: "verify",
+  mail: "mail",
+  trash: "trash",
+  imports: "imports",
+  personal: "personal",
+  home: "home",
+};
+function workspacePath(id = "all_invoice") {
+  const pageId = !id || id === "workspace" ? "all_invoice" : id;
+  return pageId === "all_invoice" ? "/index" : `/index/${pageId}`;
+}
+function pageFromPath(pathname = location.pathname) {
+  const segment = (pathname.split("/")[2] || "").toLowerCase();
+  return workspacePages[segment] || "all_invoice";
+}
 function showPage(id = "all_invoice") {
   let pageId = !id || id === "workspace" ? "all_invoice" : id;
   const pageView = pageId === "all_invoice" ? null : document.getElementById(pageId);
@@ -248,7 +268,7 @@ function showPage(id = "all_invoice") {
     const active = link.dataset.scope
       ? pageId === "all_invoice" && link.dataset.scope === activeScope &&
         (activeScope !== "folder" || link.dataset.folder === activeFolder)
-      : link.hash === "#" + pageId;
+      : link.getAttribute("href") === workspacePath(pageId);
     link.classList.toggle("active", active);
   });
   $$(".page-view").forEach((page) =>
@@ -257,36 +277,39 @@ function showPage(id = "all_invoice") {
   return pageId;
 }
 
-function navigateToPage(id = "all_invoice") {
-  const pageId = !id || id === "workspace" ? "all_invoice" : id;
-  if (location.hash === `#${pageId}`) {
-    showPage(pageId);
-    if (pageId === "projectShare") {
-      document.dispatchEvent(new Event("shared-invoices:open"));
-    }
-    return;
-  }
-  // Setting the hash creates a browser-history entry and lets direct links work.
-  location.hash = pageId;
-}
-
-function syncPageFromHash() {
-  let pageId = location.hash.slice(1);
-  if (!pageId || pageId === "workspace") pageId = "all_invoice";
-  if (
-    pageId !== "all_invoice" &&
-    !document.getElementById(pageId)?.classList.contains("page-view")
-  ) {
-    pageId = "all_invoice";
-  }
-  if (location.hash !== `#${pageId}`) {
-    window.history.replaceState(null, "", `#${pageId}`);
-  }
-
-  showPage(pageId);
+function showPageById(id) {
+  const pageId = showPage(id);
   if (pageId === "projectShare") {
     document.dispatchEvent(new Event("shared-invoices:open"));
   }
+}
+
+function navigateToPage(id = "all_invoice") {
+  const pageId = !id || id === "workspace" ? "all_invoice" : id;
+  const path = workspacePath(pageId);
+  if (location.pathname === path) {
+    showPageById(pageId);
+    return;
+  }
+  if (typeof window.workspaceNavigate === "function") {
+    window.workspaceNavigate(path);
+    return;
+  }
+  // 未经 Vue Router 独立运行时，直接用 History API 更新地址。
+  window.history.pushState({ page: pageId }, "", path);
+  syncPageFromLocation();
+}
+
+function syncPageFromLocation() {
+  showPageById(pageFromPath());
+}
+
+// Vue Router 路由变化（含前进/后退）后由 WorkspaceView 调用。
+window.__workspaceRouteChanged = (page) => {
+  showPageById(typeof page === "string" ? page : "all_invoice");
+};
+if (typeof window.workspaceNavigate !== "function") {
+  window.addEventListener("popstate", syncPageFromLocation);
 }
 function csvCell(value) {
   let text = String(value ?? "");
@@ -479,8 +502,7 @@ $("#projectShareNav").onclick = (event) => {
 $("#connectMail").onclick = () =>
   confirm("演示原型不会读取邮箱内容。确定查看模拟授权状态？") &&
   toast("演示状态：未连接邮箱");
-window.addEventListener("hashchange", syncPageFromHash);
-syncPageFromHash();
+syncPageFromLocation();
 $$("[data-action]").forEach((b) => {
   const key =
     b.dataset.action === "upload"
@@ -734,8 +756,8 @@ function renderFolders() {
     .map(
       (f) =>
         '<div class="folder-row"><a class="nav-item ' +
-        (location.hash === "#all_invoice" && activeScope === "folder" && activeFolder === f.id ? "active" : "") +
-        '" href="#all_invoice" data-folder="' +
+        (location.pathname === "/index" && activeScope === "folder" && activeFolder === f.id ? "active" : "") +
+        '" href="/index" data-folder="' +
         esc(f.id) +
         '" data-scope="folder"><i class="nav-icon" data-custom-icon="' +
         (folderIcons[f.icon] ? f.icon : "folder") +
@@ -804,11 +826,28 @@ $("#verificationForm").onreset = () => {
 };
 $("#newFolder").onclick = newFolder;
 document.addEventListener("click", (event) => {
-  const link = event.target.closest?.("[data-scope]");
-  if (!link) return;
+  const scopeLink = event.target.closest?.("[data-scope]");
+  if (scopeLink) {
+    event.preventDefault();
+    navigateToPage("all_invoice");
+    setScope(scopeLink.dataset.scope, scopeLink.dataset.folder || "");
+    return;
+  }
+  // 工作台内部链接（/index、/index/<page>）交给前端路由，不整页刷新。
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
+    return;
+  }
+  const link = event.target.closest?.('a[href^="/index"]');
+  if (!link || link.target === "_blank") return;
   event.preventDefault();
-  navigateToPage("all_invoice");
-  setScope(link.dataset.scope, link.dataset.folder || "");
+  navigateToPage(pageFromPath(link.getAttribute("href")));
 });
 $$(".nav-icon").forEach((el) => {
   el.innerHTML = invoiceIcon(el.dataset.navIcon || "folder");

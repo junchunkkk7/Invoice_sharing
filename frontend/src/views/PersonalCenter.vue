@@ -68,7 +68,7 @@ async function deduplicate() {
 <template>
   <div class="pc-heading">
     <h1>个人中心</h1>
-    <a href="#all_invoice">返回发票库</a>
+    <a href="/index">返回发票库</a>
   </div>
   <nav class="pc-nav" aria-label="个人中心设置">
     <button type="button" :aria-current="tab === 'import' ? 'page' : undefined" @click="tab = 'import'">

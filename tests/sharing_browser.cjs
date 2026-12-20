@@ -12,7 +12,7 @@ async function login(browser, username) {
   page.setDefaultTimeout(10000)
   page.on('pageerror', error => errors.push(error.message))
   await page.request.post(base + '/login', { form: { username, password: 'demo' } })
-  await page.goto(base + '/index#projectShare')
+  await page.goto(base + '/index/projectShare')
   await page.locator('#projectShare.visible').waitFor()
   return page
 }
