@@ -99,16 +99,7 @@ python manage.py approve-user zhangsan --reviewer admin
 
 ## 5. 验证
 
-```powershell
-# 默认单测（不依赖 MySQL）
-python -m unittest discover -s tests -v
-
-# 包含真实 MySQL 的注册→待审→审批→登录→停用流程；测试数据自动清理
-$env:RUN_MYSQL_TESTS='1'
-python -m unittest discover -s tests -v
-```
-
-认证测试在 [tests/test_auth.py](tests/test_auth.py)。发票兼容测试已改为使用 `user_id` 会话和 `user.user_id` 外键。
+启动后按第 4 节的流程手动走一遍：普通用户注册 → 页面提示待审批 → 管理员执行 `list-pending` / `approve-user` → 普通用户登录进入 `/index`。管理员也可以直接用 `admin` 登录。
 
 完整前端在修改后需要重新构建，见根目录 README 的“构建前端”。只看接口也可直接用 `/api/auth/register`、`/api/auth/login`、`/api/auth/me`、`/api/auth/logout`。
 
