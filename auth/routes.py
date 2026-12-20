@@ -259,8 +259,8 @@ def reset_password(username, password):
 
 
 # =====================================================================
-# 新增：她的 MySQL 注册 + 管理员审批 JSON 接口（与上面的现有登录逻辑并存）
-# 数据表：user / account_application / notification（见 migrations/003_auth_tables.sql）
+# 新增：MySQL 注册 + 管理员审批 JSON 接口（与上面的现有登录逻辑并存）
+# 数据表：login_user / account_application / notification（见 migrations/005_auth_tables.sql）
 # =====================================================================
 
 
@@ -273,7 +273,7 @@ def _api_data():
 
 
 def _service_login_session(user):
-    """她的接口登录成功后写会话：user_id / username / role，并延长有效期。"""
+    """接口登录成功后写会话：user_id / username / role，并延长有效期。"""
     session.clear()
     session.permanent = True
     session["user_id"] = int(user["user_id"])
@@ -283,7 +283,7 @@ def _service_login_session(user):
 
 @bp.post("/api/auth/register")
 def api_register():
-    """提交账号开通申请（写入 user: PENDING，等待管理员审批）。"""
+    """提交账号开通申请（写入 login_user: PENDING，等待管理员审批）。"""
     data = _api_data()
     try:
         result = service.register_account(
@@ -320,7 +320,7 @@ def api_register():
 
 @bp.post("/api/auth/login")
 def api_login():
-    """她的 JSON 登录接口：只允许 ACTIVE 账号登录。"""
+    """JSON 登录接口：只允许 ACTIVE 账号登录。"""
     data = _api_data()
     try:
         user = service.authenticate_user(
@@ -346,6 +346,6 @@ def api_login():
 
 @bp.post("/api/auth/logout")
 def api_logout():
-    """她的 JSON 退出登录接口。"""
+    """JSON 退出登录接口。"""
     session.clear()
     return jsonify({"message": "已退出登录。"})
