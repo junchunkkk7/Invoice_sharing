@@ -372,19 +372,25 @@ function renderClaims() {
         .map((c) => {
           const total = c.items.reduce((s, x) => s + Number(x.amount || 0), 0);
           return (
-            '<article class="claim-card reimbursement-claim-card"><div class="claim-header"><div class="claim-mark">▤</div><div class="claim-title"><h3>' +
+            '<article class="claim-card reimbursement-claim-card" data-claim-id="' +
+            esc(c.id) +
+            '" data-claim-amount="' +
+            total.toFixed(2) +
+            '" data-claim-count="' +
+            c.items.length +
+            '" data-claim-created="' +
+            esc(c.created) +
+            '"><div class="claim-header"><div class="claim-mark">▤</div><div class="claim-title"><h3>' +
             esc(c.name) +
             "</h3><small>" +
             esc(c.created) +
-            "　·　" +
-            c.items.length +
-            ' 张发票</small></div><span class="claim-state">已归档</span><button class="claim-export" data-claim-export="' +
-            esc(c.id) +
-            '">下载汇总表　↓</button></div><div class="claim-card-total"><div><small>报销单金额</small><b>¥' +
+            ' 创建</small></div><div class="claim-card-total"><div><b>¥' +
             total.toFixed(2) +
-            "</b></div><div><small>关联发票</small><b>" +
+            '</b><small>报销单金额</small></div></div><div class="claim-count"><b>' +
             String(c.items.length).padStart(2, "0") +
-            ' <i>张</i></b></div><button class="claim-expand" aria-expanded="false">查看发票明细　⌄</button></div><div class="claim-items">' +
+            ' <i>张</i></b><small><span class="claim-state">已归档</span></small></div><div class="claim-actions"><button type="button" class="claim-expand" aria-expanded="false">查看明细</button><button type="button" class="claim-export" data-claim-export="' +
+            esc(c.id) +
+            '">导出</button></div></div><div class="claim-items">' +
             c.items
               .map(
                 (x) =>
@@ -401,7 +407,7 @@ function renderClaims() {
                   "</strong></div>",
               )
               .join("") +
-            '</div><div class="claim-card-foot"><span>发票关联状态已更新</span><span>已同步到服务器</span></div></article>'
+            "</div></article>"
           );
         })
         .join("")

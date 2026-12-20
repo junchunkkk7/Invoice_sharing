@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS login_user (
 python -m flask --app run shared_invoices init-library
 ```
 
-该命令使用 [个人发票库迁移](migrations/001_invoice_library.sql)、[共享迁移](migrations/002_invoice_sharing.sql)和[分类迁移](migrations/003_invoice_category.sql)，需要建表和修改表结构权限。命令可以重复执行，列表接口只检查表结构。以下 SQL 展示基础表结构，新增字段以迁移文件为准。
+该命令使用 [个人发票库迁移](migrations/001_invoice_library.sql)、[共享迁移](migrations/002_invoice_sharing.sql)和[分类迁移](migrations/003_invoice_category.sql)，需要建表和修改表结构权限。命令可以重复执行，列表接口只检查表结构。以下 SQL 展示基础表结构，新增字段以迁移文件为准。账号与登录安全需要的 [账号安全迁移](migrations/004_account_security.sql)（密码列扩为 `VARCHAR(255)`、新增 `login_attempt` 表）需在该数据库中手动执行一次，详细说明见 [安全.md](安全.md)。
 
 从顶部「个人中心」可管理自定义分类，发票列表的分类标签也提供「管理分类」入口。导入校对时，分类规则按关键词匹配销售方、货物或发票标题，用户可修改预选结果。「导入设置」的一键去重按发票号码、开票日期、金额和销售方匹配，将多余的未报销发票移入回收站。
 

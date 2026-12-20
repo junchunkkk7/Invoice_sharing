@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { invoiceApi, type InvoiceCategory } from '@/api/invoices'
 
 const props = defineProps<{ categories: InvoiceCategory[]; categoryError: string }>()
-const tab = defineModel<'import' | 'categories'>('tab', { required: true })
+const tab = defineModel<'import' | 'categories' | 'security'>('tab', { required: true })
 const emit = defineEmits<{ categoriesChanged: []; invoicesChanged: [message: string] }>()
 const editor = ref<HTMLDialogElement>()
 const editing = ref<InvoiceCategory>()
@@ -77,6 +77,9 @@ async function deduplicate() {
     <button type="button" :aria-current="tab === 'categories' ? 'page' : undefined" @click="tab = 'categories'">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h8l10 10-7 7L3 10z"/><circle cx="7.5" cy="8" r=".8"/></svg>分类管理
     </button>
+    <button type="button" :aria-current="tab === 'security' ? 'page' : undefined" @click="tab = 'security'">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>账号安全
+    </button>
   </nav>
 
   <section v-if="tab === 'import'" class="pc-card pc-import" aria-labelledby="import-dedup-heading">
@@ -91,7 +94,7 @@ async function deduplicate() {
     </button>
   </section>
 
-  <section v-else class="pc-card" aria-labelledby="category-heading">
+  <section v-else-if="tab === 'categories'" class="pc-card" aria-labelledby="category-heading">
     <div class="pc-section-heading">
       <h2 id="category-heading">发票分类</h2>
       <button type="button" class="pc-primary" :disabled="!!categoryError" @click="openEditor()">＋ 新建分类</button>
@@ -121,6 +124,25 @@ async function deduplicate() {
       </li>
       </ul>
     </div>
+  </section>
+
+  <section v-else class="pc-card pc-security" aria-labelledby="security-heading">
+    <div class="pc-section-heading">
+      <h2 id="security-heading">修改密码</h2>
+    </div>
+    <form class="pc-password-form" action="/change-password" method="post">
+      <label>原密码
+        <input type="password" name="old_password" autocomplete="current-password" required>
+      </label>
+      <label>新密码
+        <input type="password" name="new_password" autocomplete="new-password" minlength="8" maxlength="64" required>
+      </label>
+      <label>确认新密码
+        <input type="password" name="new_password2" autocomplete="new-password" minlength="8" maxlength="64" required>
+      </label>
+      <p>新密码长度需为 8-64 位，修改成功后需要重新登录。</p>
+      <button class="pc-primary" type="submit">确认修改</button>
+    </form>
   </section>
 
   <dialog ref="editor" class="pc-dialog" aria-labelledby="pc-dialog-title" @cancel.prevent="closeEditor">
@@ -164,6 +186,14 @@ async function deduplicate() {
 .pc-card h2, .pc-dialog h2 { font-size: 19px; }
 .pc-import { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .pc-import p, .pc-dialog p { margin: 8px 0 0; font-size: 14px; line-height: 1.65; color: #526072; }
+.pc-password-form { display: grid; gap: 14px; max-width: 420px; padding: 16px clamp(14px, 3vw, 30px) 24px; }
+.pc-password-form label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; color: #263142; }
+.pc-password-form input {
+  width: 100%; padding: 10px 12px; border: 1px solid #cbd3df;
+  border-radius: 8px; font: inherit; font-weight: 400;
+}
+.pc-password-form p { margin: 0; font-size: 13px; line-height: 1.6; color: #526072; }
+.pc-password-form button { justify-self: start; }
 .pc-category-group { padding: 16px clamp(14px, 3vw, 30px); border-top: 1px solid #edf0f4; }
 .pc-category-group h3 { margin: 0 0 10px; font-size: 13px; font-weight: 650; color: #626e7d; }
 .pc-category-list, .pc-system-list { margin: 0; padding: 0; list-style: none; }

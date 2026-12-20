@@ -6934,3 +6934,1497 @@ body {
     height: 20px;
   }
 }
+
+/* Reference layout: 60px header, 236px sidebar inside 8px gutters, bordered white panel. */
+
+body {
+  background: #fcfcfd;
+  color: #1d1f23;
+}
+
+.topbar {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 60px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+  background: #fff;
+  border-bottom: 1px solid #f2f4f7;
+  box-shadow: none;
+  z-index: 5;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #1d1f23;
+  text-decoration: none;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  font-size: 22px;
+  background: linear-gradient(145deg, #ff8a43, #ff6a00);
+  color: #fff;
+}
+
+.brand-name {
+  line-height: 1.15;
+  font-size: 19px;
+  letter-spacing: .02em;
+}
+
+.brand-name small {
+  display: block;
+  margin-top: 2px;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: .02em;
+  color: #7a7f89;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+}
+
+.top-links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.top-links a {
+  color: #404252;
+  font-size: 14px;
+  line-height: 20px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color .15s;
+}
+
+.top-links a:hover {
+  color: #1890ff;
+}
+
+.account-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  min-width: 0;
+  padding: 6px 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #fff;
+  color: #1d1f23;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color .2s, border-color .2s;
+}
+
+.account-pill:hover {
+  background: #f0f7ff;
+  border-color: #1890ff;
+}
+
+#accountMenu {
+  min-width: 0;
+  min-height: 40px;
+}
+
+.account-pill .avatar {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  background: #e9eef2;
+  color: #475467;
+  font-size: 11px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+}
+
+.account-name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.15;
+  color: #1d1f23;
+  white-space: nowrap;
+}
+
+.account-name small {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #7a7f8d;
+  letter-spacing: 0;
+}
+
+.account-pill > svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  fill: none;
+  stroke: #667085;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.logout-button {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #fff;
+  color: #475467;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .2s, border-color .2s, color .2s;
+}
+
+.logout-button:hover {
+  background: #fef3f2;
+  border-color: #d92d20;
+  color: #b42318;
+}
+
+/* Sidebar */
+
+.sidebar {
+  position: fixed;
+  top: 70px;
+  left: 8px;
+  bottom: 10px;
+  width: 236px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  z-index: 3;
+  display: block;
+  transform: none;
+}
+
+.sidebar .add-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 15px;
+  margin: 0;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  background: #fff;
+  color: #1d1f23;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  box-shadow: 0 2px 0 #00000005;
+  cursor: pointer;
+}
+
+.sidebar .add-trigger:hover {
+  border-color: #bfbfbf;
+  background: #fff;
+}
+
+.add-trigger-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.add-trigger-label svg,
+.add-trigger-caret {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.add-trigger-label svg {
+  width: 14px;
+  height: 14px;
+}
+
+.add-trigger-caret {
+  width: 14px;
+  height: 14px;
+  color: #8c8c8c;
+}
+
+.sidebar .dropdown {
+  left: 0;
+  right: 0;
+  top: 38px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid #f2f4f7;
+  border-radius: 6px;
+  box-shadow: 0 10px 28px #1c253226, 0 2px 6px #1c25320d;
+}
+
+.sidebar-menu {
+  display: flex;
+  flex-direction: column;
+  margin-top: 12px;
+}
+
+.sidebar .nav-item {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 16px;
+  gap: 8px;
+  border-radius: 4px;
+  color: #7a7f89;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: 0;
+  text-decoration: none;
+}
+
+.sidebar .nav-item:hover {
+  background: #f2f3f5;
+  color: #1d1f23;
+}
+
+.sidebar .nav-item.active {
+  background: #e4e7ec;
+  color: #1d1f23;
+  font-weight: 500;
+}
+
+.sidebar .nav-item.sub {
+  padding-left: 36px;
+}
+
+.sidebar .nav-item .nav-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0;
+}
+
+.sidebar .nav-item .nav-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.sidebar .nav-item .count {
+  min-width: 24px;
+  margin-left: auto;
+  display: flex;
+  justify-content: flex-end;
+  color: #7a7f89;
+  font-size: 14px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar .nav-item.active .count {
+  color: #1d1f23;
+  font-weight: 500;
+}
+
+.nav-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: #f2f4f7;
+}
+
+.sidebar .folder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  margin: 0;
+  padding: 4px 10px 4px 16px;
+  border-radius: 4px;
+  color: #404d4d;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.sidebar .folder-head:hover {
+  background: #f2f3f5;
+  color: #1d1f23;
+}
+
+#newFolder {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #7a7f89;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+#newFolder:hover {
+  background: #e4e7ec;
+  color: #1d1f23;
+}
+
+#newFolder svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.sidebar .folder-row {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+
+.sidebar .folder-row .nav-item {
+  flex: 1;
+  min-width: 0;
+  padding-right: 34px;
+}
+
+.sidebar .folder-row .folder-menu {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #7a7f89;
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.sidebar .folder-row:hover .folder-menu,
+.sidebar .folder-row .folder-menu:focus-visible {
+  opacity: 1;
+}
+
+.sidebar .folder-row .folder-menu:hover {
+  background: #e4e7ec;
+  color: #1d1f23;
+}
+
+@media (hover: none) {
+  .sidebar .folder-row .folder-menu {
+    opacity: 1;
+  }
+}
+
+/* Main panels */
+
+.workspace {
+  position: fixed;
+  top: 70px;
+  left: 254px;
+  right: 8px;
+  bottom: 10px;
+  padding: 0;
+  background: #fff;
+  border: 1px solid #f2f4f7;
+  border-radius: 2px;
+  overflow: auto;
+}
+
+.toolbox,
+.simple-page,
+.marketing {
+  position: fixed;
+  inset: 70px 8px 10px 254px;
+  padding: 22px 18px 28px;
+  background: #fff;
+  border: 1px solid #f2f4f7;
+  border-radius: 2px;
+  overflow: auto;
+}
+
+.simple-page.reimbursement-screen {
+  background: #f7f8f5;
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    height: 60px;
+    padding: 0 12px;
+    gap: 8px;
+    justify-content: flex-start;
+  }
+
+  .brand {
+    gap: 8px;
+    font-size: 17px;
+  }
+
+  .logo {
+    width: 34px;
+    height: 34px;
+    font-size: 21px;
+  }
+
+  .brand-name {
+    font-size: 17px;
+  }
+
+  .brand-name small {
+    font-size: 8px;
+  }
+
+  .top-links {
+    display: none;
+  }
+
+  .top-actions {
+    gap: 0;
+  }
+
+  .account-pill {
+    height: 36px;
+    min-height: 36px;
+    padding: 4px 9px;
+    gap: 6px;
+  }
+
+  #accountMenu {
+    min-height: 36px;
+  }
+
+  .account-pill .avatar {
+    width: 22px;
+    height: 22px;
+    font-size: 10px;
+  }
+
+  .account-name {
+    font-size: 12px;
+  }
+
+  .account-name small {
+    font-size: 9px;
+  }
+
+  .account-pill > svg {
+    display: none;
+  }
+
+  .sidebar {
+    top: 60px;
+    left: 0;
+    bottom: 0;
+    width: 238px;
+    padding: 10px 8px 16px;
+    background: #fcfcfd;
+    transform: translateX(-102%);
+    transition: transform .22s;
+    z-index: 6;
+  }
+
+  .sidebar.open {
+    transform: none;
+    box-shadow: 12px 0 35px #14221935;
+  }
+
+  .sidebar.open .nav-sep {
+    display: block;
+  }
+
+  .sidebar.open .nav-item {
+    display: flex !important;
+    width: auto;
+    height: 32px;
+    min-height: 32px;
+    margin: 0;
+    padding: 4px 16px !important;
+    font-size: 14px !important;
+    justify-content: flex-start;
+  }
+
+  .sidebar.open .nav-item.sub {
+    padding-left: 36px !important;
+  }
+
+  .sidebar.open .folder-head {
+    display: flex !important;
+    height: 32px;
+    margin: 0;
+    padding: 4px 10px 4px 16px !important;
+    font-size: 14px !important;
+  }
+
+  .sidebar.open #customFolders {
+    display: block !important;
+  }
+
+  .sidebar.open .add-trigger {
+    width: 100%;
+    height: 34px;
+    font-size: 13px;
+  }
+
+  .sidebar.open .add-trigger span:first-child {
+    font-size: 13px;
+  }
+
+  .sidebar.open .add-trigger span:first-child:before {
+    content: none;
+  }
+
+  .sidebar .dropdown {
+    left: 8px;
+    right: 8px;
+  }
+
+  .workspace {
+    top: 60px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .toolbox,
+  .simple-page,
+  .marketing {
+    inset: 60px 0 0 0;
+    border: 0;
+    border-radius: 0;
+    padding: 16px 12px 24px;
+  }
+
+  .simple-page.reimbursement-screen {
+    background: #f7f8f5;
+  }
+}
+
+/* Reimbursement page: reference invoice-list layout (toolbar, summary band, table rows, bottom dock). */
+
+#reimburse.simple-page.reimbursement-screen {
+  padding: 0;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 8px;
+  color: #1d1f23;
+  font: 14px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+#reimburse.simple-page.reimbursement-screen.visible {
+  --rb-cols: 56px minmax(180px, 180fr) minmax(150px, 150fr) minmax(120px, 130fr) minmax(150px, 150fr);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Toolbar */
+#reimburse .rb-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 68px;
+  padding: 0 18px;
+}
+
+#reimburse .rb-tools {
+  display: flex;
+  align-items: center;
+}
+
+#reimburse .rb-icon-btn {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  background: #fff;
+  color: #616161;
+  box-shadow: 0 2px 0 #00000005;
+  cursor: pointer;
+}
+
+#reimburse .rb-icon-btn:hover,
+#reimburse .rb-icon-btn[aria-expanded="true"] {
+  border-color: #bfbfbf;
+  color: #1d1f23;
+}
+
+#reimburse .rb-icon-btn[aria-pressed="true"] {
+  border-color: #f0b27a;
+  background: #fff7e8;
+  color: #db6800;
+}
+
+#reimburse .rb-icon-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.667;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#reimburse .rb-filter-wrap {
+  position: relative;
+  margin-left: 8px;
+}
+
+#reimburse .rb-filter-menu {
+  display: none;
+  position: absolute;
+  top: 38px;
+  left: 0;
+  z-index: 5;
+  min-width: 176px;
+  padding: 4px;
+  border: 1px solid #eef0f2;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 10px 28px #1c253226, 0 2px 6px #1c25320d;
+}
+
+#reimburse .rb-filter-menu.open {
+  display: block;
+}
+
+#reimburse .rb-filter-menu button {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #40444d;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#reimburse .rb-filter-menu button:hover {
+  background: #f2f3f5;
+  color: #1d1f23;
+}
+
+#reimburse .rb-filter-menu button[aria-pressed="true"] {
+  background: #fff7e8;
+  color: #db6800;
+  font-weight: 500;
+}
+
+#reimburse .rb-search {
+  display: flex;
+  align-items: stretch;
+  width: 274px;
+  height: 32px;
+  margin-left: 8px;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 2px 0 #00000005;
+  overflow: hidden;
+}
+
+#reimburse .rb-search:focus-within {
+  border-color: #da791e;
+}
+
+#reimburse .rb-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 10px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #1d1f23;
+  font: inherit;
+  font-size: 13px;
+}
+
+#reimburse .rb-search input::placeholder {
+  color: #a6aab2;
+}
+
+#reimburse .rb-search-btn {
+  width: 31px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid #d9d9d9;
+  background: #fff;
+  color: #8c8c8c;
+  cursor: pointer;
+}
+
+#reimburse .rb-search-btn:hover {
+  color: #1d1f23;
+}
+
+#reimburse .rb-search-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+/* Summary band */
+#reimburse .rb-summary {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: 48px;
+  padding: 0 16px;
+  border-top: 1px solid #f0f0f0;
+  border-bottom: 1px solid #f0f0f0;
+  background: #f2f4f7;
+  white-space: nowrap;
+  overflow-x: auto;
+}
+
+#reimburse .rb-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: #737373;
+  font-size: 12px;
+}
+
+#reimburse .rb-stat b {
+  color: #1d1f23;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+#reimburse .rb-stat em {
+  font-style: normal;
+  font-size: 12px;
+  color: #737373;
+}
+
+#reimburse .rb-stat:last-of-type b {
+  color: #db6800;
+}
+
+/* Table header */
+#reimburse .rb-table-head {
+  flex: none;
+  display: grid;
+  grid-template-columns: var(--rb-cols);
+  align-items: center;
+  height: 42px;
+  border-bottom: 1px solid #f0f0f0;
+  background: #fff;
+  color: #737373;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 17px;
+}
+
+#reimburse .rb-table-head > div {
+  min-width: 0;
+  padding: 9px 12px 9px 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#reimburse .rb-table-head > div:first-child {
+  padding: 9px 16px;
+}
+
+#reimburse .rb-count {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 5px;
+  margin-left: 4px;
+  border-radius: 9px;
+  background: #fff1e0;
+  color: #db6800;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 17px;
+  text-align: center;
+}
+
+/* Scrollable body */
+#reimburse .rb-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+#reimburse .rb-create {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #f0f0f0;
+  background: #fff;
+}
+
+#reimburse .rb-create-label {
+  flex: none;
+  color: #40444d;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#reimburse .rb-create input {
+  width: min(320px, 34vw);
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  background: #fff;
+  color: #1d1f23;
+  font: inherit;
+  font-size: 13px;
+  outline: 0;
+}
+
+#reimburse .rb-create input::placeholder {
+  color: #a6aab2;
+}
+
+#reimburse .rb-create input:focus {
+  border-color: #da791e;
+}
+
+#reimburse .rb-create .primary {
+  flex: none;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 16px;
+  border: 1px solid #db6800;
+  border-radius: 6px;
+  background: #db6800;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 2px 0 #00000005;
+  cursor: pointer;
+}
+
+#reimburse .rb-create .primary:hover:not(:disabled) {
+  background: #bf5b00;
+  border-color: #bf5b00;
+}
+
+#reimburse .rb-create .primary:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+#reimburse .rb-create small {
+  margin-left: 4px;
+  overflow: hidden;
+  color: #7a7f89;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Claim rows */
+#reimburse .claim-output-toolbar {
+  display: none;
+}
+
+#reimburse .claim-card {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+}
+
+#reimburse .claim-header {
+  display: grid;
+  grid-template-columns: var(--rb-cols);
+  align-items: center;
+  gap: 0;
+  min-height: 64px;
+  padding: 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+#reimburse .reimbursement-claim-card:hover > .claim-header {
+  background: #f2f4f7;
+}
+
+#reimburse .claim-mark {
+  justify-self: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #fff7e8;
+  color: #db6800;
+  font-size: 14px;
+}
+
+#reimburse .claim-title {
+  min-width: 0;
+  padding: 8px 12px 8px 0;
+}
+
+#reimburse .claim-title h3 {
+  margin: 0;
+  overflow: hidden;
+  color: #1d1f23;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#reimburse .claim-title small {
+  display: block;
+  margin-top: 2px;
+  color: #7a7f89;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+#reimburse .claim-card-total {
+  display: block;
+  padding: 8px 12px 8px 0;
+  border: 0;
+}
+
+#reimburse .claim-card-total b {
+  display: block;
+  color: #1d1f23;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+#reimburse .claim-card-total small {
+  display: block;
+  margin-top: 2px;
+  color: #7a7f89;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+#reimburse .claim-count {
+  min-width: 0;
+  padding: 8px 12px 8px 0;
+}
+
+#reimburse .claim-count b {
+  display: block;
+  color: #1d1f23;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+#reimburse .claim-count b i {
+  color: #7a7f89;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+}
+
+#reimburse .claim-count small {
+  display: block;
+  margin-top: 2px;
+  line-height: 18px;
+}
+
+#reimburse .claim-state {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 1px solid #ffcf9f;
+  border-radius: 4px;
+  background: #fff7e8;
+  color: #df6900;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+#reimburse .claim-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-right: 16px;
+  white-space: nowrap;
+}
+
+#reimburse .claim-expand,
+#reimburse .claim-export {
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #616161;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#reimburse .claim-expand {
+  color: #db6800;
+}
+
+#reimburse .claim-expand:hover {
+  text-decoration: underline;
+}
+
+#reimburse .claim-export:hover {
+  color: #db6800;
+}
+
+#reimburse .claim-items {
+  display: none;
+  padding: 0;
+  border-bottom: 1px solid #f0f0f0;
+  background: #fafbfc;
+}
+
+#reimburse .reimbursement-claim-card.expanded .claim-items {
+  display: block;
+}
+
+#reimburse .claim-invoice-line {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1.3fr) minmax(0, 1fr) 110px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 10px 56px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+#reimburse .claim-invoice-line:last-child {
+  border-bottom: 0;
+}
+
+#reimburse .claim-invoice-line > i {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: #fff7e8;
+  color: #db6800;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-style: normal;
+}
+
+#reimburse .claim-invoice-line > span {
+  min-width: 0;
+}
+
+#reimburse .claim-invoice-line > span b {
+  display: block;
+  overflow: hidden;
+  color: #1d1f23;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#reimburse .claim-invoice-line > span small {
+  display: block;
+  margin-top: 2px;
+  color: #7a7f89;
+  font-size: 12px;
+}
+
+#reimburse .claim-invoice-line .claim-goods {
+  overflow: hidden;
+  color: #7a7f89;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#reimburse .claim-invoice-line > strong {
+  color: #1d1f23;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Empty state */
+#reimburse .claim-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 360px;
+  padding: 56px 16px;
+  text-align: center;
+  color: #7a7f89;
+}
+
+#reimburse .claim-empty-art {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  margin-bottom: 10px;
+  border: 1px solid #ffe3bf;
+  border-radius: 50%;
+  background: #fff7e8;
+  color: #db6800;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+}
+
+#reimburse .claim-empty-art i {
+  position: absolute;
+  right: -2px;
+  bottom: 2px;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #db6800;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-style: normal;
+}
+
+#reimburse .claim-empty b {
+  color: #1d1f23;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+#reimburse .claim-empty small {
+  color: #7a7f89;
+  font-size: 13px;
+}
+
+#reimburse .claim-empty button {
+  height: 34px;
+  margin-top: 10px;
+  padding: 0 16px;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  background: #fff;
+  color: #1d1f23;
+  font: inherit;
+  font-size: 13px;
+  box-shadow: 0 2px 0 #00000005;
+  cursor: pointer;
+}
+
+#reimburse .claim-empty button:hover {
+  border-color: #bfbfbf;
+}
+
+#reimburse .rb-no-match {
+  padding: 56px 16px;
+  color: #7a7f89;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Bottom quick actions (inside panel, like reference) */
+#reimburse .rb-dock {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  height: 70px;
+  padding: 0 16px;
+  border-top: 1px solid #e5e5e5;
+  background: #fff;
+}
+
+#reimburse .rb-dock-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #616161;
+  font: inherit;
+  font-size: 14px;
+  line-height: 24px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#reimburse .rb-dock-item:hover {
+  opacity: .6;
+}
+
+#reimburse .rb-dock-item svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#reimburse .rb-dock-item span {
+  color: #616161;
+  font-size: 14px;
+  line-height: 24px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+#reimburse .rb-dock-item.accent {
+  color: #db6800;
+}
+
+#reimburse .rb-dock-item.success {
+  color: #079455;
+}
+
+@media (max-width: 760px) {
+  #reimburse.simple-page.reimbursement-screen.visible {
+    inset: 60px 0 0 0;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    --rb-cols: 36px minmax(0, 1fr) auto;
+  }
+
+  #reimburse .rb-toolbar {
+    height: auto;
+    padding: 10px 12px;
+  }
+
+  #reimburse .rb-tools {
+    width: 100%;
+    gap: 8px;
+  }
+
+  #reimburse .rb-filter-wrap {
+    margin-left: 0;
+  }
+
+  #reimburse .rb-search {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    margin-left: 0;
+  }
+
+  #reimburse .rb-summary {
+    height: auto;
+    min-height: 44px;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    padding: 8px 12px;
+    white-space: normal;
+  }
+
+  #reimburse .rb-stat {
+    gap: 4px;
+    font-size: 11px;
+  }
+
+  #reimburse .rb-stat b {
+    font-size: 13px;
+  }
+
+  #reimburse .rb-table-head {
+    display: none;
+  }
+
+  #reimburse .rb-create {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  #reimburse .rb-create-label {
+    display: none;
+  }
+
+  #reimburse .rb-create input {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  #reimburse .rb-create small {
+    width: 100%;
+    margin-left: 0;
+    white-space: normal;
+  }
+
+  #reimburse .claim-header {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "mark title actions"
+      "mark amount count";
+    row-gap: 2px;
+    min-height: 64px;
+    padding: 8px 0;
+  }
+
+  #reimburse .claim-mark {
+    grid-area: mark;
+    width: 26px;
+    height: 26px;
+  }
+
+  #reimburse .claim-title {
+    grid-area: title;
+    padding: 0 8px 0 0;
+  }
+
+  #reimburse .claim-title h3 {
+    font-size: 14px;
+  }
+
+  #reimburse .claim-card-total {
+    grid-area: amount;
+    padding: 0 8px 0 0;
+  }
+
+  #reimburse .claim-card-total b {
+    font-size: 14px;
+  }
+
+  #reimburse .claim-card-total small {
+    display: none;
+  }
+
+  #reimburse .claim-count {
+    grid-area: count;
+    justify-self: end;
+    padding: 0;
+    text-align: right;
+  }
+
+  #reimburse .claim-count b {
+    font-size: 12px;
+  }
+
+  #reimburse .claim-actions {
+    grid-area: actions;
+    padding-right: 12px;
+    gap: 8px;
+  }
+
+  #reimburse .claim-invoice-line {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 9px 12px 9px 40px;
+  }
+
+  #reimburse .claim-invoice-line .claim-goods {
+    display: none;
+  }
+
+  #reimburse .rb-dock {
+    height: auto;
+    min-height: 58px;
+    justify-content: space-around;
+    gap: 0;
+    padding: 6px 4px;
+  }
+
+  #reimburse .rb-dock-item {
+    flex: 1;
+    min-width: 0;
+    gap: 3px;
+    font-size: 11px;
+    line-height: 16px;
+  }
+
+  #reimburse .rb-dock-item svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  #reimburse .rb-dock-item span {
+    font-size: 11px;
+    line-height: 16px;
+  }
+
+  #reimburse .claim-empty {
+    min-height: 300px;
+  }
+}

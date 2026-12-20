@@ -125,6 +125,11 @@ def _ensure_category_table():
 
 
 def _current_user_id():
+    # 优先使用登录时写入会话的用户 ID，省掉每次按用户名查库
+    user_id = session.get("user_id")
+    if user_id is not None:
+        return user_id
+    # 兼容旧会话和测试：没有 user_id 时回退到按用户名查询
     rows = _query(
         "SELECT id FROM login_user WHERE username = %s",
         (session["username"],),
