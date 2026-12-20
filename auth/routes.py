@@ -3,9 +3,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import click
-from flask import Blueprint, jsonify, redirect, request, send_file, session, url_for
+from flask import Blueprint, current_app, jsonify, redirect, request, send_file, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from app.auth import service
+from app.auth.service import AuthError
 from app.common.database import con_my_sql
 
 
@@ -235,3 +237,96 @@ def reset_password(username, password):
         (_hash_password(password), rows[0]["id"]),
     )
     click.echo("密码已重置")
+
+
+# =====================================================================
+# 新增：她的 MySQL 注册 + 管理员审批 JSON 接口（与上面的现有登录逻辑并存）
+# 数据表：user / account_application / notification（见 migrations/003_auth_tables.sql）
+# =====================================================================
+
+
+def _api_data():
+    """读取 JSON 或表单请求体，统一转成字典。"""
+    if request.is_json:
+        payload = request.get_json(silent=True)
+        return payload if isinstance(payload, dict) else {}
+    return request.form.to_dict()
+
+
+def _service_login_session(user):
+    """她的接口登录成功后写会话：user_id / username / role，并延长有效期。"""
+    session.clear()
+    session.permanent = True
+    session["user_id"] = int(user["user_id"])
+    session["username"] = user["login_name"]
+    session["role"] = user["role"]
+
+
+@bp.post("/api/auth/register")
+def api_register():
+    """提交账号开通申请（写入 user: PENDING，等待管理员审批）。"""
+    data = _api_data()
+    try:
+        result = service.register_account(
+            username=data.get("username") or data.get("login_name"),
+            password=data.get("password"),
+            password2=data.get("password2"),
+            display_name=data.get("display_name"),
+            reason=data.get("reason"),
+        )
+    except AuthError as error:
+        return jsonify({"error": error.message, "code": error.code}), error.status_code
+    except Exception:
+        current_app.logger.exception("Registration could not write the database")
+        return (
+            jsonify(
+                {
+                    "error": "数据库暂时不可用，请稍后重试。",
+                    "code": "DATABASE_UNAVAILABLE",
+                }
+            ),
+            503,
+        )
+
+    return (
+        jsonify(
+            {
+                "message": "注册申请已提交，请等待管理员审批后再登录。",
+                "application": result,
+            }
+        ),
+        201,
+    )
+
+
+@bp.post("/api/auth/login")
+def api_login():
+    """她的 JSON 登录接口：只允许 ACTIVE 账号登录。"""
+    data = _api_data()
+    try:
+        user = service.authenticate_user(
+            data.get("username") or data.get("login_name"), data.get("password")
+        )
+    except AuthError as error:
+        return jsonify({"error": error.message, "code": error.code}), error.status_code
+    except Exception:
+        current_app.logger.exception("Login could not read the database")
+        return (
+            jsonify(
+                {
+                    "error": "数据库暂时不可用，请稍后重试。",
+                    "code": "DATABASE_UNAVAILABLE",
+                }
+            ),
+            503,
+        )
+
+    _service_login_session(user)
+    return jsonify({"message": "登录成功。", "user": user, "redirect": "/index"})
+
+
+@bp.post("/api/auth/logout")
+def api_logout():
+    """她的 JSON 退出登录接口。"""
+    session.clear()
+    return jsonify({"message": "已退出登录。"})
