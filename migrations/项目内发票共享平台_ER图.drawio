@@ -1,0 +1,589 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" modified="2026-11-25T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+  <diagram id="er_accounts" name="账号与运营实体">
+    <mxGraphModel dx="4200" dy="1500" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="4200" pageHeight="1500" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="项目内发票共享平台｜E-R 图（Chen 记法）" style="text;html=1;align=left;verticalAlign=middle;fontColor=#17324A;fontSize=27;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="35" y="20" width="3330" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="实体为矩形；每个数据库字段（含 PK / FK）均以独立椭圆连接到所属实体。" style="text;html=1;align=left;verticalAlign=middle;fontColor=#607987;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="38" y="78" width="3325" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="USER" value="用户 USER" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EAF2F5;strokeColor=#416B7C;strokeWidth=2;fontColor=#17324A;fontSize=16;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="415.0" y="727.0" width="170" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="USER_attr_1" value="PK user_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="58.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_USER_attr_1" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="USER_attr_1" target="USER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="USER_attr_2" value="UK login_name" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="238.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_USER_attr_2" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="USER_attr_2" target="USER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="USER_attr_3" value="display_name" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="418.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_USER_attr_3" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="USER_attr_3" target="USER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="USER_attr_4" value="role" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="598.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_USER_attr_4" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="USER_attr_4" target="USER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="USER_attr_5" value="account_status" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="58.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_USER_attr_5" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="USER_attr_5" target="USER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="USER_attr_6" value="points_balance" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="238.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_USER_attr_6" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="USER_attr_6" target="USER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="USER_attr_7" value="created_at" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="418.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_USER_attr_7" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="USER_attr_7" target="USER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="USER_attr_8" value="deleted_at" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="598.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_USER_attr_8" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="USER_attr_8" target="USER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ACCOUNT_APPLICATION" value="账号开通申请" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EAF2F5;strokeColor=#416B7C;strokeWidth=2;fontColor=#17324A;fontSize=16;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1215.0" y="727.0" width="170" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="ACCOUNT_APPLICATION_attr_1" value="PK application_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="858.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_ACCOUNT_APPLICATION_attr_1" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="ACCOUNT_APPLICATION_attr_1" target="ACCOUNT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ACCOUNT_APPLICATION_attr_2" value="FK applicant_user_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1038.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_ACCOUNT_APPLICATION_attr_2" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="ACCOUNT_APPLICATION_attr_2" target="ACCOUNT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ACCOUNT_APPLICATION_attr_3" value="FK reviewer_user_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1218.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_ACCOUNT_APPLICATION_attr_3" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="ACCOUNT_APPLICATION_attr_3" target="ACCOUNT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ACCOUNT_APPLICATION_attr_4" value="status" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1398.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_ACCOUNT_APPLICATION_attr_4" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="ACCOUNT_APPLICATION_attr_4" target="ACCOUNT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ACCOUNT_APPLICATION_attr_5" value="reason" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="858.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_ACCOUNT_APPLICATION_attr_5" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="ACCOUNT_APPLICATION_attr_5" target="ACCOUNT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ACCOUNT_APPLICATION_attr_6" value="submitted_at" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1038.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_ACCOUNT_APPLICATION_attr_6" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="ACCOUNT_APPLICATION_attr_6" target="ACCOUNT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ACCOUNT_APPLICATION_attr_7" value="reviewed_at" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1218.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_ACCOUNT_APPLICATION_attr_7" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="ACCOUNT_APPLICATION_attr_7" target="ACCOUNT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_APPLICATION" value="积分申请" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EAF2F5;strokeColor=#416B7C;strokeWidth=2;fontColor=#17324A;fontSize=16;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="2015.0" y="727.0" width="170" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_APPLICATION_attr_1" value="PK application_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1658.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_APPLICATION_attr_1" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_APPLICATION_attr_1" target="POINT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_APPLICATION_attr_2" value="FK applicant_user_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1838.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_APPLICATION_attr_2" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_APPLICATION_attr_2" target="POINT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_APPLICATION_attr_3" value="FK reviewer_user_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2018.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_APPLICATION_attr_3" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_APPLICATION_attr_3" target="POINT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_APPLICATION_attr_4" value="requested_points" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2198.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_APPLICATION_attr_4" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_APPLICATION_attr_4" target="POINT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_APPLICATION_attr_5" value="reason" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1658.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_APPLICATION_attr_5" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_APPLICATION_attr_5" target="POINT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_APPLICATION_attr_6" value="status" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1838.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_APPLICATION_attr_6" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_APPLICATION_attr_6" target="POINT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_APPLICATION_attr_7" value="submitted_at" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2018.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_APPLICATION_attr_7" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_APPLICATION_attr_7" target="POINT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_APPLICATION_attr_8" value="reviewed_at" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2198.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_APPLICATION_attr_8" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_APPLICATION_attr_8" target="POINT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NOTIFICATION" value="站内消息" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EAF2F5;strokeColor=#416B7C;strokeWidth=2;fontColor=#17324A;fontSize=16;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="2815.0" y="727.0" width="170" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="NOTIFICATION_attr_1" value="PK notification_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2458.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_NOTIFICATION_attr_1" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="NOTIFICATION_attr_1" target="NOTIFICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NOTIFICATION_attr_2" value="FK recipient_user_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2638.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_NOTIFICATION_attr_2" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="NOTIFICATION_attr_2" target="NOTIFICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NOTIFICATION_attr_3" value="message_type" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2818.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_NOTIFICATION_attr_3" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="NOTIFICATION_attr_3" target="NOTIFICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NOTIFICATION_attr_4" value="content" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2998.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_NOTIFICATION_attr_4" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="NOTIFICATION_attr_4" target="NOTIFICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NOTIFICATION_attr_5" value="reference_type" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2458.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_NOTIFICATION_attr_5" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="NOTIFICATION_attr_5" target="NOTIFICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NOTIFICATION_attr_6" value="reference_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2638.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_NOTIFICATION_attr_6" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="NOTIFICATION_attr_6" target="NOTIFICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NOTIFICATION_attr_7" value="is_read" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2818.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_NOTIFICATION_attr_7" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="NOTIFICATION_attr_7" target="NOTIFICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NOTIFICATION_attr_8" value="created_at" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2998.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_NOTIFICATION_attr_8" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="NOTIFICATION_attr_8" target="NOTIFICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="AUDIT_LOG" value="管理操作记录" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EAF2F5;strokeColor=#416B7C;strokeWidth=2;fontColor=#17324A;fontSize=16;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="3615.0" y="727.0" width="170" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="AUDIT_LOG_attr_1" value="PK audit_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="3258.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_AUDIT_LOG_attr_1" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="AUDIT_LOG_attr_1" target="AUDIT_LOG">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="AUDIT_LOG_attr_2" value="FK operator_user_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="3438.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_AUDIT_LOG_attr_2" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="AUDIT_LOG_attr_2" target="AUDIT_LOG">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="AUDIT_LOG_attr_3" value="action_type" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="3618.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_AUDIT_LOG_attr_3" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="AUDIT_LOG_attr_3" target="AUDIT_LOG">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="AUDIT_LOG_attr_4" value="object_type" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="3798.0" y="255" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_AUDIT_LOG_attr_4" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="AUDIT_LOG_attr_4" target="AUDIT_LOG">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="AUDIT_LOG_attr_5" value="object_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="3258.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_AUDIT_LOG_attr_5" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="AUDIT_LOG_attr_5" target="AUDIT_LOG">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="AUDIT_LOG_attr_6" value="reason" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="3438.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_AUDIT_LOG_attr_6" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="AUDIT_LOG_attr_6" target="AUDIT_LOG">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="AUDIT_LOG_attr_7" value="detail" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="3618.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_AUDIT_LOG_attr_7" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="AUDIT_LOG_attr_7" target="AUDIT_LOG">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="AUDIT_LOG_attr_8" value="created_at" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="3798.0" y="1150" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_AUDIT_LOG_attr_8" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="AUDIT_LOG_attr_8" target="AUDIT_LOG">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_user_account" value="申请人 1 : 0..N；审核人 0..1 : 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#657C89;strokeWidth=1.6;endArrow=none;startArrow=none;fontSize=13;fontColor=#405B68;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="USER" target="ACCOUNT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_user_pointsapp" value="申请人 1 : 0..N；审批人 0..1 : 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#657C89;strokeWidth=1.6;endArrow=none;startArrow=none;fontSize=13;fontColor=#405B68;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="USER" target="POINT_APPLICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_user_notice" value="接收人 1 : 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#657C89;strokeWidth=1.6;endArrow=none;startArrow=none;fontSize=13;fontColor=#405B68;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="USER" target="NOTIFICATION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_user_audit" value="操作人 1 : 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#657C89;strokeWidth=1.6;endArrow=none;startArrow=none;fontSize=13;fontColor=#405B68;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="USER" target="AUDIT_LOG">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="note1" value="说明&lt;br&gt;删除离职用户采用逻辑删除字段 deleted_at 的建模建议，保留历史流水与审计关联。&lt;br&gt;跨页外键：积分流水关联本页 USER、POINT_APPLICATION。" style="shape=note;whiteSpace=wrap;html=1;size=18;fillColor=#FFF7E5;strokeColor=#D5A85A;fontColor=#614B2D;fontSize=13;align=left;verticalAlign=top;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="880" y="1380" width="1510" height="105" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="er_invoice" name="发票与兑换实体">
+    <mxGraphModel dx="3400" dy="2300" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3400" pageHeight="2300" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="项目内发票共享平台｜E-R 图（Chen 记法）" style="text;html=1;align=left;verticalAlign=middle;fontColor=#17324A;fontSize=27;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="35" y="20" width="3330" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="发票、匹配兑换和积分结算字段｜跨页引用在页脚说明中标注。" style="text;html=1;align=left;verticalAlign=middle;fontColor=#607987;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="38" y="78" width="3325" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_CATEGORY" value="发票类别" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EAF2F5;strokeColor=#416B7C;strokeWidth=2;fontColor=#17324A;fontSize=16;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1615" y="527" width="170" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_CATEGORY_attr_1" value="PK category_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1258.0" y="55.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_INVOICE_CATEGORY_attr_1" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="INVOICE_CATEGORY_attr_1" target="INVOICE_CATEGORY">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_CATEGORY_attr_2" value="UK category_name" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1438.0" y="55.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_INVOICE_CATEGORY_attr_2" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="INVOICE_CATEGORY_attr_2" target="INVOICE_CATEGORY">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_CATEGORY_attr_3" value="is_active" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1258.0" y="950.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_INVOICE_CATEGORY_attr_3" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="INVOICE_CATEGORY_attr_3" target="INVOICE_CATEGORY">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE" value="发票" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EAF2F5;strokeColor=#416B7C;strokeWidth=2;fontColor=#17324A;fontSize=16;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="615" y="817" width="170" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_attr_1" value="PK invoice_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="258.0" y="345.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_INVOICE_attr_1" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="INVOICE_attr_1" target="INVOICE">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_attr_2" value="FK uploader_user_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="438.0" y="345.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_INVOICE_attr_2" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="INVOICE_attr_2" target="INVOICE">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_attr_3" value="FK category_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="618.0" y="345.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_INVOICE_attr_3" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="INVOICE_attr_3" target="INVOICE">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_attr_4" value="FK reviewer_user_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="798.0" y="345.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_INVOICE_attr_4" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="INVOICE_attr_4" target="INVOICE">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_attr_5" value="invoice_no" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="978.0" y="345.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_INVOICE_attr_5" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="INVOICE_attr_5" target="INVOICE">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_attr_6" value="amount" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="258.0" y="470.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_INVOICE_attr_6" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="INVOICE_attr_6" target="INVOICE">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_attr_7" value="issue_date" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="438.0" y="470.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_INVOICE_attr_7" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="INVOICE_attr_7" target="INVOICE">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_attr_8" value="OCR_status" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="258.0" y="1240.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_INVOICE_attr_8" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="INVOICE_attr_8" target="INVOICE">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_attr_9" value="review_status" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="438.0" y="1240.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_INVOICE_attr_9" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="INVOICE_attr_9" target="INVOICE">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_attr_10" value="invoice_status" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="618.0" y="1240.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_INVOICE_attr_10" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="INVOICE_attr_10" target="INVOICE">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_attr_11" value="file_uri" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="798.0" y="1240.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_INVOICE_attr_11" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="INVOICE_attr_11" target="INVOICE">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_attr_12" value="uploaded_at" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="978.0" y="1240.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_INVOICE_attr_12" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="INVOICE_attr_12" target="INVOICE">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="INVOICE_attr_13" value="expires_at" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="258.0" y="1365.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_INVOICE_attr_13" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="INVOICE_attr_13" target="INVOICE">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION" value="兑换请求" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EAF2F5;strokeColor=#416B7C;strokeWidth=2;fontColor=#17324A;fontSize=16;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="2715" y="817" width="170" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_attr_1" value="PK redemption_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2358.0" y="345.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_attr_1" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_attr_1" target="REDEMPTION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_attr_2" value="FK buyer_user_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2538.0" y="345.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_attr_2" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_attr_2" target="REDEMPTION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_attr_3" value="FK category_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2718.0" y="345.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_attr_3" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_attr_3" target="REDEMPTION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_attr_4" value="requested_amount" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2898.0" y="345.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_attr_4" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_attr_4" target="REDEMPTION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_attr_5" value="date_from" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="3078.0" y="345.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_attr_5" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_attr_5" target="REDEMPTION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_attr_6" value="date_to" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2358.0" y="1240.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_attr_6" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_attr_6" target="REDEMPTION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_attr_7" value="status" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2538.0" y="1240.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_attr_7" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_attr_7" target="REDEMPTION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_attr_8" value="created_at" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2718.0" y="1240.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_attr_8" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_attr_8" target="REDEMPTION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_attr_9" value="confirmed_at" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2898.0" y="1240.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_attr_9" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_attr_9" target="REDEMPTION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_attr_10" value="ended_at" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="3078.0" y="1240.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_attr_10" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_attr_10" target="REDEMPTION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_ITEM" value="兑换发票明细" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EAF2F5;strokeColor=#416B7C;strokeWidth=2;fontColor=#17324A;fontSize=16;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1165" y="1467" width="170" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_ITEM_attr_1" value="PK item_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="808.0" y="995.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_ITEM_attr_1" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_ITEM_attr_1" target="REDEMPTION_ITEM">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_ITEM_attr_2" value="FK redemption_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="988.0" y="995.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_ITEM_attr_2" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_ITEM_attr_2" target="REDEMPTION_ITEM">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_ITEM_attr_3" value="FK invoice_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1168.0" y="995.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_ITEM_attr_3" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_ITEM_attr_3" target="REDEMPTION_ITEM">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_ITEM_attr_4" value="amount_snapshot" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1348.0" y="995.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_ITEM_attr_4" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_ITEM_attr_4" target="REDEMPTION_ITEM">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_ITEM_attr_5" value="lock_status" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="808.0" y="1890.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_ITEM_attr_5" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_ITEM_attr_5" target="REDEMPTION_ITEM">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_ITEM_attr_6" value="locked_at" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="988.0" y="1890.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_ITEM_attr_6" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_ITEM_attr_6" target="REDEMPTION_ITEM">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="REDEMPTION_ITEM_attr_7" value="released_at" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1168.0" y="1890.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_REDEMPTION_ITEM_attr_7" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="REDEMPTION_ITEM_attr_7" target="REDEMPTION_ITEM">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_LEDGER" value="积分流水" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EAF2F5;strokeColor=#416B7C;strokeWidth=2;fontColor=#17324A;fontSize=16;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="2365" y="1467" width="170" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_LEDGER_attr_1" value="PK ledger_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2008.0" y="995.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_LEDGER_attr_1" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_LEDGER_attr_1" target="POINT_LEDGER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_LEDGER_attr_2" value="FK user_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2188.0" y="995.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_LEDGER_attr_2" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_LEDGER_attr_2" target="POINT_LEDGER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_LEDGER_attr_3" value="FK operator_user_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2368.0" y="995.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_LEDGER_attr_3" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_LEDGER_attr_3" target="POINT_LEDGER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_LEDGER_attr_4" value="FK redemption_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2548.0" y="995.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_LEDGER_attr_4" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_LEDGER_attr_4" target="POINT_LEDGER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_LEDGER_attr_5" value="FK point_application_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2728.0" y="995.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_LEDGER_attr_5" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_LEDGER_attr_5" target="POINT_LEDGER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_LEDGER_attr_6" value="FK invoice_id" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2008.0" y="1890.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_LEDGER_attr_6" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_LEDGER_attr_6" target="POINT_LEDGER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_LEDGER_attr_7" value="delta_points" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2188.0" y="1890.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_LEDGER_attr_7" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_LEDGER_attr_7" target="POINT_LEDGER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_LEDGER_attr_8" value="event_type" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2368.0" y="1890.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_LEDGER_attr_8" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_LEDGER_attr_8" target="POINT_LEDGER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_LEDGER_attr_9" value="description" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2548.0" y="1890.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_LEDGER_attr_9" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_LEDGER_attr_9" target="POINT_LEDGER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="POINT_LEDGER_attr_10" value="created_at" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7796A1;strokeWidth=1.4;fontColor=#294652;fontSize=12;align=center;verticalAlign=middle;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="2728.0" y="1890.0" width="164" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_POINT_LEDGER_attr_10" value="" style="endArrow=none;startArrow=none;html=1;strokeColor=#9AAEB5;strokeWidth=1.1;" edge="1" parent="1" source="POINT_LEDGER_attr_10" target="POINT_LEDGER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_category_invoice" value="类别 1 : 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#657C89;strokeWidth=1.6;endArrow=none;startArrow=none;fontSize=13;fontColor=#405B68;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="INVOICE_CATEGORY" target="INVOICE">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_category_redemption" value="请求类别 1 : 0..N" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#657C89;strokeWidth=1.6;endArrow=none;startArrow=none;fontSize=13;fontColor=#405B68;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="INVOICE_CATEGORY" target="REDEMPTION">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_invoice_item" value="发票 1 : 0..N 历史明细" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#657C89;strokeWidth=1.6;endArrow=none;startArrow=none;fontSize=13;fontColor=#405B68;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="INVOICE" target="REDEMPTION_ITEM">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_redemption_item" value="请求 1 : 0..N 明细" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#657C89;strokeWidth=1.6;endArrow=none;startArrow=none;fontSize=13;fontColor=#405B68;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="REDEMPTION" target="REDEMPTION_ITEM">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_invoice_ledger" value="发票 0..1 : 0..N 流水" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#657C89;strokeWidth=1.6;endArrow=none;startArrow=none;fontSize=13;fontColor=#405B68;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="INVOICE" target="POINT_LEDGER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rel_redemption_ledger" value="兑换 0..1 : 0..N 流水" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#657C89;strokeWidth=1.6;endArrow=none;startArrow=none;fontSize=13;fontColor=#405B68;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="REDEMPTION" target="POINT_LEDGER">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="note2" value="业务约束&lt;br&gt;• 兑换明细保留发票金额快照；一张发票可出现在多次已结束的匹配历史中，但同一时刻仅允许一个有效锁定，且最多成功兑换一次。&lt;br&gt;• 兑换完成和撤销均追加积分流水，不删除历史流水；撤销写入反向变动。&lt;br&gt;• 跨页外键：INVOICE.uploader_user_id / reviewer_user_id、REDEMPTION.buyer_user_id、POINT_LEDGER.user_id / operator_user_id 引用第 1 页 USER；POINT_LEDGER.point_application_id 引用第 1 页 POINT_APPLICATION。" style="shape=note;whiteSpace=wrap;html=1;size=18;fillColor=#FFF7E5;strokeColor=#D5A85A;fontColor=#614B2D;fontSize=13;align=left;verticalAlign=top;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="260" y="2090" width="2830" height="150" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

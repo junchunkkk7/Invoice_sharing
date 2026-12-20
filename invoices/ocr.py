@@ -5,9 +5,6 @@ from functools import lru_cache
 from io import BytesIO
 import re
 
-from PIL import Image
-from rapidocr import RapidOCR
-
 
 @dataclass(frozen=True)
 class OCRLine:
@@ -20,6 +17,8 @@ class OCRLine:
 @lru_cache(maxsize=1)
 def _engine():
     """Load the local OCR models once per Flask worker."""
+    from rapidocr import RapidOCR
+
     return RapidOCR()
 
 
@@ -101,6 +100,8 @@ def recognize_invoice_fields(image_bytes):
     """
     if not image_bytes:
         raise ValueError("图片内容为空")
+
+    from PIL import Image
 
     with Image.open(BytesIO(image_bytes)) as image:
         image_width, image_height = image.size

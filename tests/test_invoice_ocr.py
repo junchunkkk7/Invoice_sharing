@@ -9,14 +9,14 @@ from urllib.parse import unquote
 from unittest.mock import patch
 
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
 
-from app import create_app
+from app_loader import load_project_app
+
+create_app = load_project_app().create_app
 from app.invoices.ocr import recognize_invoice_fields
 from app.invoices.routes import _query
-
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class FakeUserInvoiceDatabase:
@@ -29,9 +29,11 @@ class FakeUserInvoiceDatabase:
         normalized = " ".join(sql.split())
         if normalized.startswith("CREATE TABLE"):
             return 0
-        if normalized.startswith("SELECT id FROM login_user"):
-            user_id = self.users.get(params[0])
-            return [{"id": user_id}] if user_id else []
+        if normalized.startswith(
+            "SELECT user_id FROM `user` WHERE user_id = %s AND account_status = 'ACTIVE'"
+        ):
+            user_id = params[0]
+            return [{"user_id": user_id}] if user_id in self.users.values() else []
         if normalized.startswith("INSERT INTO user_invoice"):
             (
                 invoice_id,
@@ -195,6 +197,7 @@ class InvoiceOCRTests(unittest.TestCase):
 
             alice = app.test_client()
             with alice.session_transaction() as user_session:
+                user_session["user_id"] = 1
                 user_session["username"] = "alice"
 
             sample_path = PROJECT_ROOT / "发票案例1.jpg"
@@ -249,6 +252,7 @@ class InvoiceOCRTests(unittest.TestCase):
 
             bob = app.test_client()
             with bob.session_transaction() as user_session:
+                user_session["user_id"] = 2
                 user_session["username"] = "bob"
             bob_listing = bob.get("/api/user/invoices")
             self.assertEqual(bob_listing.status_code, 200)
