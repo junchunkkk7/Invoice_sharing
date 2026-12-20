@@ -18,10 +18,19 @@ env/
 frontend/node_modules/
 frontend/.vite/
 frontend/dist/
+node_modules/
 
 # Runtime invoice uploads are local data, not project source
 instance/invoices/*
 !instance/invoices/.gitkeep
+
+# 本地环境变量（不要提交真实密码，.env.example 需要提交）
+.env
+.env.local
+.env.*.local
+
+# 离线安装包体积很大，需要时按 README 安装依赖
+demo/环境安装/wheelhouse/
 
 # Local logs and operating-system metadata
 *.log

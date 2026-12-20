@@ -41,3 +41,20 @@ def con_my_sql(sql_code, params=()):
             return cursor.fetchall() if cursor.description else cursor.rowcount
     except pymysql.MySQLError as error:
         return type(error), error
+
+
+def get_db_config():
+    """返回当前数据库连接参数，供合并进来的 auth/service.py、manage.py 等调用。"""
+    return dict(DB_CONFIG)
+
+
+def get_db_connection(**overrides):
+    """创建项目数据库连接（DictCursor）；调用方负责提交/回滚并关闭连接。"""
+    config = dict(DB_CONFIG)
+    config.update(overrides)
+    return pymysql.connect(
+        **config,
+        cursorclass=pymysql.cursors.DictCursor,
+        autocommit=False,
+        connect_timeout=5,
+    )
