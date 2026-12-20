@@ -15,6 +15,15 @@ function toggleNav() {
   document.querySelector('.sidebar')?.classList.toggle('open')
 }
 
+function go(path: string) {
+  void router.push(path)
+}
+
+// 底部工具栏的「添加发票」复用侧边栏上传入口，直接打开已有的上传弹窗。
+function openUpload() {
+  document.querySelector<HTMLButtonElement>('#addDropdown [data-action="upload"]')?.click()
+}
+
 const route = useRoute()
 const router = useRouter()
 const library = ref<InstanceType<typeof InvoiceLibrary>>()
@@ -96,19 +105,19 @@ onMounted(() => {
       <button data-action="wechat">微信发票夹添加</button>
       <button data-action="camera">手机拍照添加</button>
     </div>
-    <div class="nav-group-label">发票库</div>
     <a class="nav-item active" href="/index" data-scope="all"><i class="nav-icon" data-nav-icon="all" aria-hidden="true"></i>全部发票 <span class="count" id="allCount">2</span></a>
-    <div class="nav-group-label nav-group-spaced">处理与归档</div>
+    <div class="nav-sep" role="separator"></div>
     <a class="nav-item" href="/index/reimburse"><i class="nav-icon" data-nav-icon="claim" aria-hidden="true"></i>报销单 <span class="count" id="claimCount">0</span></a>
     <a class="nav-item sub" href="/index" data-scope="unlinked"><i class="nav-icon" data-nav-icon="pending" aria-hidden="true"></i>待报销 <span class="count" id="unlinkedCount">2</span></a>
     <a class="nav-item sub" href="/index" data-scope="linked"><i class="nav-icon" data-nav-icon="linked" aria-hidden="true"></i>已关联 <span class="count" id="linkedCount">0</span></a>
-    <div class="nav-group-label nav-group-spaced">发票共享</div>
-    <a class="nav-item sub" id="projectShareNav" href="/index/projectShare"><i class="nav-icon" data-nav-icon="projectShare" aria-hidden="true"></i>共享发票</a>
-    <div class="nav-group-label nav-group-spaced">工具</div>
+    <div class="nav-sep" role="separator"></div>
+    <a class="nav-item" id="projectShareNav" href="/index/projectShare"><i class="nav-icon" data-nav-icon="projectShare" aria-hidden="true"></i>共享发票</a>
+    <div class="nav-sep" role="separator"></div>
     <a class="nav-item" href="/index/verify"><i class="nav-icon" data-nav-icon="verify" aria-hidden="true"></i>模拟查验说明</a>
     <a class="nav-item" href="/index/mail"><i class="nav-icon" data-nav-icon="mail" aria-hidden="true"></i>收票邮箱</a>
     <a class="nav-item" href="/index/trash"><i class="nav-icon" data-nav-icon="trash" aria-hidden="true"></i>回收站</a>
     <a class="nav-item" href="/index/imports"><i class="nav-icon" data-nav-icon="history" aria-hidden="true"></i>导入记录</a>
+    <div class="nav-sep" role="separator"></div>
     <div class="nav-group-label nav-group-spaced folder-head">自定义文件夹
       <button id="newFolder" aria-label="新建文件夹">＋</button>
     </div>
@@ -119,6 +128,33 @@ onMounted(() => {
     <InvoiceLibrary ref="library" :categories="categories" @share="shareRows = $event"
       @manage-categories="openPersonal('categories')" />
   </main>
+
+  <footer v-if="currentPage() === 'all_invoice'" class="workspace-dock" aria-label="发票快捷操作">
+    <button type="button" class="dock-item dock-orange" @click="openUpload()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>
+      <span>添加发票</span>
+    </button>
+    <button type="button" class="dock-item dock-green" @click="go('/index/reimburse')">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20V4a.5.5 0 0 1 .5-.5Z"/><path d="M14 3.5V8h4M10 12h5M10 15.5h5"/></svg>
+      <span>生成报销单</span>
+    </button>
+    <button type="button" class="dock-item dock-blue" @click="go('/index/projectShare')">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.2"/><circle cx="17" cy="6" r="2.2"/><circle cx="17" cy="18" r="2.2"/><path d="m8 11 7-4M8 13l7 4"/></svg>
+      <span>共享发票</span>
+    </button>
+    <button type="button" class="dock-item dock-teal" @click="go('/index/verify')">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 19 6v5c0 4.5-3 7.6-7 8.9-4-1.3-7-4.4-7-8.9V6z"/><path d="m9 12 2 2 4-4.2"/></svg>
+      <span>发票查验</span>
+    </button>
+    <button type="button" class="dock-item dock-violet" @click="openPersonal('categories')">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>
+      <span>修改分类</span>
+    </button>
+    <button type="button" class="dock-item dock-red" @click="go('/index/trash')">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V5.2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7M7 7l.8 12.1a1 1 0 0 0 1 .9h6.4a1 1 0 0 0 1-.9L17 7M10 11v5M14 11v5"/></svg>
+      <span>回收站</span>
+    </button>
+  </footer>
 
   <section id="personal" class="simple-page page-view personal-page">
     <PersonalCenter v-model:tab="personalTab" :categories="categories" :category-error="categoryError"

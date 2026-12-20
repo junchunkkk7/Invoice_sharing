@@ -346,8 +346,42 @@ async function batch(folder: string) {
       <div v-if="error" class="il-empty" role="alert">{{ error }}<button @click="workspace?.refresh()">重新加载</button></div>
       <div v-else-if="loading" class="il-empty">正在加载发票…</div>
       <div v-else-if="!rows.length" class="il-empty">
-        <template v-if="hasFilters || search">没有符合条件的发票<button @click="reset(); refreshRows()">清空条件</button></template>
-        <template v-else>当前列表还没有发票<button id="emptyAdd" @click="workspace?.upload()">＋ 添加发票</button></template>
+        <template v-if="hasFilters || search">
+          <svg class="il-empty-art" viewBox="0 0 240 160" aria-hidden="true">
+            <ellipse cx="120" cy="134" rx="86" ry="13" fill="#eef0ec"/>
+            <rect x="82" y="30" width="78" height="88" rx="9" fill="#fff" stroke="#d9ded8" stroke-width="2"/>
+            <path d="M98 54h46M98 68h46M98 82h30" stroke="#c9d0c8" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="143" cy="99" r="17" fill="#fff7ef" stroke="#f0a36f" stroke-width="2"/>
+            <path d="m136 99 5 5 9-10" fill="none" stroke="#f36d35" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M60 46c6-8 14-10 20-8M176 74c8 4 12 12 11 20" fill="none" stroke="#d7ddd6" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M58 96h12M64 90v12M172 34h10M177 29v10" stroke="#f3a781" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+          <p>没有符合条件的发票</p>
+          <button @click="reset(); refreshRows()">清空条件</button>
+        </template>
+        <template v-else>
+          <svg class="il-empty-art" viewBox="0 0 260 170" aria-hidden="true">
+            <ellipse cx="130" cy="148" rx="98" ry="13" fill="#eff1ed"/>
+            <path d="M38 118c-8-30 4-62 32-64 22-2 32 8 46 2 22-10 46-18 70-4 26 15 34 52 18 74-10 14-30 16-42 10-14-7-28-4-42 3-22 11-70 8-82-21Z" fill="#f5f7f3"/>
+            <g transform="rotate(-7 122 84)">
+              <rect x="76" y="26" width="92" height="110" rx="10" fill="#fff" stroke="#dfe4dd" stroke-width="2"/>
+              <path d="M90 48h44M90 62h64M90 76h52M90 90h36" stroke="#cfd6cd" stroke-width="3.4" stroke-linecap="round"/>
+              <path d="M90 104h26" stroke="#f3b48d" stroke-width="3.4" stroke-linecap="round"/>
+            </g>
+            <g transform="rotate(8 176 96)">
+              <rect x="150" y="60" width="58" height="72" rx="8" fill="#fffdf9" stroke="#ecd9c8" stroke-width="2"/>
+              <path d="M161 76h36M161 88h28" stroke="#e8cbb4" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="180" cy="107" r="13" fill="#fff1e4" stroke="#f08d4e" stroke-width="2"/>
+              <path d="M174 107l4.5 4.5 8-8.5" fill="none" stroke="#ed6d33" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+            <path d="M55 62h12M61 56v12M198 40h10M203 35v10" stroke="#f3a781" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="66" cy="86" r="4" fill="#f6c8ab"/>
+            <circle cx="208" cy="72" r="3" fill="#c9ded4"/>
+          </svg>
+          <strong>暂未添加发票</strong>
+          <p>点击「添加发票」把发票收进你的票夹</p>
+          <button id="emptyAdd" @click="workspace?.upload()">＋ 添加发票</button>
+        </template>
       </div>
       <section v-for="[month,group] in groups" v-else :key="month">
         <div class="il-group">
