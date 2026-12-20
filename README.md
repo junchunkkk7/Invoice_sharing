@@ -22,7 +22,8 @@
 ```text
 E:\app/
 ├─ auth/                       # Flask 登录、注册和 Vue 页面入口
-│  └─ routes.py
+│  ├─ routes.py                # 页面路由、账号安全接口与 JSON 认证接口
+│  └─ service.py               # 注册审批、登录认证和管理员审批的数据库逻辑
 ├─ common/
 │  └─ database.py              # PyMySQL 数据库连接
 ├─ invoices/
@@ -30,7 +31,10 @@ E:\app/
 │  ├─ ocr.py                   # RapidOCR 初始化和字段提取
 │  ├─ settings.py              # 自定义分类与重复发票清理
 │  └─ routes.py                # OCR、个人发票、共享发票 API
-├─ migrations/                 # 个人发票库增量 SQL
+├─ migrations/                 # 数据库增量 SQL（001–005）
+├─ manage.py                   # 数据库检查与认证字段迁移命令
+├─ app_loader.py               # 加载 Flask 应用，供 manage.py 使用
+├─ 用例图/                     # 需求分析、UML 图和生产开发计划
 ├─ frontend/                   # Vue 3 + TypeScript + Vite 前端
 │  ├─ src/
 │  │  ├─ api/invoices.ts       # 发票 API 客户端
@@ -114,7 +118,7 @@ CREATE TABLE IF NOT EXISTS login_user (
 python -m flask --app run shared_invoices init-library
 ```
 
-该命令使用 [个人发票库迁移](migrations/001_invoice_library.sql)、[共享迁移](migrations/002_invoice_sharing.sql)和[分类迁移](migrations/003_invoice_category.sql)，需要建表和修改表结构权限。命令可以重复执行，列表接口只检查表结构。以下 SQL 展示基础表结构，新增字段以迁移文件为准。账号与登录安全需要的 [账号安全迁移](migrations/004_account_security.sql)（密码列扩为 `VARCHAR(255)`、新增 `login_attempt` 表）需在该数据库中手动执行一次，详细说明见 [安全.md](安全.md)。
+该命令使用 [个人发票库迁移](migrations/001_invoice_library.sql)、[共享迁移](migrations/002_invoice_sharing.sql)和[分类迁移](migrations/003_invoice_category.sql)，需要建表和修改表结构权限。命令可以重复执行，列表接口只检查表结构。以下 SQL 展示基础表结构，新增字段以迁移文件为准。账号与登录安全需要的 [账号安全迁移](migrations/004_account_security.sql)（密码列扩为 `VARCHAR(255)`、新增 `login_attempt` 表）需在该数据库中手动执行一次，详细说明见 [安全.md](安全.md)。注册审批需要的 [审批认证迁移](migrations/005_auth_tables.sql) 为 `login_user` 增加 `display_name`、`role`、`account_status`、`created_at` 并新建 `account_application`、`notification` 表，也需手动执行一次；执行后可用 `python manage.py db-check` 检查。
 
 从顶部「个人中心」可管理自定义分类，发票列表的分类标签也提供「管理分类」入口。导入校对时，分类规则按关键词匹配销售方、货物或发票标题，用户可修改预选结果。「导入设置」的一键去重按发票号码、开票日期、金额和销售方匹配，将多余的未报销发票移入回收站。
 
@@ -280,6 +284,9 @@ OCR 当前支持 JPG、JPEG、PNG、WEBP、BMP；OCR 接口限制单文件不超
 | `POST` | `/api/invoices/archive` | 提交 `ids` 并下载 ZIP |
 | `POST` | `/api/invoices/<id>/save` | 查重并保存到个人票夹 |
 | `DELETE` | `/api/invoices/<id>` | 取消自己发出的共享 |
+| `POST` | `/api/auth/register` | 提交注册申请（JSON），等待管理员审批 |
+| `POST` | `/api/auth/login` | JSON 登录，成功后写入 Flask 会话 |
+| `POST` | `/api/auth/logout` | 退出登录并清空会话 |
 
 发票 API 需要 Flask 登录会话。浏览器不会自行传入发票所属用户 ID；后端从登录会话确定当前用户。
 

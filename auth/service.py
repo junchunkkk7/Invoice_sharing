@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import secrets
 
 import pymysql
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -10,8 +11,11 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from app.common.database import get_db_connection
 
 
-MIN_PASSWORD_LENGTH = 6
-MAX_PASSWORD_LENGTH = 128
+# 账号统一使用本地 login_user 表：长度规则与 auth/routes.py 保持一致
+HASH_PREFIXES = ("scrypt:", "pbkdf2:")
+MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_LENGTH = 64
+MAX_USERNAME_LENGTH = 45
 MAX_DISPLAY_NAME_LENGTH = 100
 MAX_REASON_LENGTH = 1000
 USERNAME_PATTERN = re.compile(r"^[\w.@-]+$", re.UNICODE)
@@ -81,8 +85,10 @@ def _validate_username(raw_username):
     username = raw_username.strip()
     if not username:
         raise ValidationError("请输入用户名。", "USERNAME_REQUIRED")
-    if len(username) < 3 or len(username) > 50:
-        raise ValidationError("用户名长度应为 3–50 个字符。", "USERNAME_INVALID")
+    if len(username) < 3 or len(username) > MAX_USERNAME_LENGTH:
+        raise ValidationError(
+            f"用户名长度应为 3–{MAX_USERNAME_LENGTH} 个字符。", "USERNAME_INVALID"
+        )
     if not USERNAME_PATTERN.fullmatch(username):
         raise ValidationError(
             "用户名只能包含中文、字母、数字、下划线、点、@ 或连字符，且不能包含空格。",
@@ -162,17 +168,17 @@ def register_account(
     try:
         with conn.cursor() as cursor:
             cursor.execute(
-                "SELECT user_id FROM `user` WHERE login_name = %s",
+                "SELECT id AS user_id FROM login_user WHERE username = %s",
                 (login_name,),
             )
             if cursor.fetchone():
                 raise UsernameTaken()
 
             cursor.execute(
-                "INSERT INTO `user` "
-                "(login_name, display_name, password_hash, role, account_status) "
+                "INSERT INTO login_user "
+                "(username, password, display_name, role, account_status) "
                 "VALUES (%s, %s, %s, 'USER', 'PENDING')",
-                (login_name, display_name, password_hash),
+                (login_name, password_hash, display_name),
             )
             user_id = cursor.lastrowid
             cursor.execute(
@@ -184,7 +190,7 @@ def register_account(
 
             # 需求要求管理员收到账号开通申请提醒；没有管理员时申请仍然保留。
             cursor.execute(
-                "SELECT user_id FROM `user` "
+                "SELECT id AS user_id FROM login_user "
                 "WHERE role = 'ADMIN' AND account_status = 'ACTIVE'"
             )
             admin_ids = [row["user_id"] for row in cursor.fetchall()]
@@ -239,8 +245,10 @@ def authenticate_user(username, password):
     try:
         with conn.cursor() as cursor:
             cursor.execute(
-                "SELECT user_id, login_name, display_name, password_hash, role, account_status "
-                "FROM `user` WHERE login_name = %s",
+                "SELECT id AS user_id, username AS login_name, "
+                "COALESCE(display_name, username) AS display_name, "
+                "password AS password_hash, role, account_status "
+                "FROM login_user WHERE username = %s",
                 (login_name,),
             )
             row = cursor.fetchone()
@@ -250,8 +258,15 @@ def authenticate_user(username, password):
     # 用户不存在、没有设置密码和密码错误使用同一提示，避免泄露账号是否存在。
     if not row or not row.get("password_hash"):
         raise InvalidCredentials()
+    stored = row["password_hash"]
     try:
-        password_matches = check_password_hash(row["password_hash"], password)
+        if stored.startswith(HASH_PREFIXES):
+            password_matches = check_password_hash(stored, password)
+        else:
+            # 兼容历史明文密码（与 auth/routes.py 的登录逻辑保持一致）
+            password_matches = secrets.compare_digest(
+                stored.encode("utf-8"), password.encode("utf-8")
+            )
     except (TypeError, ValueError):
         password_matches = False
     if not password_matches:
@@ -276,8 +291,9 @@ def get_user_by_id(user_id):
     try:
         with conn.cursor() as cursor:
             cursor.execute(
-                "SELECT user_id, login_name, display_name, role, account_status "
-                "FROM `user` WHERE user_id = %s",
+                "SELECT id AS user_id, username AS login_name, "
+                "COALESCE(display_name, username) AS display_name, role, account_status "
+                "FROM login_user WHERE id = %s",
                 (user_id,),
             )
             row = cursor.fetchone()
@@ -298,16 +314,16 @@ def create_admin(username, password, display_name=None):
     try:
         with conn.cursor() as cursor:
             cursor.execute(
-                "SELECT user_id FROM `user` WHERE login_name = %s",
+                "SELECT id AS user_id FROM login_user WHERE username = %s",
                 (login_name,),
             )
             if cursor.fetchone():
                 raise UsernameTaken()
             cursor.execute(
-                "INSERT INTO `user` "
-                "(login_name, display_name, password_hash, role, account_status) "
+                "INSERT INTO login_user "
+                "(username, password, display_name, role, account_status) "
                 "VALUES (%s, %s, %s, 'ADMIN', 'ACTIVE')",
-                (login_name, display_name, password_hash),
+                (login_name, password_hash, display_name),
             )
             user_id = cursor.lastrowid
         conn.commit()
@@ -347,8 +363,9 @@ def approve_account(applicant_login_name, reviewer_login_name):
     try:
         with conn.cursor() as cursor:
             cursor.execute(
-                "SELECT user_id, login_name, display_name, account_status "
-                "FROM `user` WHERE login_name = %s FOR UPDATE",
+                "SELECT id AS user_id, username AS login_name, "
+                "COALESCE(display_name, username) AS display_name, account_status "
+                "FROM login_user WHERE username = %s FOR UPDATE",
                 (applicant_name,),
             )
             applicant = cursor.fetchone()
@@ -356,8 +373,8 @@ def approve_account(applicant_login_name, reviewer_login_name):
                 raise NotFound(f"没有找到用户：{applicant_name}")
 
             cursor.execute(
-                "SELECT user_id, role, account_status "
-                "FROM `user` WHERE login_name = %s",
+                "SELECT id AS user_id, role, account_status "
+                "FROM login_user WHERE username = %s",
                 (reviewer_name,),
             )
             reviewer = cursor.fetchone()
@@ -390,8 +407,8 @@ def approve_account(applicant_login_name, reviewer_login_name):
                 raise InvalidState("该用户没有待审批的账号开通申请。")
 
             cursor.execute(
-                "UPDATE `user` SET account_status = 'ACTIVE' "
-                "WHERE user_id = %s AND account_status = 'PENDING'",
+                "UPDATE login_user SET account_status = 'ACTIVE' "
+                "WHERE id = %s AND account_status = 'PENDING'",
                 (applicant["user_id"],),
             )
             if cursor.rowcount != 1:
@@ -437,10 +454,11 @@ def list_pending_applications():
     try:
         with conn.cursor() as cursor:
             cursor.execute(
-                "SELECT aa.application_id, u.login_name, u.display_name, "
+                "SELECT aa.application_id, u.username AS login_name, "
+                "COALESCE(u.display_name, u.username) AS display_name, "
                 "aa.reason, aa.submitted_at "
                 "FROM account_application aa "
-                "JOIN `user` u ON u.user_id = aa.applicant_user_id "
+                "JOIN login_user u ON u.id = aa.applicant_user_id "
                 "WHERE aa.status = 'PENDING' AND u.account_status = 'PENDING' "
                 "ORDER BY aa.submitted_at, aa.application_id"
             )
@@ -450,7 +468,7 @@ def list_pending_applications():
 
 
 def upgrade_auth_schema():
-    """给已经执行过初版建表脚本的数据库补上 password_hash 列。"""
+    """给已经建好的 login_user 表补充 display_name / role / account_status / created_at 列。"""
 
     conn = get_db_connection()
     try:
@@ -458,15 +476,19 @@ def upgrade_auth_schema():
             cursor.execute(
                 "SELECT COUNT(*) AS column_count "
                 "FROM information_schema.columns "
-                "WHERE table_schema = DATABASE() AND table_name = 'user' "
-                "AND column_name = 'password_hash'"
+                "WHERE table_schema = DATABASE() AND table_name = 'login_user' "
+                "AND column_name = 'account_status'"
             )
             if cursor.fetchone()["column_count"]:
                 return False
             cursor.execute(
-                "ALTER TABLE `user` ADD COLUMN `password_hash` VARCHAR(255) NOT NULL "
-                "COMMENT '登录密码哈希（Werkzeug 生成，绝不存明文）' "
-                "AFTER `display_name`"
+                "ALTER TABLE `login_user` "
+                "ADD COLUMN `display_name` VARCHAR(100) NULL COMMENT '显示姓名', "
+                "ADD COLUMN `role` ENUM('USER','ADMIN') NOT NULL DEFAULT 'USER' COMMENT '角色', "
+                "ADD COLUMN `account_status` ENUM('PENDING','ACTIVE','DISABLED','DELETED') "
+                "NOT NULL DEFAULT 'ACTIVE' COMMENT '账号状态', "
+                "ADD COLUMN `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) "
+                "COMMENT '创建时间'"
             )
         conn.commit()
         return True

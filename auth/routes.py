@@ -221,7 +221,26 @@ def me():
     """返回当前登录用户信息，供前端账号区域显示真实用户名。"""
     if not session.get("username"):
         return jsonify({"error": "未登录"}), 401
-    return jsonify({"id": session.get("user_id"), "username": session["username"]})
+    user_id = session.get("user_id")
+    user = None
+    if isinstance(user_id, int):
+        try:
+            user = service.get_user_by_id(user_id)
+        except Exception:
+            current_app.logger.exception("Could not load the current user")
+            user = None
+    if user and user.get("account_status") != "ACTIVE":
+        session.clear()
+        message = (
+            "账号已被停用，请联系管理员。"
+            if user.get("account_status") == "DISABLED"
+            else "登录状态已失效，请重新登录。"
+        )
+        return jsonify({"error": message, "code": "ACCOUNT_UNAVAILABLE"}), 403
+    payload = {"id": user_id, "username": session["username"]}
+    if user:
+        payload["user"] = user
+    return jsonify(payload)
 
 
 @bp.cli.command("reset-password")

@@ -41,17 +41,17 @@ def command_db_check(_args):
             tables = [next(iter(row.values())) for row in cursor.fetchall()]
             cursor.execute(
                 "SELECT COUNT(*) AS n FROM information_schema.columns "
-                "WHERE table_schema = DATABASE() AND table_name = 'user' "
-                "AND column_name = 'password_hash'"
+                "WHERE table_schema = DATABASE() AND table_name = 'login_user' "
+                "AND column_name = 'account_status'"
             )
-            has_password_hash = bool(cursor.fetchone()["n"])
-            cursor.execute("SELECT COUNT(*) AS n FROM `user`")
+            has_account_status = bool(cursor.fetchone()["n"])
+            cursor.execute("SELECT COUNT(*) AS n FROM login_user")
             user_count = cursor.fetchone()["n"]
         print(f"数据库：{info['db']}（MySQL {info['version']}）")
         print(f"表数量：{len(tables)}")
-        print(f"user.password_hash：{'已存在' if has_password_hash else '缺失'}")
+        print(f"login_user.account_status：{'已存在' if has_account_status else '缺失'}")
         print(f"用户数量：{user_count}")
-        if not has_password_hash:
+        if not has_account_status:
             print("请先执行：python manage.py migrate-auth")
             return 1
     finally:
@@ -67,9 +67,9 @@ def command_migrate_auth(_args):
         print("请确认已执行建表脚本，且 .env 中的数据库连接正确。")
         return 1
     if changed:
-        print("迁移完成：已为 user 表增加 password_hash 列。")
+        print("迁移完成：已为 login_user 表增加 display_name / role / account_status / created_at 列。")
     else:
-        print("无需迁移：user.password_hash 已存在。")
+        print("无需迁移：login_user 已有 account_status 列。")
     return 0
 
 
@@ -143,7 +143,7 @@ def build_parser():
     db_check.set_defaults(handler=command_db_check)
 
     migrate = subparsers.add_parser(
-        "migrate-auth", help="为已经建好的旧库补上 password_hash 列"
+        "migrate-auth", help="为 login_user 补充审批所需的 display_name / role / account_status / created_at 列"
     )
     migrate.set_defaults(handler=command_migrate_auth)
 

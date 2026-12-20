@@ -143,19 +143,13 @@ class AuthRouteTests(unittest.TestCase):
         with self.client.session_transaction() as user_session:
             self.assertNotIn("user_id", user_session)
 
-    def test_form_register_returns_business_error_as_html(self):
-        with patch.object(service, "register_account", side_effect=UsernameTaken()):
-            response = self.client.post(
-                "/register",
-                data={
-                    "username": "alice",
-                    "password": "secret12",
-                    "password2": "secret12",
-                },
-            )
-        self.assertEqual(response.status_code, 409)
-        self.assertIn("text/html", response.content_type)
-        self.assertIn("返回注册", response.get_data(as_text=True))
+    def test_api_register_rejects_invalid_password(self):
+        response = self.client.post(
+            "/api/auth/register",
+            json={"username": "bob", "password": "short", "password2": "short"},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json["code"], "PASSWORD_TOO_SHORT")
 
     def test_protected_invoice_api_requires_user_session(self):
         response = self.client.get("/api/user/invoices")
@@ -200,7 +194,7 @@ class AuthIntegrationTests(unittest.TestCase):
                     ids + ids,
                 )
                 cursor.execute(
-                    f"DELETE FROM `user` WHERE user_id IN ({marks})", ids
+                    f"DELETE FROM login_user WHERE id IN ({marks})", ids
                 )
             conn.commit()
         finally:
@@ -223,7 +217,8 @@ class AuthIntegrationTests(unittest.TestCase):
         try:
             with conn.cursor() as cursor:
                 cursor.execute(
-                    "SELECT password_hash, role, account_status FROM `user` WHERE user_id = %s",
+                    "SELECT password AS password_hash, role, account_status "
+                    "FROM login_user WHERE id = %s",
                     (user_id,),
                 )
                 stored = cursor.fetchone()
@@ -281,7 +276,7 @@ class AuthIntegrationTests(unittest.TestCase):
                 )
                 self.assertIsNotNone(application["reviewed_at"])
                 cursor.execute(
-                    "UPDATE `user` SET account_status = 'DISABLED' WHERE user_id = %s",
+                    "UPDATE login_user SET account_status = 'DISABLED' WHERE id = %s",
                     (user_id,),
                 )
             conn.commit()
