@@ -1,56 +1,375 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import '../styles/index.css'
 import '../styles/shared-invoices.css'
+import InvoiceLibrary from './InvoiceLibrary.vue'
 import legacyBehavior from '../legacy/workspace.js?raw'
 import extraBehavior from './workspace-extra.js?raw'
-import sharedInvoiceBehavior from '../legacy/shared-invoices.js?raw'
-import { invoiceApi } from '@/api/invoices'
+import SharedInvoices from './SharedInvoices.vue'
+import ShareDialog from './ShareDialog.vue'
+import PersonalCenter from './PersonalCenter.vue'
+import { invoiceApi, type InvoiceCategory, type UserInvoice } from '@/api/invoices'
+
+function toggleNav() {
+  document.querySelector('.sidebar')?.classList.toggle('open')
+}
+
+const library = ref<InstanceType<typeof InvoiceLibrary>>()
+
+const shared = ref<InstanceType<typeof SharedInvoices>>()
+const shareRows = ref<UserInvoice[]>()
+const categories = ref<InvoiceCategory[]>([])
+const categoryError = ref('')
+const personalTab = ref<'import' | 'categories'>('import')
+
+async function loadCategories() {
+  try {
+    categories.value = (await invoiceApi.categories()).categories
+    categoryError.value = ''
+  } catch (error) {
+    categoryError.value = (error as Error).message
+  }
+}
+
+function openPersonal(tab: 'import' | 'categories') {
+  personalTab.value = tab
+  location.hash = 'personal'
+  if (categoryError.value) void loadCategories()
+}
+
+function published(ids: string[]) {
+  shareRows.value = undefined
+  library.value?.changed(`已共享 ${ids.length} 张发票`)
+  if (location.hash === '#projectShare') shared.value?.showPublished(ids[0])
+}
 
 onMounted(() => {
+  void loadCategories()
   const browserWindow = window as Window & {
     __invoiceWorkspaceInitialized?: boolean
     invoiceApi?: typeof invoiceApi
+    invoiceLibrary?: InstanceType<typeof InvoiceLibrary>
   }
   browserWindow.invoiceApi = invoiceApi
+  browserWindow.invoiceLibrary = library.value
   if (browserWindow.__invoiceWorkspaceInitialized) return
   browserWindow.__invoiceWorkspaceInitialized = true
   const script = document.createElement('script')
-  script.textContent = `${legacyBehavior}\n${extraBehavior}\n${sharedInvoiceBehavior}`
+  script.textContent = `${legacyBehavior}\n${extraBehavior}`
   document.body.append(script)
 })
 </script>
 
 <template>
-<header class="topbar"><a class="brand" href="#all_invoice"><span class="logo" aria-hidden="true">票</span><span class="brand-name">票夹<small>INVOICE BOX</small></span></a><div class="top-context">个人发票库 <span>·</span> 服务器同步</div><div class="account"><span class="avatar">林</span><span>当前用户<small>发票同步到服务器</small></span><button id="accountMenu" aria-label="用户菜单"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5"/></svg></button></div></header> <aside class="sidebar" aria-label="发票工作台导航"><button class="add-trigger" id="addMenu"><span>＋ 添加发票</span><span>⌄</span></button><div class="dropdown" id="addDropdown"><button data-action="upload">上传发票文件</button><button data-action="wechat">微信发票夹添加</button><button data-action="camera">手机拍照添加</button></div><div class="nav-group-label">发票库</div><a class="nav-item active" href="#all_invoice" data-scope="all"><i class="nav-icon" data-nav-icon="all" aria-hidden="true"></i>全部发票 <span class="count" id="allCount">2</span></a><div class="nav-group-label nav-group-spaced">处理与归档</div><a class="nav-item" href="#reimburse"><i class="nav-icon" data-nav-icon="claim" aria-hidden="true"></i>报销单 <span class="count" id="claimCount">0</span></a><a class="nav-item sub" href="#all_invoice" data-scope="unlinked"><i class="nav-icon" data-nav-icon="pending" aria-hidden="true"></i>待报销 <span class="count" id="unlinkedCount">2</span></a><a class="nav-item sub" href="#all_invoice" data-scope="linked"><i class="nav-icon" data-nav-icon="linked" aria-hidden="true"></i>已关联 <span class="count" id="linkedCount">0</span></a><div class="nav-group-label nav-group-spaced">发票共享</div><a class="nav-item sub" id="projectShareNav" href="#projectShare"><i class="nav-icon" data-nav-icon="projectShare" aria-hidden="true"></i>共享发票</a><div class="nav-group-label nav-group-spaced">工具</div><a class="nav-item" href="#verify"><i class="nav-icon" data-nav-icon="verify" aria-hidden="true"></i>模拟查验说明</a><a class="nav-item" href="#mail"><i class="nav-icon" data-nav-icon="mail" aria-hidden="true"></i>收票邮箱</a><a class="nav-item" href="#trash"><i class="nav-icon" data-nav-icon="trash" aria-hidden="true"></i>回收站</a><a class="nav-item" href="#imports"><i class="nav-icon" data-nav-icon="history" aria-hidden="true"></i>导入记录</a><div class="nav-group-label nav-group-spaced folder-head">自定义文件夹 <button id="newFolder" aria-label="新建文件夹">＋</button></div><div id="customFolders"></div></aside> <main id="workspace" class="workspace"><div hidden aria-hidden="true" inert><div class="dashboard-welcome"><div><div class="dash-eyebrow"><i></i> MONDAY, MAY 18 / YOUR WORKSPACE</div><h1>早上好，林晓 <span>✳</span></h1><p>把发票收好，报销就会简单一点。</p></div><button class="dash-folder" id="newFolderTop">＋ 新建文件夹</button></div><section class="dash-hero"><div class="dash-copy"><div class="dash-kicker"><i></i> 你的发票工作台 / 本地数据</div><h2>每一张发票，<br><em>都有自己的位置。</em></h2><p>收集、整理，再把报销一步步理清。</p><button class="dash-add" id="dashboardAdd">添加一张发票 <b>↗</b></button><span class="dash-saved">✓ 数据保存在此浏览器</span></div><div class="dash-art" aria-hidden="true"><i class="dash-orbit orbit-a"></i><i class="dash-orbit orbit-b"></i><i class="dash-orbit orbit-c"></i><span class="dash-float float-a">● 发票已归档 <b>+1</b></span><div class="dash-receipt"><div class="receipt-head"><b><i></i> 票夹</b><span>电子发票</span></div><div class="receipt-rule"></div><small>价税合计</small><strong>¥ 295.00</strong><div class="receipt-lines"><i></i><i></i><i></i></div><div class="receipt-foot">餐饮服务 · 2026.05.05 <b>✓</b></div><i class="receipt-scan"></i></div><span class="dash-float float-b">✳ 智能整理 <b>就绪</b></span><i class="dash-cross">＋</i></div><div class="dash-foot"><span><b id="heroInvoiceTotal">02</b> 张发票已收进来</span><i></i><span>继续整理你的日常账目 <b>→</b></span></div></section><section class="dash-metrics"><article><div><span>发票总数</span><i>▤</i></div><strong id="summaryTotal">2</strong><small>张 · 本地发票库</small></article><article><div><span>待报销金额</span><i>¥</i></div><strong>¥<span id="dashboardPendingAmount">423.50</span></strong><small>还有 <b id="summaryPending">2</b> 张待整理</small></article><article><div><span>已归档</span><i>✓</i></div><strong id="summaryLinked">0</strong><small>张 · 关联本地报销单</small></article><article class="progress-metric"><div><span>本月整理进度</span><i>↗</i></div><strong>68<sup>%</sup></strong><div class="dash-progress"><i></i></div><small>本月目标 9 张 · 已整理 6 张</small></article></section></div><div class="dashboard-columns"><section class="invoice-data"><section class="workspace-heading"><div><h1 id="listHeading">全部发票</h1><p id="listSubheading">集中查看、整理和跟进你的电子发票。</p></div><button class="primary" id="headingAdd">＋ 添加发票</button></section><div class="scope-feedback" id="scopeFeedback" aria-live="polite">当前视图：全部发票</div><section class="toolbar"><button class="icon-btn" id="sortBtn" aria-label="切换开票日期排序"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16m0 0-3-3m3 3 3-3M16 20V4m0 0-3 3m3-3 3 3"/></svg><span>排序</span></button><button class="icon-btn" id="filterBtn" aria-label="展开筛选条件" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-5-2v-4.5L4 5Z"/></svg><span>筛选</span></button><label class="search"><input id="searchInput" aria-label="搜索发票名称、销方、购方、货物或分类" placeholder="搜索销方、购方、货物或分类"><button id="searchBtn" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button></label><span class="sort-hint" id="sortHint">开票日期：新到旧</span></section><section class="filter-panel" id="filterPanel"><label>开票日期 <select id="dateFilter"><option value="all">全部时间</option><option value="recent">近六个月</option><option value="older">超过六个月 / 待补日期</option></select></label><label>发票状态 <select id="reimburseFilter"><option value="all">全部状态</option><option value="unlinked">待报销</option><option value="linked">已关联</option></select></label><label>金额范围 <input id="minAmount" type="number" placeholder="最低"> — <input id="maxAmount" type="number" placeholder="最高"></label><button class="clear-btn" id="clearFilters">清除筛选</button></section><div class="table-head"><span></span><span>发票金额 / 开票日期</span><span>购销方</span><span>货物 / 服务</span><span>分类</span><span>状态</span></div><div id="selectionActions" class="selection-actions" role="status" aria-live="polite" hidden></div><div id="importNotice" class="import-notice" hidden></div><div id="invoiceList"></div><div class="empty-state" id="emptyState" hidden><div class="empty-art"><div class="paper">▤<hr>────────<br>──────</div><b>＋</b></div><h3>暂未添加发票</h3><p>点击按钮将发票添加到发票库</p><button class="primary" id="emptyAdd">＋ 添加发票</button></div><div class="pagination" id="pagination"><span id="pageSummary">显示 1–2 条，共 2 条</span><div><button id="prevPage" aria-label="上一页">‹</button><button id="pageNumber" class="current-page" aria-current="page" disabled>1</button><button id="nextPage" aria-label="下一页">›</button><select id="pageSize" aria-label="每页条数"><option value="10">10 条 / 页</option><option value="20">20 条 / 页</option></select></div></div></section><aside class="dashboard-rail"><article class="month-card"><div class="month-head"><div><small>MONTHLY VIEW</small><h2>发票节奏</h2></div><button aria-label="更多选项">···</button></div><div class="month-total">¥423.50 <span>本月待报销</span></div><div class="month-chart" aria-label="最近七个月金额示意图"><div class="chart-guides"><i></i><i></i><i></i></div><div class="month-bars"><i style="--h:34%"></i><i style="--h:52%"></i><i style="--h:41%"></i><i style="--h:70%"></i><i style="--h:48%"></i><i class="current" style="--h:85%"></i><i style="--h:22%"></i></div></div><div class="month-labels"><span>12月</span><span>1月</span><span>2月</span><span>3月</span><span>4月</span><span>5月</span><span>6月</span></div><div class="month-legend"><i></i> 发票金额 · 示意 <span>近 7 个月</span></div></article><article class="organize-tip"><span class="tip-icon">✳</span><div><small>整理小贴士</small><b>先归类，再报销</b><p>按用途整理发票，之后查找和汇总会更轻松。</p><button id="organizeTip">去整理 →</button></div><i class="tip-mark">01</i></article><p class="demo-disclaimer">ⓘ 演示模式 发票金额图表仅用于交互展示；查验结果不代表真实税务核验。</p></aside></div></main> <section class="marketing page-view" id="home"><div class="hero"><div class="hero-copy"><div class="eyebrow">SMART INVOICE ASSISTANT</div><h1><em>整理发票用</em>水果票票<br><em>智能高效</em>更轻松</h1><p>在本地演示发票字段校对、文件夹整理与报销归档；不会连接真实邮箱或税务查验服务。</p><button class="primary" data-back>开始使用</button></div><div class="hero-visual"><div class="fruit">🍊</div><div class="receipt">电子发票<hr>开票日期：2026-05-05<hr>价税合计 ¥295.00</div><span>✦</span></div></div><div class="feature-strip"><b>字段校对</b><span>上传流程使用演示字段，可手动核对后保存</span><b>轻松整理</b><span>搜索、分类、文件夹和批量工具</span><b>安全收纳</b><span>演示数据保存在当前浏览器</span></div></section>  <section class="simple-page page-view" id="mail"><div class="eyebrow">INVOICE MAILBOX</div><h1>收票邮箱</h1><p>集中查看邮箱导入的发票附件。</p><div class="placeholder-card"><div class="big-icon">✉</div><h2>连接你的收票邮箱</h2><p>原型演示：点击连接后显示授权确认，不会连接真实邮箱。</p><button class="primary" id="connectMail">连接邮箱</button></div><button class="back-btn" data-back>← 返回发票列表</button></section> <section class="simple-page page-view verification-page" id="verify"> <header class="verification-header"><h1>发票信息</h1><div class="verification-quota">本地演示 <span>可用模拟次数：不限</span></div></header> <nav class="verification-actions" aria-label="查验相关操作"> <button type="button" class="scan-action" id="scanInvoice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>扫码查验</button> <button type="button" data-scroll-to="verify-notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h4"/></svg>发票查验说明</button> <button type="button" data-scroll-to="verify-results"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>查验结果说明</button> </nav> <aside class="verification-info" id="verify-notes"> <p>本地演示界面，不连接税务机关或电子发票服务平台。以下查验范围和次数为参考说明，具体以官方平台当前规则为准。</p> <ul><li>支持增值税专用发票、增值税普通发票（折叠票）、增值税普通发票（卷票）、增值税电子普通发票（含收费公路通行费增值税电子普通发票）、机动车销售统一发票、二手车销售统一发票、铁路电子客票、航空运输电子客票行程单等类型。</li><li>参考说明：当日开具发票当日可查询。</li><li>参考说明：每份发票每日最多可查询 5 次。</li><li>参考说明：可查询近 5 年内开具的发票。</li></ul> </aside> <form class="verification-form" id="verificationForm" novalidate> <label class="verification-field required" for="verifyNumber">发票号码<input id="verifyNumber" name="invoiceNumber" inputmode="numeric" maxlength="30" autocomplete="off" placeholder="发票右上角的数字" required></label> <label class="verification-field" for="verifyCode">发票代码 <span class="field-hint" title="全电票可不填写" aria-label="全电票可不填写">ⓘ</span><input id="verifyCode" name="invoiceCode" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="发票右上角的数字，全电票可不填"></label> <label class="verification-field required" for="verifyDate">开票日期<input id="verifyDate" name="invoiceDate" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="YYYYMMDD，例如 20241001" required></label> <label class="verification-field" for="verifyAmount">开具金额 <span class="field-hint" title="按发票票面填写" aria-label="按发票票面填写">ⓘ</span><input id="verifyAmount" name="amount" inputmode="decimal" autocomplete="off" placeholder="总金额（不输入 ¥ 等符号）"></label> <label class="verification-field" for="verifyCodeTail">检验码（后 6 位） <span class="field-hint" title="部分发票类型需要填写" aria-label="部分发票类型需要填写">ⓘ</span><input id="verifyCodeTail" name="checkCode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="请输入检验码后 6 位或 5 位"></label> <div class="verification-form-actions"><button type="button" class="verification-submit" id="verifyBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="m8.5 12 2.3 2.3 4.7-5"/></svg>查验</button><button type="reset" class="verification-reset" id="verifyReset">重置</button></div> </form> <div class="verification-result-note" id="verifyResult" role="status" aria-live="polite">填写发票号码和开票日期，可查看本地模拟交互结果。</div> <section class="verification-result-guide" id="verify-results"><h2>查验结果说明</h2><div class="result-states" aria-label="模拟查验状态示例"> <article class="result-card normal"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 40 10v11c0 11-6.5 18.5-16 23C14.5 39.5 8 32 8 21V10z"/><path d="m16 23 5.5 5.5L32 17"/></svg><h3>模拟结果：信息一致</h3><p>演示状态，不代表真实查验</p></article> <article class="result-card risk"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 45 42H3z"/><path d="M24 17v12m0 6v.5"/></svg><h3>模拟结果：信息不一致</h3><p>演示状态，不代表真实查验</p></article> <article class="result-card pending"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 45 42H3z"/><path d="M24 17v12m0 6v.5"/></svg><h3>未完成模拟查验</h3><p>请求未完成，无法给出模拟结果</p></article> </div><ul class="verify-notes"><li>本原型不会查询或判断发票真伪，不会将模拟状态标为“查验通过”。</li><li>真实业务请通过税务机关认可渠道核验；对结果有疑问请核对发票原件。</li></ul></section> <button class="back-btn" data-back>← 返回发票列表</button> </section> <section class="simple-page page-view reimbursement-screen" id="reimburse"><div class="reimburse-wrap"><div class="reimburse-heading"><div><div class="reimburse-eyebrow"><i></i> REIMBURSEMENT WORKSPACE / 本地演示</div><h1>报销单管理</h1><p>把发票整理成清晰的报销记录，随时回看关联明细。</p></div><span class="reimburse-local-badge"><i></i> 本地归档</span></div><section class="reimburse-hero"><div class="reimburse-hero-copy"><div class="reimburse-kicker"><i></i> CLAIMS & ARCHIVE <span>·</span> LOCAL DEMO</div><h2>从一张发票，<br><em>到一份完整报销。</em></h2><p>选中待报销发票，创建报销单；已关联的发票会自动更新状态。</p><button class="reimburse-hero-button" id="selectPendingInvoices">选择待报销发票 <b>↗</b></button><small>演示数据保存在当前浏览器</small></div><div class="reimburse-visual" aria-hidden="true"><div class="claim-orbit orbit-x"></div><div class="claim-orbit orbit-y"></div><div class="claim-flow flow-one"></div><div class="claim-flow flow-two"></div><div class="claim-doc doc-one"><small>电子发票</small><b>¥295.00</b><i></i><i></i></div><div class="claim-doc doc-two"><small>电子发票</small><b>¥128.50</b><i></i><i></i></div><div class="claim-archive"><span>✓</span><b>报销单</b><small>已归档</small></div><div class="claim-check">✓ 关联完成</div><i class="claim-spark">✳</i></div><div class="reimburse-hero-foot"><span><b id="heroPendingCount">02</b> 张发票待处理</span><i></i><span>关联后，发票状态会自动更新</span><span>每张发票仅关联一次 ↗</span></div></section><div class="reimburse-stats"><article><small>报销单总数</small><strong id="reimburseClaimTotal">00</strong><span>份本地演示记录</span><i class="stat-icon green">▤</i></article><article><small>待报销发票</small><strong id="reimbursePendingTotal">02</strong><span>张尚未关联报销单</span><i class="stat-icon orange">◷</i></article><article><small>已关联发票</small><strong id="reimburseLinkedTotal">00</strong><span>张已进入报销归档</span><i class="stat-icon blue">✓</i></article><article class="reimburse-total-stat"><small>待报销金额</small><strong id="reimburseAmount">¥423.50</strong><span>根据当前演示数据汇总</span><i class="stat-icon dark">¥</i></article></div><div class="reimburse-layout"><section class="reimburse-main-panel"><div class="reimburse-panel-head"><div><small>YOUR CLAIMS</small><h2>报销单记录 <span id="reimburseRecordBadge">0</span></h2></div><button class="reimburse-select-link" id="selectPendingInvoices2">＋ 从待报销发票创建</button></div><div class="reimburse-create"><div class="create-step">01</div><div class="create-fields"><label for="reimburseName">报销单名称</label><input id="reimburseName" maxlength="100" aria-label="报销单名称" placeholder="例如：五月差旅报销"><small>先在发票列表勾选待报销发票，再创建报销单。</small></div><button class="primary" id="makeReimburse">创建报销单 <span>↗</span></button></div><div id="reimburseOutput"></div></section><aside class="reimburse-side"><article class="claim-guide"><div class="guide-icon">✳</div><small>简单三步</small><h2>报销整理流程</h2><div class="guide-step"><i>1</i><span><b>选择发票</b><small>在列表勾选待报销发票</small></span></div><div class="guide-step"><i>2</i><span><b>创建报销单</b><small>填写名称，建立本地记录</small></span></div><div class="guide-step"><i>3</i><span><b>查看归档</b><small>回看报销单和发票明细</small></span></div><p>已关联发票不能重复移动或创建报销单。</p></article><article class="claim-demo-note"><span>i</span><p><b>本地演示说明</b> 报销单和关联状态只保存在当前浏览器，不会提交到财务系统。</p></article></aside></div><button class="back-btn" data-back>← 返回发票列表</button></div></section> <section class="simple-page page-view" id="trash"><div class="eyebrow">RECYCLE BIN</div><h1>回收站</h1><p>已删除的演示发票可在此恢复或永久移除。</p><div id="trashList"></div><button class="back-btn" data-back>← 返回发票列表</button></section> <section class="simple-page page-view" id="imports"><div class="eyebrow">IMPORT HISTORY</div><h1>导入记录</h1><p>查看本次演示中的文件上传和识别结果。</p><div id="historyList" class="placeholder-card"></div><button class="back-btn" data-back>← 返回发票列表</button></section>
-<section class="simple-page page-view shared-invoices-page" id="projectShare">
-  <div class="shared-invoices-head">
-    <div>
-      <div class="shared-invoices-eyebrow">SHARED INVOICES / ALL USERS</div>
-      <h1>共享发票</h1>
-      <p>上传到平台的发票会在这里向所有登录用户展示。</p>
+  <header class="topbar">
+    <button class="library-menu" aria-label="切换导航" @click="toggleNav">☰</button>
+    <a class="brand" href="#all_invoice"><span class="logo" aria-hidden="true">票</span><span class="brand-name">票夹<small>INVOICE BOX</small></span></a>
+    <div class="top-context">个人发票库 <span>·</span> 服务器同步</div>
+    <div class="account">
+      <span class="avatar">林</span><span>当前用户<small>发票同步到服务器</small></span>
+      <button id="accountMenu" type="button" @click="openPersonal('import')">个人中心</button>
     </div>
-    <button class="shared-refresh" id="sharedInvoiceRefresh" type="button">刷新列表</button>
-  </div>
-  <div class="shared-invoices-layout">
-    <section class="shared-list-panel" aria-label="共享发票列表">
-      <div class="shared-panel-heading"><h2>全部发票</h2><span id="sharedInvoiceCount">0</span></div>
-      <div class="shared-invoice-list" id="sharedInvoiceList" aria-live="polite"></div>
-      <div class="shared-empty" id="sharedInvoiceEmpty">暂时还没有共享发票</div>
-      <div class="shared-error" id="sharedInvoiceError" role="status" hidden></div>
-    </section>
-    <section class="shared-detail-panel" aria-label="发票详情">
-      <div class="shared-detail-empty" id="sharedInvoicePrompt">从左侧选择一张发票查看详情</div>
-      <div class="shared-detail-content" id="sharedInvoiceContent" hidden>
-        <div class="shared-detail-heading"><div><small>INVOICE DETAILS</small><h2 id="sharedInvoiceTitle"></h2></div></div>
-        <div class="shared-detail-body">
-          <div class="shared-file-preview" id="sharedInvoicePreview"></div>
-          <dl class="shared-invoice-fields" id="sharedInvoiceFields"></dl>
-        </div>
-        <div class="shared-upload-meta" id="sharedInvoiceUploader"></div>
+  </header>
+
+  <aside class="sidebar" aria-label="发票工作台导航">
+    <button class="add-trigger" id="addMenu"><span>＋ 添加发票</span><span>⌄</span></button>
+    <div class="dropdown" id="addDropdown">
+      <button data-action="upload">上传发票文件</button>
+      <button data-action="wechat">微信发票夹添加</button>
+      <button data-action="camera">手机拍照添加</button>
+    </div>
+    <div class="nav-group-label">发票库</div>
+    <a class="nav-item active" href="#all_invoice" data-scope="all"><i class="nav-icon" data-nav-icon="all" aria-hidden="true"></i>全部发票 <span class="count" id="allCount">2</span></a>
+    <div class="nav-group-label nav-group-spaced">处理与归档</div>
+    <a class="nav-item" href="#reimburse"><i class="nav-icon" data-nav-icon="claim" aria-hidden="true"></i>报销单 <span class="count" id="claimCount">0</span></a>
+    <a class="nav-item sub" href="#all_invoice" data-scope="unlinked"><i class="nav-icon" data-nav-icon="pending" aria-hidden="true"></i>待报销 <span class="count" id="unlinkedCount">2</span></a>
+    <a class="nav-item sub" href="#all_invoice" data-scope="linked"><i class="nav-icon" data-nav-icon="linked" aria-hidden="true"></i>已关联 <span class="count" id="linkedCount">0</span></a>
+    <div class="nav-group-label nav-group-spaced">发票共享</div>
+    <a class="nav-item sub" id="projectShareNav" href="#projectShare"><i class="nav-icon" data-nav-icon="projectShare" aria-hidden="true"></i>共享发票</a>
+    <div class="nav-group-label nav-group-spaced">工具</div>
+    <a class="nav-item" href="#verify"><i class="nav-icon" data-nav-icon="verify" aria-hidden="true"></i>模拟查验说明</a>
+    <a class="nav-item" href="#mail"><i class="nav-icon" data-nav-icon="mail" aria-hidden="true"></i>收票邮箱</a>
+    <a class="nav-item" href="#trash"><i class="nav-icon" data-nav-icon="trash" aria-hidden="true"></i>回收站</a>
+    <a class="nav-item" href="#imports"><i class="nav-icon" data-nav-icon="history" aria-hidden="true"></i>导入记录</a>
+    <div class="nav-group-label nav-group-spaced folder-head">自定义文件夹
+      <button id="newFolder" aria-label="新建文件夹">＋</button>
+    </div>
+    <div id="customFolders"></div>
+  </aside>
+
+  <main id="workspace" class="workspace">
+    <InvoiceLibrary ref="library" :categories="categories" @share="shareRows = $event"
+      @manage-categories="openPersonal('categories')" />
+  </main>
+
+  <section id="personal" class="simple-page page-view personal-page">
+    <PersonalCenter v-model:tab="personalTab" :categories="categories" :category-error="categoryError"
+      @categories-changed="loadCategories" @invoices-changed="library?.changed($event)" />
+  </section>
+
+  <section class="marketing page-view" id="home">
+    <div class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow">SMART INVOICE ASSISTANT</div>
+        <h1><em>整理发票用</em>水果票票<br><em>智能高效</em>更轻松</h1>
+        <p>在本地演示发票字段校对、文件夹整理与报销归档；不会连接真实邮箱或税务查验服务。</p>
+        <button class="primary" data-back>开始使用</button>
       </div>
+      <div class="hero-visual">
+        <div class="fruit">🍊</div>
+        <div class="receipt">电子发票
+          <hr>
+          开票日期：2026-05-05
+          <hr>
+          价税合计 ¥295.00
+        </div>
+        <span>✦</span>
+      </div>
+    </div>
+    <div class="feature-strip"><b>字段校对</b><span>识别发票后，核对字段并保存</span><b>轻松整理</b><span>搜索、分类、文件夹和批量工具</span><b>安全收纳</b><span>报销记录保存在个人账户</span></div>
+  </section>
+
+  <section class="simple-page page-view" id="mail">
+    <div class="eyebrow">INVOICE MAILBOX</div>
+    <h1>收票邮箱</h1>
+    <p>集中查看邮箱导入的发票附件。</p>
+    <div class="placeholder-card">
+      <div class="big-icon">✉</div>
+      <h2>连接你的收票邮箱</h2>
+      <p>原型演示：点击连接后显示授权确认，不会连接真实邮箱。</p>
+      <button class="primary" id="connectMail">连接邮箱</button>
+    </div>
+    <button class="back-btn" data-back>← 返回发票列表</button>
+  </section>
+
+  <section class="simple-page page-view verification-page" id="verify">
+    <header class="verification-header">
+      <h1>发票信息</h1>
+      <div class="verification-quota">本地演示 <span>可用模拟次数：不限</span></div>
+    </header>
+    <nav class="verification-actions" aria-label="查验相关操作">
+      <button type="button" class="scan-action" id="scanInvoice">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>
+        扫码查验
+      </button>
+      <button type="button" data-scroll-to="verify-notes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h4"/></svg>
+        发票查验说明
+      </button>
+      <button type="button" data-scroll-to="verify-results">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        查验结果说明
+      </button>
+    </nav>
+    <aside class="verification-info" id="verify-notes">
+      <p>本地演示界面，不连接税务机关或电子发票服务平台。以下查验范围和次数为参考说明，具体以官方平台当前规则为准。</p>
+      <ul>
+        <li>支持增值税专用发票、增值税普通发票（折叠票）、增值税普通发票（卷票）、增值税电子普通发票（含收费公路通行费增值税电子普通发票）、机动车销售统一发票、二手车销售统一发票、铁路电子客票、航空运输电子客票行程单等类型。</li>
+        <li>参考说明：当日开具发票当日可查询。</li>
+        <li>参考说明：每份发票每日最多可查询 5 次。</li>
+        <li>参考说明：可查询近 5 年内开具的发票。</li>
+      </ul>
+    </aside>
+    <form class="verification-form" id="verificationForm" novalidate>
+      <label class="verification-field required" for="verifyNumber">发票号码
+        <input
+          id="verifyNumber"
+          name="invoiceNumber"
+          inputmode="numeric"
+          maxlength="30"
+          autocomplete="off"
+          placeholder="发票右上角的数字"
+          required
+        >
+      </label>
+      <label class="verification-field" for="verifyCode">发票代码 <span class="field-hint" title="全电票可不填写" aria-label="全电票可不填写">ⓘ</span>
+        <input
+          id="verifyCode"
+          name="invoiceCode"
+          inputmode="numeric"
+          maxlength="20"
+          autocomplete="off"
+          placeholder="发票右上角的数字，全电票可不填"
+        >
+      </label>
+      <label class="verification-field required" for="verifyDate">开票日期
+        <input
+          id="verifyDate"
+          name="invoiceDate"
+          inputmode="numeric"
+          maxlength="8"
+          autocomplete="off"
+          placeholder="YYYYMMDD，例如 20241001"
+          required
+        >
+      </label>
+      <label class="verification-field" for="verifyAmount">开具金额 <span class="field-hint" title="按发票票面填写" aria-label="按发票票面填写">ⓘ</span>
+        <input
+          id="verifyAmount"
+          name="amount"
+          inputmode="decimal"
+          autocomplete="off"
+          placeholder="总金额（不输入 ¥ 等符号）"
+        >
+      </label>
+      <label class="verification-field" for="verifyCodeTail">检验码（后 6 位） <span class="field-hint" title="部分发票类型需要填写" aria-label="部分发票类型需要填写">ⓘ</span>
+        <input
+          id="verifyCodeTail"
+          name="checkCode"
+          inputmode="numeric"
+          maxlength="6"
+          autocomplete="off"
+          placeholder="请输入检验码后 6 位或 5 位"
+        >
+      </label>
+      <div class="verification-form-actions">
+        <button type="button" class="verification-submit" id="verifyBtn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="m8.5 12 2.3 2.3 4.7-5"/></svg>
+          查验
+        </button>
+        <button type="reset" class="verification-reset" id="verifyReset">重置</button>
+      </div>
+    </form>
+    <div class="verification-result-note" id="verifyResult" role="status" aria-live="polite">填写发票号码和开票日期，可查看本地模拟交互结果。</div>
+    <section class="verification-result-guide" id="verify-results">
+      <h2>查验结果说明</h2>
+      <div class="result-states" aria-label="模拟查验状态示例">
+        <article class="result-card normal">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 40 10v11c0 11-6.5 18.5-16 23C14.5 39.5 8 32 8 21V10z"/><path d="m16 23 5.5 5.5L32 17"/></svg>
+          <h3>模拟结果：信息一致</h3>
+          <p>演示状态，不代表真实查验</p>
+        </article>
+        <article class="result-card risk">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 45 42H3z"/><path d="M24 17v12m0 6v.5"/></svg>
+          <h3>模拟结果：信息不一致</h3>
+          <p>演示状态，不代表真实查验</p>
+        </article>
+        <article class="result-card pending">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 45 42H3z"/><path d="M24 17v12m0 6v.5"/></svg>
+          <h3>未完成模拟查验</h3>
+          <p>请求未完成，无法给出模拟结果</p>
+        </article>
+      </div>
+      <ul class="verify-notes">
+        <li>本原型不会查询或判断发票真伪，不会将模拟状态标为“查验通过”。</li>
+        <li>真实业务请通过税务机关认可渠道核验；对结果有疑问请核对发票原件。</li>
+      </ul>
+    </section>
+    <button class="back-btn" data-back>← 返回发票列表</button>
+  </section>
+
+  <section class="simple-page page-view reimbursement-screen" id="reimburse">
+    <div class="reimburse-wrap">
+      <div class="reimburse-heading">
+        <div>
+          <div class="reimburse-eyebrow"><i></i> REIMBURSEMENT WORKSPACE / 个人发票</div>
+          <h1>报销单管理</h1>
+          <p>把发票整理成清晰的报销记录，随时回看关联明细。</p>
+        </div>
+        <span class="reimburse-local-badge"><i></i> 服务器归档</span>
+      </div>
+      <section class="reimburse-hero">
+        <div class="reimburse-hero-copy">
+          <div class="reimburse-kicker"><i></i> CLAIMS & ARCHIVE <span>·</span> LOCAL DEMO</div>
+          <h2>从一张发票，<br><em>到一份完整报销。</em></h2>
+          <p>选中待报销发票，创建报销单；已关联的发票会自动更新状态。</p>
+          <button class="reimburse-hero-button" id="selectPendingInvoices">选择待报销发票 <b>↗</b></button>
+          <small>报销记录保存在个人账户</small>
+        </div>
+        <div class="reimburse-visual" aria-hidden="true">
+          <div class="claim-orbit orbit-x"></div>
+          <div class="claim-orbit orbit-y"></div>
+          <div class="claim-flow flow-one"></div>
+          <div class="claim-flow flow-two"></div>
+          <div class="claim-doc doc-one"><small>电子发票</small><b>¥295.00</b><i></i><i></i></div>
+          <div class="claim-doc doc-two"><small>电子发票</small><b>¥128.50</b><i></i><i></i></div>
+          <div class="claim-archive"><span>✓</span><b>报销单</b><small>已归档</small></div>
+          <div class="claim-check">✓ 关联完成</div>
+          <i class="claim-spark">✳</i>
+        </div>
+        <div class="reimburse-hero-foot"><span><b id="heroPendingCount">02</b> 张发票待处理</span><i></i><span>关联后，发票状态会自动更新</span><span>每张发票仅关联一次 ↗</span></div>
+      </section>
+      <div class="reimburse-stats">
+        <article><small>报销单总数</small><strong id="reimburseClaimTotal">00</strong><span>份报销记录</span><i class="stat-icon green">▤</i></article>
+        <article><small>待报销发票</small><strong id="reimbursePendingTotal">02</strong><span>张尚未关联报销单</span><i class="stat-icon orange">◷</i></article>
+        <article><small>已关联发票</small><strong id="reimburseLinkedTotal">00</strong><span>张已进入报销归档</span><i class="stat-icon blue">✓</i></article>
+        <article class="reimburse-total-stat"><small>待报销金额</small><strong id="reimburseAmount">¥423.50</strong><span>根据待报销发票汇总</span><i class="stat-icon dark">¥</i></article>
+      </div>
+      <div class="reimburse-layout">
+        <section class="reimburse-main-panel">
+          <div class="reimburse-panel-head">
+            <div>
+              <small>YOUR CLAIMS</small>
+              <h2>报销单记录 <span id="reimburseRecordBadge">0</span></h2>
+            </div>
+            <button class="reimburse-select-link" id="selectPendingInvoices2">＋ 从待报销发票创建</button>
+          </div>
+          <div class="reimburse-create">
+            <div class="create-step">01</div>
+            <div class="create-fields">
+              <label for="reimburseName">报销单名称</label>
+              <input id="reimburseName" maxlength="100" aria-label="报销单名称" placeholder="例如：五月差旅报销">
+              <small>先在发票列表勾选待报销发票，再创建报销单。</small>
+            </div>
+            <button class="primary" id="makeReimburse">创建报销单 <span>↗</span></button>
+          </div>
+          <div id="reimburseOutput"></div>
+        </section>
+        <aside class="reimburse-side">
+          <article class="claim-guide">
+            <div class="guide-icon">✳</div>
+            <small>简单三步</small>
+            <h2>报销整理流程</h2>
+            <div class="guide-step"><i>1</i><span><b>选择发票</b><small>在列表勾选待报销发票</small></span></div>
+            <div class="guide-step"><i>2</i><span><b>创建报销单</b><small>填写名称，保存报销记录</small></span></div>
+            <div class="guide-step"><i>3</i><span><b>查看归档</b><small>回看报销单和发票明细</small></span></div>
+            <p>已关联发票不能重复移动或创建报销单。</p>
+          </article>
+          <article class="claim-demo-note">
+            <span>i</span>
+            <p><b>报销说明</b> 关联状态会同步到服务器，不会提交到财务系统。</p>
+          </article>
+        </aside>
+      </div>
+      <button class="back-btn" data-back>← 返回发票列表</button>
+    </div>
+  </section>
+
+  <section class="simple-page page-view" id="trash">
+    <div class="eyebrow">RECYCLE BIN</div>
+    <h1>回收站</h1>
+    <p>已删除的个人发票可在此恢复，已共享的副本不受影响。</p>
+    <div id="trashList"></div>
+    <button class="back-btn" data-back>← 返回发票列表</button>
+  </section>
+
+  <section class="simple-page page-view" id="imports">
+    <div class="eyebrow">IMPORT HISTORY</div>
+    <h1>导入记录</h1>
+    <p>查看当前浏览器记录的文件导入历史。</p>
+    <div id="historyList" class="placeholder-card"></div>
+    <button class="back-btn" data-back>← 返回发票列表</button>
+  </section>
+
+  <section class="simple-page page-view shared-invoices-page" id="projectShare">
+    <SharedInvoices ref="shared" @share="shareRows = []" @changed="library?.changed($event)" />
+  </section>
+  <ShareDialog v-if="shareRows" :initial="shareRows" @close="shareRows = undefined" @published="published" />
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <section class="modal" role="dialog" aria-modal="true" aria-label="操作对话框">
+      <button class="modal-close" id="modalClose">×</button>
+      <div id="modalContent"></div>
     </section>
   </div>
-</section>
-<div class="modal-backdrop" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-label="操作对话框"><button class="modal-close" id="modalClose">×</button><div id="modalContent"></div></section></div><div class="toast" id="toast" role="status" aria-live="polite"></div><input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/bmp,.jpg,.jpeg" multiple hidden>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <input
+    id="fileInput"
+    type="file"
+    accept="image/jpeg,image/png,image/webp,image/bmp,.jpg,.jpeg"
+    multiple
+    hidden
+  >
 </template>

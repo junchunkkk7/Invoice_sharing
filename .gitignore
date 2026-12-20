@@ -1,0 +1,30 @@
+# Downloaded editor/Codex skills and machine-specific skill manifests
+.agents/
+.claude/
+.codex/
+skills-lock.json
+
+# Python bytecode, caches, and local virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# Frontend dependencies and temporary build caches
+frontend/node_modules/
+frontend/.vite/
+frontend/dist/
+
+# Runtime invoice uploads are local data, not project source
+instance/invoices/*
+!instance/invoices/.gitkeep
+
+# Local logs and operating-system metadata
+*.log
+.DS_Store
+Thumbs.db
+Desktop.ini

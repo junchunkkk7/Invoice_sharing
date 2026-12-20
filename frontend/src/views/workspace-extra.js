@@ -1,7 +1,6 @@
-
-(()=>{const $=s=>document.querySelector(s);function goPending(){if(typeof showPage==='function')showPage();document.querySelector('[data-scope="unlinked"]')?.click();document.querySelector('#workspace')?.scrollTo({top:0,behavior:'smooth'})}$('#selectPendingInvoices')?.addEventListener('click',goPending);$('#selectPendingInvoices2')?.addEventListener('click',goPending);$('#makeReimburse')?.setAttribute('title','先勾选待报销发票后创建本地报销单');})();
-
-
-
-
-(()=>{const $=s=>document.querySelector(s);$('#dashboardAdd')?.addEventListener('click',()=>$('#headingAdd')?.click());$('#newFolderTop')?.addEventListener('click',()=>$('#newFolder')?.click());$('#organizeTip')?.addEventListener('click',()=>$('#newFolder')?.click());const sync=()=>{let total=Number($('#allCount')?.textContent||0),pending=Number($('#unlinkedCount')?.textContent||0),linked=Number($('#linkedCount')?.textContent||0);$('#heroInvoiceTotal').textContent=String(total).padStart(2,'0');$('#summaryTotal').textContent=total;$('#summaryPending').textContent=pending;$('#summaryLinked').textContent=linked;let sum=[...document.querySelectorAll('#invoiceList .invoice-row')].filter(r=>r.querySelector('.status-pill.status-pending')).reduce((a,r)=>a+Number((r.querySelector('.money strong')?.textContent||'').replace(/[^0-9.]/g,'')),0);$('#dashboardPendingAmount').textContent=sum.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})};new MutationObserver(sync).observe($('#invoiceList'),{childList:true});new MutationObserver(sync).observe($('#allCount'),{childList:true,characterData:true,subtree:true});sync()})();
+for (const id of ["selectPendingInvoices", "selectPendingInvoices2"]) {
+  document.getElementById(id)?.addEventListener("click", () => {
+    document.querySelector('[data-scope="unlinked"]')?.click();
+    document.querySelector("#workspace")?.scrollTo({top: 0});
+  });
+}

@@ -1,322 +1,177 @@
-.shared-invoices-page {
-  padding: 28px clamp(16px, 3vw, 40px) 40px;
-  background: #f6f7f4;
-  color: #202a24;
-  line-height: 1.5;
+.simple-page.shared-invoices-page {
+  padding: clamp(16px, 2.1vw, 32px);
+  background: #f7f8f5;
 }
-
-.shared-invoices-head,
-.shared-panel-heading,
-.shared-detail-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.shared-invoices-head {
-  max-width: 1440px;
-  margin: 0 auto 20px;
-}
-
-.shared-invoices-eyebrow,
-.shared-detail-heading small {
-  color: #778379;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-}
-
-.shared-invoices-eyebrow::before {
-  display: inline-block;
-  width: 18px;
-  margin-right: 8px;
-  border-top: 2px solid #ed7540;
-  content: "";
-  vertical-align: middle;
-}
-
-.shared-invoices-head h1 {
-  margin: 6px 0 2px;
-  font-size: clamp(24px, 3vw, 32px);
-}
-
-.shared-invoices-head p {
-  margin: 0;
-  color: #758078;
-  font-size: 14px;
-}
-
-.shared-refresh {
-  min-height: 40px;
-  padding: 0 15px;
-  border: 1px solid #dce3dc;
-  border-radius: 7px;
-  background: #fff;
-  color: #304638;
-  cursor: pointer;
-}
-
-.shared-refresh:hover {
-  border-color: #9daf9e;
-  background: #fafffa;
-}
-
-.shared-invoices-layout {
-  display: grid;
-  grid-template-columns: minmax(280px, 0.78fr) minmax(0, 1.5fr);
-  gap: 18px;
-  max-width: 1440px;
-  min-height: 620px;
-  margin: 0 auto;
-}
-
-.shared-list-panel,
-.shared-detail-panel {
-  min-width: 0;
-  border: 1px solid #e5e9e3;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 8px 28px #26372d08;
-}
-
-.shared-list-panel {
-  position: relative;
-  padding: 18px;
-}
-
-.shared-panel-heading {
-  margin-bottom: 12px;
-}
-
-.shared-panel-heading h2 {
-  margin: 0;
-  font-size: 17px;
-}
-
-.shared-panel-heading > span {
-  min-width: 30px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: #edf2ed;
-  color: #45624b;
-  font-size: 12px;
-  text-align: center;
-}
-
-.shared-invoice-list {
-  display: grid;
-  gap: 8px;
-}
-
-.shared-invoice-card {
-  display: grid;
-  grid-template-columns: 38px minmax(0, 1fr);
-  gap: 4px 10px;
-  width: 100%;
-  padding: 12px;
-  border: 1px solid #e8ece7;
-  border-radius: 9px;
-  background: #fff;
-  color: inherit;
-  cursor: pointer;
-  text-align: left;
-  transition: border-color 0.15s, background 0.15s, transform 0.15s;
-}
-
-.shared-invoice-card:hover {
-  transform: translateY(-1px);
-  border-color: #b9c8b9;
-}
-
-.shared-invoice-card.selected {
-  border-color: #7c9c81;
-  background: #f2f7f1;
-  box-shadow: inset 3px 0 #3a8b5c;
-}
-
-.shared-invoice-icon {
-  display: grid;
-  grid-row: span 2;
-  width: 36px;
-  height: 40px;
-  place-items: center;
-  border-radius: 8px;
-  background: #fff1e8;
-  color: #e47440;
-  font-size: 17px;
-  font-weight: 700;
-}
-
-.shared-invoice-summary {
-  min-width: 0;
-}
-
-.shared-invoice-summary strong,
-.shared-invoice-summary small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.shared-invoice-summary strong {
-  font-size: 13px;
-}
-
-.shared-invoice-summary small {
-  margin-top: 3px;
-  color: #818b82;
-  font-size: 11px;
-}
-
-.shared-invoice-amount {
-  grid-column: 2;
-  color: #385641;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.shared-empty,
-.shared-detail-empty {
-  color: #8b958d;
-  text-align: center;
-}
-
-.shared-empty {
-  padding: 44px 12px;
-}
-
-.shared-detail-panel {
-  padding: clamp(14px, 2vw, 24px);
-}
-
-.shared-detail-empty {
-  display: grid;
-  min-height: 400px;
-  place-items: center;
-}
-
-.shared-file-preview {
-  display: grid;
-  min-height: 260px;
-  max-height: 440px;
-  overflow: hidden;
-  place-items: center;
-  border: 1px solid #e7ebe6;
-  border-radius: 9px;
-  background: #f5f6f3;
-}
-
-.shared-file-preview img {
-  display: block;
-  width: 100%;
-  max-height: 440px;
-  object-fit: contain;
-}
-
-.shared-file-preview iframe {
-  width: 100%;
-  height: 440px;
-  border: 0;
-}
-
-.shared-file-download {
-  padding: 20px;
-  color: #356b46;
-}
-
-.shared-detail-heading {
-  margin: 18px 0 12px;
-}
-
-.shared-detail-heading h2 {
-  overflow: hidden;
-  margin: 3px 0 0;
-  font-size: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.shared-detail-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(270px, 0.85fr);
-  align-items: start;
-  gap: 16px;
-}
-
-.shared-invoice-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  margin: 0;
-}
-
-.shared-invoice-field {
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid #e7ebe6;
-  border-radius: 8px;
-}
-
-.shared-invoice-field dt {
-  margin-bottom: 5px;
-  color: #7d8980;
-  font-size: 12px;
-}
-
-.shared-invoice-field dd {
+.si, .si-dialog {
+  --accent: #226849;
+  --ink: #23362b;
+  --subtle: #627368;
+  --rule: #dfe6df;
+  color: var(--ink);
+  font: 14px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
-  margin: 0;
-  color: #27332b;
-  font-size: 14px;
 }
-
-.shared-upload-meta {
-  margin-top: 14px;
-  color: #8a948b;
-  font-size: 11px;
+.si { max-width: 1400px; margin: auto; container: invoices / inline-size; }
+:is(.si,.si-dialog) :is(h1,h2,p,dl,dd) { margin: 0; }
+:is(.si,.si-dialog) :is(button,input,select,a) { font: inherit; color: inherit; }
+:is(.si,.si-dialog) button { cursor: pointer; padding: 0; border: 0; background: none; }
+:is(.si,.si-dialog) :is(button,input,select):disabled { cursor: default; opacity: .55; }
+:is(.si,.si-dialog) :focus-visible { outline: 3px solid #428664; outline-offset: 2px; }
+:is(.si,.si-dialog) input:is([type=checkbox],[type=radio]) {
+  flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer;
 }
-
-.shared-error {
-  padding: 14px 8px;
-  color: #ad4d3d;
-  font-size: 13px;
+:is(.si,.si-dialog) :is(input:not([type=checkbox],[type=radio]),select) {
+  background: white; border: 1px solid #d6dfd6; border-radius: 8px; min-width: 0;
+  padding: 0 11px; height: 38px; width: 100%; font-size: 13px;
 }
-
-@media (max-width: 850px) {
-  .shared-invoices-layout {
-    grid-template-columns: minmax(0, 1fr);
-    min-height: auto;
-  }
-
-  .shared-invoice-list {
-    max-height: 280px;
-    overflow: auto;
-  }
-
-  .shared-detail-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.si svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.si-line, .si-tools, .si-actions, .si-meta, .si-detail-head, .si-bar, .si-tabs, .si-search,
+.si-dialog footer, .si-options, .si-people {
+  display: flex; gap: 10px; align-items: center;
 }
+.si-line, .si-bar, .si-detail-head { justify-content: space-between; }
+:is(.si,.si-dialog) .si-btn {
+  display: inline-flex; justify-content: center; align-items: center; gap: 6px; white-space: nowrap;
+  padding: 0 14px; min-height: 38px; background: white; border: 1px solid #d6dfd6;
+  border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none;
+}
+:is(.si,.si-dialog) .si-btn:not(:disabled):hover { border-color: #7f9c89; background: #f4faf6; }
+:is(.si,.si-dialog) .si-primary { background: var(--accent); border-color: var(--accent); color: white; }
+:is(.si,.si-dialog) .si-primary:not(:disabled):hover { background: #174e37; }
+.si .si-revoke { color: #a4472b; }
+.si .si-revoke:not(:disabled):hover { background: #fff5f0; border-color: #dda58f; }
+.si .si-text { color: var(--accent); font-size: 13px; font-weight: 600; padding: 8px 0; }
+.si .si-text:not(:disabled):hover { text-decoration: underline; }
+.si-head h1 { font-size: 28px; letter-spacing: -.03em; line-height: 1.3; }
+.si-head p { font-size: 13px; margin-top: 5px; color: var(--subtle); }
+.si-tools .si-btn:first-child { width: 38px; padding: 0; }
+.si-bar { margin: 22px 0 16px; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--rule); }
+.si-tabs { gap: clamp(14px, 2vw, 30px); }
+.si-tabs button {
+  display: flex; align-items: center; gap: 6px; color: var(--subtle); font-weight: 600;
+  padding: 13px 0 17px; border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap;
+}
+.si-tabs button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
+.si-tabs span { font-size: 12px; font-weight: 500; }
+.si-search { margin-bottom: 12px; gap: 8px; }
+.si-search label { position: relative; width: clamp(220px, 22vw, 338px); }
+.si-search svg:first-child { color: var(--subtle); }
+.si-search label svg { position: absolute; top: 11px; left: 11px; pointer-events: none; }
+.si .si-search input[type=search] { padding-left: 34px; }
+.si .si-search select { width: 112px; }
+.si-search .si-btn[aria-expanded=true] { color: var(--accent); border-color: #76a58a; }
+.si-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 16px; margin: 0 0 16px; }
+.si-filters label { flex: 1 1 160px; font-size: 13px; }
+.si-filters label:nth-child(2) { flex: 1.6 1 302px; }
+.si-filters label:last-of-type { flex: 1 1 195px; }
+.si-filters span { display: flex; gap: 8px; align-items: center; }
+.si-filters :is(span,select) { margin-top: 5px; }
+.si-filters .si-text { padding: 9px 0; }
+.si-layout { display: grid; grid-template-columns: minmax(282px, 34%) minmax(0, 1fr); gap: 16px; align-items: start; }
+.si-list, .si-detail, .si-empty {
+  min-width: 0; border-radius: 12px; border: 1px solid var(--rule); background: white;
+}
+.si-empty { display: grid; place-content: center; justify-items: center; min-height: 250px; color: var(--subtle); }
+.si-list { position: sticky; top: 0; overflow: hidden; }
+.si-list-head { padding: 7px 16px; border-bottom: 1px solid var(--rule); }
+.si-list-head label, .si-options label { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; }
+.si-list-head label { color: var(--subtle); font-size: 13px; }
+#sharedInvoiceList { max-height: max(290px, calc(100dvh - 370px)); overflow: auto; }
+.si-row { display: flex; align-items: center; padding: 0 16px; gap: 12px; }
+.si-row + .si-row { border-top: 1px solid #edf0eb; }
+.si-row:hover { background: #f7faf6; }
+.si-row.chosen { background: #edf6ee; box-shadow: inset 4px 0 #33875c; }
+.si-row .shared-invoice-card {
+  min-width: 0; flex: 1; text-align: left; display: grid; gap: 6px 8px; padding: 16px 0;
+  grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+}
+.shared-invoice-card :is(strong,small,span), .si-picker small {
+  display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.shared-invoice-card b { font-weight: 650; text-align: right; }
+.shared-invoice-card :is(span,small) { font-size: 12px; color: var(--subtle); }
+.shared-invoice-card small { max-width: 100px; justify-self: end; }
+.si-detail { padding: clamp(16px, 2vw, 28px); }
+.si-detail h2 { font-size: clamp(17px, 1.4vw, 21px); line-height: 1.4; }
+.si-detail-head strong { color: var(--accent); font-size: clamp(21px, 2vw, 29px); white-space: nowrap; letter-spacing: -.025em; }
+.si-meta, .si-audience { color: var(--subtle); font-size: 13px; }
+.si-meta { margin-top: 6px; }
+.si-meta span { white-space: nowrap; padding: 3px 8px; font-size: 12px; color: #8b4723; background: #fff0e6; border-radius: 5px; }
+.si .si-audience { margin-top: 8px; }
+.si-actions { margin: 17px 0; flex-wrap: wrap; }
+.si-preview {
+  display: grid; place-items: center; background: #f2f4f0; overflow: hidden; border: 1px solid #e7ebe4;
+  border-radius: 8px; color: var(--subtle); min-height: 118px;
+}
+.si-preview :is(img,iframe,a) { width: 100%; display: block; border: none; }
+.si-preview img { max-height: clamp(240px, 35vh, 400px); object-fit: contain; cursor: zoom-in; }
+.si-preview iframe { height: 400px; }
+.si .si-fields { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; margin-top: 10px; }
+.si-fields div { padding: 11px 0; border-bottom: 1px solid #edf0eb; }
+.si-fields dt { font-size: 12px; color: var(--subtle); margin-bottom: 3px; }
+.si-fields dd { font-size: 14px; }
+:is(.si,.si-dialog) .si-error, .si-dialog .si-warning {
+  padding: 10px 12px; border-radius: 6px; margin: 0 0 12px; background: #fff0e6; color: #983d1e; font-size: 13px;
+}
+.si-dialog {
+  width: min(510px, calc(100vw - 24px)); max-height: 90dvh; overflow: auto; padding: 22px 24px;
+  border: 0; border-radius: 16px; box-shadow: 0 24px 80px #132c2238;
+}
+.si-dialog::backdrop { background: #12291e65; }
+.si-dialog h2 { font-size: 21px; }
+.si-dialog .si-icon { width: 32px; line-height: 32px; font-size: 23px; color: var(--subtle); }
+.si-dialog fieldset { border: 0; margin: 14px 0; min-width: 0; padding: 0; display: grid; gap: 10px; }
+.si-dialog p, .si-dialog .si-line span { font-size: 13px; color: var(--subtle); }
+.si-dialog footer { justify-content: flex-end; padding-top: 16px; border-top: 1px solid var(--rule); }
+.si-picker, .si-results { overflow-y: auto; max-height: min(22dvh, 185px); padding: 3px 12px; border: 1px solid var(--rule); border-radius: 8px; }
+.si-picker { margin-bottom: 6px; }
+.si-picker label, .si-results button { display: flex; align-items: center; gap: 12px; padding: 10px 0; cursor: pointer; }
+.si-picker label + label { border-top: 1px solid var(--rule); }
+.si-picker label span { flex: 1; min-width: 0; }
+.si-picker small { color: var(--subtle); font-size: 12px; }
+.si-options { gap: 24px; }
+.si-people { flex-wrap: wrap; gap: 6px; }
+.si-people button { background: #eaf4ed; padding: 4px 8px; color: var(--accent); border-radius: 6px; }
+.si-results button { justify-content: space-between; width: 100%; }
+.si-results span { color: var(--accent); white-space: nowrap; }
+.si-results p, .si-picker p { padding: 8px 0; }
+.si-confirm > b { display: block; margin: 20px 0 8px; }
+.si-confirm p { margin-bottom: 20px; }
 
-@media (max-width: 520px) {
-  .shared-invoices-head {
-    align-items: flex-start;
-  }
-
-  .shared-invoices-head p {
-    max-width: 250px;
-    font-size: 12px;
-  }
-
-  .shared-refresh {
-    min-height: 34px;
-    padding: 0 9px;
-    font-size: 12px;
-  }
-
-  .shared-invoice-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
+@container invoices (max-width: 850px) {
+  .si-bar { gap: 0; }
+  .si-search { order: -1; width: 100%; margin-bottom: 0; }
+  .si-search label { flex: 1; min-width: 0; }
+  .si-layout { grid-template-columns: 270px minmax(0, 1fr); gap: 10px; }
+  .si-detail-head { flex-wrap: wrap; gap: 4px 10px; }
+  .si-row { padding: 0 12px; gap: 9px; }
+  .shared-invoice-card small { max-width: 82px; }
+}
+@container invoices (max-width: 695px) {
+  .si-layout { display: flex; flex-direction: column; }
+  .si-list, .si-detail { width: 100%; position: static; }
+  #sharedInvoiceList { max-height: 210px; }
+  .si-head h1 { font-size: 23px; }
+  .si-head p { display: none; }
+  .si-bar { margin: 14px 0; }
+  .si-detail { padding: 16px; }
+  .si-tabs { width: 100%; justify-content: space-between; gap: 4px; }
+  .si-tabs button { padding: 13px 0 10px; font-size: 13px; gap: 4px; }
+  .si-filters { gap: 8px; }
+  .si .si-filters input[type=date] { padding: 0 4px; }
+}
+@container invoices (max-width: 480px) {
+  .si-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .si-search label { grid-column: 1/-1; width: 100%; }
+  .si .si-search select { width: 100%; }
+  .si .si-btn { padding: 0 10px; }
+  .si-meta { font-size: 12px; gap: 6px; }
+  .si .si-fields { grid-template-columns: 1fr; }
+  .si-fields div { display: grid; grid-template-columns: 76px 1fr; align-items: baseline; gap: 6px; }
+  .si-fields dd { font-size: 13px; }
+}
+@media (max-width: 760px) {
+  .simple-page.shared-invoices-page { inset: 70px 8px 8px; padding: 14px 10px; }
+  .si-dialog { padding: 16px; }
 }

@@ -1,13 +1,16 @@
-from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
-from functools import wraps
+from datetime import datetime
+from functools import lru_cache, wraps
 import mimetypes
 from pathlib import Path
 import uuid
 
-from flask import Blueprint, current_app, jsonify, request, send_from_directory, session, url_for
+from pymysql import IntegrityError
+from werkzeug.exceptions import HTTPException
+from flask import abort, Blueprint, current_app, jsonify, request, send_from_directory, session, url_for
 
-from app.common.database import con_my_sql
+from app.common.database import con_my_sql, transaction
+from app.invoices import settings, sharing
+from app.invoices.library import clean_text, extra_fields, invoice_fields, list_query, local_checks
 from app.invoices.ocr import recognize_invoice_fields
 
 
@@ -68,15 +71,57 @@ def _query(sql, params=()):
 def _ensure_table():
     if current_app.extensions.get("shared_invoice_table_ready"):
         return
-    _query(CREATE_TABLE)
+    if not _query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
+                  "AND TABLE_NAME = 'shared_invoice_recipient' AND COLUMN_NAME = 'user_id'"):
+        abort(503, "共享功能尚未初始化，请运行 flask --app run shared_invoices init-library")
     current_app.extensions["shared_invoice_table_ready"] = True
+
+
+@bp.cli.command("init-library")
+def init_library():
+    """Explicitly install the invoice library on a new or legacy database."""
+    _query(CREATE_USER_INVOICE_TABLE)
+    migrations = Path(__file__).resolve().parents[1] / "migrations"
+    migration = migrations / "001_invoice_library.sql"
+    # MySQL 8 applies the entire column migration in one atomic ALTER.
+    if not _query("SHOW COLUMNS FROM user_invoice LIKE 'deleted_at'"):
+        for statement in migration.read_text(encoding="utf-8").split(";"):
+            if statement.strip():
+                _query(statement.strip())
+    _query(CREATE_TABLE)
+    # MySQL commits each DDL statement separately. Resume a partial upgrade safely.
+    sql = (migrations / "002_invoice_sharing.sql").read_text(encoding="utf-8")
+    personal, shared, backfill, finalize, recipients = [s.strip() for s in sql.split(";") if s.strip()]
+    if not _query("SHOW COLUMNS FROM user_invoice LIKE 'source_share_id'"):
+        _query(personal)
+    if not _query("SHOW COLUMNS FROM shared_invoice LIKE 'owner_user_id'"):
+        _query(shared)
+    if _query("SHOW COLUMNS FROM shared_invoice LIKE 'scope'")[0]["Null"] == "YES":
+        _query(backfill)
+        _query(finalize)
+    _query(recipients)
+    _query((migrations / "003_invoice_category.sql").read_text(encoding="utf-8").strip().rstrip(";"))
+    print("个人发票库、共享与分类表结构已就绪")
 
 
 def _ensure_user_invoice_table():
     if current_app.extensions.get("user_invoice_table_ready"):
         return
-    _query(CREATE_USER_INVOICE_TABLE)
+    if not _query(
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
+        "AND TABLE_NAME = 'user_invoice' AND COLUMN_NAME = 'deleted_at'"
+    ):
+        abort(503, "个人发票库尚未初始化。请按 README 的数据库设置步骤准备表结构。")
     current_app.extensions["user_invoice_table_ready"] = True
+
+
+def _ensure_category_table():
+    if current_app.extensions.get("invoice_category_table_ready"):
+        return
+    if not _query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
+                  "AND TABLE_NAME = 'invoice_category' AND COLUMN_NAME = 'rule'"):
+        abort(503, "分类表尚未初始化。请按 README 的数据库设置步骤升级。")
+    current_app.extensions["invoice_category_table_ready"] = True
 
 
 def _current_user_id():
@@ -93,7 +138,7 @@ def _login_required(handler):
     @wraps(handler)
     def wrapped(*args, **kwargs):
         if not session.get("username"):
-            return jsonify({"error": "请先登录后查看共享发票"}), 401
+            return jsonify({"error": "请先登录后查看发票"}), 401
         return handler(*args, **kwargs)
 
     return wrapped
@@ -112,6 +157,11 @@ def _serialize(row):
         "buyer": row["buyer"],
         "goods": row["goods"],
         "category": row["category"],
+        "invoice_number": row.get("invoice_number", ""),
+        "scope": row["scope"],
+        "is_mine": bool(row["is_mine"]),
+        "saved": bool(row.get("saved")),
+        "recipients": row.get("recipients", []),
         "uploaded_by": row["uploaded_by"],
         "uploaded_at": uploaded_at.isoformat(sep=" ", timespec="minutes")
         if isinstance(uploaded_at, datetime)
@@ -129,16 +179,13 @@ def _serialize_user_invoice(row):
         "file_url": url_for("shared_invoices.user_invoice_file", invoice_id=row["id"]),
         "date": invoice_date.isoformat() if hasattr(invoice_date, "isoformat") else str(invoice_date),
         "amount": float(row["amount"]),
-        "seller": row["seller"],
-        "buyer": row["buyer"],
-        "goods": row["goods"],
-        "category": row["category"],
         "mime_type": row["mime_type"],
         "file_size_bytes": int(row["file_size_bytes"]),
-        "uploaded_at": uploaded_at.isoformat(sep=" ", timespec="minutes")
+        "uploaded_at": uploaded_at.isoformat(sep=" ", timespec="seconds")
         if isinstance(uploaded_at, datetime)
         else str(uploaded_at or ""),
-        "status": "unlinked",
+        **extra_fields(row),
+        "source_shared_by": row.get("source_shared_by"),
         "is_shared": bool(row.get("is_shared", False)),
     }
 
@@ -172,183 +219,349 @@ def recognize_invoice():
     return jsonify(result)
 
 
+def _personal(handler):
+    @wraps(handler)
+    @_login_required
+    def wrapped(*args, **kwargs):
+        try:
+            owner = _current_user_id()
+            _ensure_user_invoice_table()
+            _ensure_table()
+            return handler(owner, *args, **kwargs)
+        except LookupError as error:
+            return jsonify(error=str(error)), 401
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except HTTPException as error:
+            return jsonify(error=error.description), error.code
+        except Exception:
+            current_app.logger.exception("Personal invoice operation failed")
+            return jsonify(error="发票操作未完成，请稍后重试"), 503
+    return wrapped
+
+
+def _body():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        abort(400, "请提交有效的表单")
+    return data
+
+
+def _invoice(owner, invoice_id, deleted=False):
+    rows = _query(*list_query(owner, {}, invoice_id=invoice_id, deleted=deleted))
+    if not rows:
+        abort(404, "未找到个人发票")
+    return rows[0]
+
+
+def _upload(extensions):
+    file = request.files.get("file")
+    if not file or not file.filename:
+        abort(400, "请选择要上传的文件")
+    name = file.filename.replace("\\", "/").rsplit("/", 1)[-1].strip()
+    extension = Path(name).suffix.lower()
+    if extension not in extensions or len(name) > 255 or any(ord(c) < 32 for c in name):
+        abort(400, "文件名或格式不支持")
+    content = file.read(MAX_FILE_SIZE + 1)
+    if not content:
+        abort(400, "文件内容为空")
+    if len(content) > MAX_FILE_SIZE:
+        abort(413, "单个文件不能超过 12 MB")
+    return name, extension, content
+
+
+@bp.get("/api/user/categories")
+@_personal
+def list_categories(owner):
+    _ensure_category_table()
+    return jsonify(categories=settings.categories(_query, owner))
+
+
+@bp.post("/api/user/categories")
+@bp.patch("/api/user/categories/<category_id>")
+@bp.delete("/api/user/categories/<category_id>")
+@_personal
+def manage_category(owner, category_id=None):
+    _ensure_category_table()
+    deleting = request.method == "DELETE"
+    try:
+        category = settings.save_category(owner, category_id, None if deleting else _body(), deleting)
+    except IntegrityError as error:
+        if error.args[0] != 1062:
+            raise
+        abort(409, "已有同名分类")
+    if deleting:
+        return jsonify(deleted=True)
+    return jsonify(category=category), 201 if category_id is None else 200
+
+
+@bp.post("/api/user/invoices/deduplicate")
+@_personal
+def deduplicate_invoices(owner):
+    return jsonify(removed=settings.remove_duplicates(owner))
+
+
 @bp.post("/api/user/invoices")
-@_login_required
-def save_user_invoice():
-    invoice_file = request.files.get("file")
-    if not invoice_file or not invoice_file.filename:
-        return jsonify({"error": "请选择要保存的发票图片"}), 400
-
-    original_name = invoice_file.filename.replace("\\", "/").rsplit("/", 1)[-1].strip()[:255]
-    extension = Path(original_name).suffix.lower()
-    if extension not in OCR_IMAGE_EXTENSIONS:
-        return jsonify({"error": "个人发票目前支持 JPG、PNG、WEBP 或 BMP 图片"}), 400
-
-    invoice_date_value = request.form.get("invoice_date", request.form.get("date", "")).strip()
-    try:
-        invoice_date = date.fromisoformat(invoice_date_value)
-        amount = Decimal(request.form.get("amount", "").strip())
-    except (ValueError, InvalidOperation):
-        return jsonify({"error": "请填写有效的开票日期和金额"}), 400
-
-    seller = request.form.get("seller", "").strip()
-    buyer = request.form.get("buyer", "").strip()
-    goods = request.form.get("goods", "").strip()
-    category = request.form.get("category", "其他").strip() or "其他"
-    if not seller or not amount.is_finite() or amount <= 0 or amount > Decimal("999999999.99"):
-        return jsonify({"error": "请检查销售方和发票金额"}), 400
-    if len(seller) > 120 or len(buyer) > 120 or len(goods) > 160 or len(category) > 80:
-        return jsonify({"error": "发票信息超出允许长度"}), 400
-
-    file_bytes = invoice_file.read(MAX_FILE_SIZE + 1)
-    file_size = len(file_bytes)
-    if file_size == 0:
-        return jsonify({"error": "图片内容为空"}), 400
-    if file_size > MAX_FILE_SIZE:
-        return jsonify({"error": "单个文件不能超过 12 MB"}), 413
-
-    try:
-        owner_user_id = _current_user_id()
-    except LookupError as error:
-        return jsonify({"error": str(error)}), 401
-    except Exception:
-        current_app.logger.exception("Could not find current invoice owner")
-        return jsonify({"error": "无法确认当前用户，请稍后重试"}), 503
-
+@_personal
+def save_user_invoice(owner):
+    name, extension, content = _upload(OCR_IMAGE_EXTENSIONS)
+    fields = invoice_fields(request.form)
     invoice_id = uuid.uuid4().hex
-    stored_name = f"{invoice_id}{extension}"
-    mime_type = mimetypes.guess_type(original_name)[0] or invoice_file.mimetype or "application/octet-stream"
-    upload_folder = Path(current_app.config["INVOICE_UPLOAD_FOLDER"])
-    upload_folder.mkdir(parents=True, exist_ok=True)
-    saved_path = upload_folder / stored_name
-
+    row = {
+        "id": invoice_id, "owner_user_id": owner, "original_name": name,
+        "stored_name": invoice_id + extension, "mime_type": mimetypes.guess_type(name)[0],
+        "file_size_bytes": len(content), **fields,
+    }
+    path = Path(current_app.config["INVOICE_UPLOAD_FOLDER"]) / row["stored_name"]
     try:
-        _ensure_user_invoice_table()
-        saved_path.write_bytes(file_bytes)
+        path.write_bytes(content)
+        # All column names come from the fixed invoice_fields allowlist.
         result = _query(
-            "INSERT INTO user_invoice "
-            "(id, owner_user_id, original_name, stored_name, mime_type, file_size_bytes, "
-            "invoice_date, amount, seller, buyer, goods, category) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (
-                invoice_id,
-                owner_user_id,
-                original_name,
-                stored_name,
-                mime_type,
-                file_size,
-                invoice_date,
-                amount,
-                seller,
-                buyer,
-                goods,
-                category,
-            ),
+            f"INSERT INTO user_invoice ({', '.join(row)}) VALUES ({', '.join(['%s'] * len(row))})",
+            tuple(row.values()),
         )
         if result != 1:
             raise RuntimeError("Could not save personal invoice")
-
-        row = {
-            "id": invoice_id,
-            "original_name": original_name,
-            "mime_type": mime_type,
-            "file_size_bytes": file_size,
-            "invoice_date": invoice_date,
-            "amount": amount,
-            "seller": seller,
-            "buyer": buyer,
-            "goods": goods,
-            "category": category,
-            "uploaded_at": datetime.now(),
-        }
-        return jsonify({"invoice": _serialize_user_invoice(row)}), 201
     except Exception:
-        saved_path.unlink(missing_ok=True)
-        current_app.logger.exception("Could not save personal invoice")
-        return jsonify({"error": "发票未能保存，请稍后重试"}), 503
+        path.unlink(missing_ok=True)
+        raise
+    return jsonify(invoice=_serialize_user_invoice(_invoice(owner, invoice_id))), 201
 
 
 @bp.get("/api/user/invoices")
-@_login_required
-def list_user_invoices():
-    try:
-        owner_user_id = _current_user_id()
-        _ensure_user_invoice_table()
-        _ensure_table()
-        rows = _query(
-            "SELECT user_invoice.id, user_invoice.original_name, user_invoice.mime_type, "
-            "user_invoice.file_size_bytes, user_invoice.invoice_date, user_invoice.amount, "
-            "user_invoice.seller, user_invoice.buyer, user_invoice.goods, user_invoice.category, "
-            "user_invoice.uploaded_at, shared_invoice.id IS NOT NULL AS is_shared "
-            "FROM user_invoice LEFT JOIN shared_invoice ON shared_invoice.id = user_invoice.id "
-            "WHERE user_invoice.owner_user_id = %s "
-            "ORDER BY user_invoice.uploaded_at DESC, user_invoice.id DESC",
-            (owner_user_id,),
+@_personal
+def list_user_invoices(owner):
+    rows = _query(*list_query(owner, request.args))
+    payload = {"invoices": [_serialize_user_invoice(row) for row in rows]}
+    if request.args.get("context") == "1":
+        payload["folders"] = _query(
+            "SELECT id, name, icon FROM invoice_folder WHERE owner_user_id = %s ORDER BY name", (owner,)
         )
-        if not isinstance(rows, list):
-            raise RuntimeError("Could not read personal invoices")
-        return jsonify({"invoices": [_serialize_user_invoice(row) for row in rows]})
-    except Exception:
-        current_app.logger.exception("Could not list personal invoices")
-        return jsonify({"error": "个人发票暂时无法加载，请稍后重试"}), 503
+        deleted = _query(*list_query(owner, {}, deleted=True))
+        payload["trash"] = [_serialize_user_invoice(row) for row in deleted]
+    return jsonify(payload)
 
 
-@bp.post("/api/user/invoices/<invoice_id>/share")
-@_login_required
-def share_user_invoice(invoice_id):
+def _attachments(invoice_id):
+    rows = _query(
+        "SELECT id, original_name FROM invoice_attachment WHERE invoice_id = %s ORDER BY uploaded_at, id",
+        (invoice_id,),
+    )
+    return [
+        {"id": row["id"], "name": row["original_name"],
+         "url": url_for("shared_invoices.attachment_file", invoice_id=invoice_id, attachment_id=row["id"])}
+        for row in rows
+    ]
+
+
+@lru_cache(maxsize=32)
+def _stored_ocr(path, modified_ns, size):
+    """Cache only parsed fields. A replacement file has a different cache key."""
+    if not 0 < size <= MAX_FILE_SIZE:
+        raise ValueError("原图大小不支持识别")
+    return recognize_invoice_fields(path.read_bytes())["fields"]
+
+
+def _detail_fields(row):
+    """Fill only missing fields on the response copy, never on the database row."""
+    keys = ("buyer", "goods", "category", "invoice_number", "invoice_type", "title",
+            "seller_tax_id", "issuer", "pre_tax_amount", "tax_amount", "items")
+    missing = [key for key in keys if row.get(key) in (None, "")]
+    # Older clients sent just the six basic fields, with an empty item list.
+    if row.get("items") in ("[]", []) and {"invoice_number", "title", "invoice_type"} <= set(missing):
+        missing.append("items")
+    if not missing:
+        return row, []
+    root = Path(current_app.config["INVOICE_UPLOAD_FOLDER"]).resolve()
     try:
-        owner_user_id = _current_user_id()
-        _ensure_user_invoice_table()
-        rows = _query(
-            "SELECT id, original_name, stored_name, mime_type, invoice_date, amount, "
-            "seller, buyer, goods, category FROM user_invoice "
-            "WHERE id = %s AND owner_user_id = %s",
-            (invoice_id, owner_user_id),
-        )
-        if not isinstance(rows, list):
-            raise RuntimeError("Could not find personal invoice")
+        path = (root / row["stored_name"]).resolve()
+        if path.parent != root or path.suffix.lower() not in OCR_IMAGE_EXTENSIONS:
+            return row, []
+        stat = path.stat()
+        recognized = _stored_ocr(path, stat.st_mtime_ns, stat.st_size)
     except Exception:
-        current_app.logger.exception("Could not load personal invoice to share")
-        return jsonify({"error": "暂时无法读取这张发票"}), 503
+        # The saved data and attachments must still open if OCR is unavailable.
+        current_app.logger.warning("Cannot preview OCR for invoice %s", row["id"], exc_info=True)
+        return row, []
+
+    additions = {}
+    for key in missing:
+        value = recognized.get(key)
+        if value in (None, "", []):
+            continue
+        try:
+            additions.update(invoice_fields({key: value}, partial=True))
+        except ValueError:
+            continue
+    return {**row, **additions}, list(additions)
+
+
+def _detail_payload(owner, invoice_id):
+    row, preview = _detail_fields(_invoice(owner, invoice_id))
+    return {**_serialize_user_invoice(row), "ocr_preview_fields": preview}
+
+
+@bp.get("/api/user/invoices/<invoice_id>")
+@_personal
+def invoice_detail(owner, invoice_id):
+    invoice = _detail_payload(owner, invoice_id)
+    return jsonify(invoice=invoice, attachments=_attachments(invoice_id))
+
+
+@bp.patch("/api/user/invoices/<invoice_id>")
+@_personal
+def update_invoice(owner, invoice_id):
+    fields = invoice_fields(_body(), partial=True)
+    _invoice(owner, invoice_id)
+    # Personal changes stay private. A shared invoice is a snapshot at sharing time.
+    _query("UPDATE user_invoice SET " + ", ".join(f"{key} = %s" for key in fields)
+           + " WHERE id = %s AND owner_user_id = %s AND deleted_at IS NULL",
+           (*fields.values(), invoice_id, owner))
+    return jsonify(invoice=_detail_payload(owner, invoice_id))
+
+
+@bp.post("/api/user/invoices/<invoice_id>/verify")
+@_personal
+def verify_invoice(owner, invoice_id):
+    row, _ = _detail_fields(_invoice(owner, invoice_id))
+    duplicate = row["invoice_number"] and _query(
+        "SELECT id FROM user_invoice WHERE owner_user_id = %s AND invoice_number = %s "
+        "AND id <> %s AND deleted_at IS NULL LIMIT 1", (owner, row["invoice_number"], invoice_id)
+    )
+    return jsonify(mode="local", issues=local_checks(row, duplicate))
+
+
+@bp.delete("/api/user/invoices/<invoice_id>")
+@_personal
+def delete_invoice(owner, invoice_id):
+    if _invoice(owner, invoice_id)["claim_id"]:
+        abort(409, "发票已关联报销单，无法删除")
+    if not _query("UPDATE user_invoice SET deleted_at = NOW() WHERE id = %s AND owner_user_id = %s "
+                  "AND deleted_at IS NULL AND claim_id IS NULL", (invoice_id, owner)):
+        abort(409, "发票状态已更改，请刷新列表")
+    return jsonify(deleted=True)
+
+
+@bp.post("/api/user/invoices/<invoice_id>/restore")
+@_personal
+def restore_invoice(owner, invoice_id):
+    if not _query("UPDATE user_invoice SET deleted_at = NULL WHERE id = %s AND owner_user_id = %s "
+                  "AND deleted_at IS NOT NULL", (invoice_id, owner)):
+        abort(404, "回收站中没有这张发票")
+    return jsonify(restored=True)
+
+
+@bp.post("/api/user/invoices/<invoice_id>/attachments")
+@_personal
+def add_attachment(owner, invoice_id):
+    _invoice(owner, invoice_id)
+    name, ext, content = _upload(OCR_IMAGE_EXTENSIONS | {".pdf"})
+    attachment_id = uuid.uuid4().hex
+    folder = Path(current_app.config["INVOICE_UPLOAD_FOLDER"]) / "attachments"
+    folder.mkdir(exist_ok=True)
+    path = folder / (attachment_id + ext)
+    try:
+        path.write_bytes(content)
+        if not _query(
+            "INSERT INTO invoice_attachment (id, invoice_id, original_name, stored_name) "
+            "SELECT %s, id, %s, %s FROM user_invoice WHERE id = %s AND owner_user_id = %s AND deleted_at IS NULL",
+            (attachment_id, name, path.name, invoice_id, owner),
+        ):
+            abort(404, "未找到个人发票")
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+    return jsonify(attachments=_attachments(invoice_id)), 201
+
+
+@bp.get("/api/user/invoices/<invoice_id>/attachments/<attachment_id>")
+@_personal
+def attachment_file(owner, invoice_id, attachment_id):
+    _invoice(owner, invoice_id)
+    rows = _query("SELECT stored_name, original_name FROM invoice_attachment WHERE id = %s AND invoice_id = %s",
+                  (attachment_id, invoice_id))
     if not rows:
-        return jsonify({"error": "没有找到你自己的这张发票"}), 404
+        abort(404, "未找到附件")
+    return send_from_directory(
+        Path(current_app.config["INVOICE_UPLOAD_FOLDER"]) / "attachments", rows[0]["stored_name"],
+        download_name=rows[0]["original_name"], as_attachment=True, max_age=0,
+    )
 
-    try:
-        _ensure_table()
-        existing = _query(
-            "SELECT id FROM shared_invoice WHERE id = %s",
-            (invoice_id,),
-        )
-        if not isinstance(existing, list):
-            raise RuntimeError("Could not check shared invoice")
-        if existing:
-            return jsonify({"invoice_id": invoice_id, "is_shared": True, "already_shared": True})
 
-        invoice = rows[0]
-        result = _query(
-            "INSERT INTO shared_invoice "
-            "(id, original_name, stored_name, mime_type, invoice_date, amount, seller, buyer, goods, category, uploaded_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (
-                invoice["id"],
-                invoice["original_name"],
-                invoice["stored_name"],
-                invoice["mime_type"],
-                invoice["invoice_date"],
-                invoice["amount"],
-                invoice["seller"],
-                invoice["buyer"],
-                invoice["goods"],
-                invoice["category"],
-                session["username"],
-            ),
-        )
-        if result != 1:
-            raise RuntimeError("Could not share personal invoice")
-        return jsonify({"invoice_id": invoice_id, "is_shared": True, "already_shared": False})
-    except Exception:
-        current_app.logger.exception("Could not share personal invoice")
-        return jsonify({"error": "发票暂时无法分享到共享空间"}), 503
+@bp.route("/api/user/folders", methods=["POST"])
+@bp.route("/api/user/folders/<folder_id>", methods=["PATCH", "DELETE"])
+@_personal
+def manage_folder(owner, folder_id=None):
+    if folder_id and not _query("SELECT id FROM invoice_folder WHERE id = %s AND owner_user_id = %s",
+                                (folder_id, owner)):
+        abort(404, "文件夹不存在")
+    if request.method == "DELETE":
+        _query("DELETE FROM invoice_folder WHERE id = %s AND owner_user_id = %s", (folder_id, owner))
+        return jsonify(deleted=True)
+    data = _body()
+    name = clean_text(data.get("name", ""), 60)
+    icon = clean_text(data.get("icon", "folder"), 32)
+    if not name:
+        abort(400, "请输入文件夹名称")
+    if _query("SELECT id FROM invoice_folder WHERE owner_user_id = %s AND name = %s AND id <> %s",
+              (owner, name, folder_id or "")):
+        abort(409, "已有同名文件夹")
+    if folder_id:
+        _query("UPDATE invoice_folder SET name = %s, icon = %s WHERE id = %s AND owner_user_id = %s",
+               (name, icon, folder_id, owner))
+    else:
+        folder_id = uuid.uuid4().hex
+        _query("INSERT INTO invoice_folder (id, owner_user_id, name, icon) VALUES (%s, %s, %s, %s)",
+               (folder_id, owner, name, icon))
+    return jsonify(folder={"id": folder_id, "name": name, "icon": icon})
+
+
+def _batch_ids(data):
+    ids = data.get("ids")
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, str) and len(i) == 32 for i in ids):
+        abort(400, "请选择要操作的发票")
+    return sorted(set(ids))
+
+
+@bp.post("/api/user/invoices/move")
+@bp.post("/api/user/claims")
+@_personal
+def organize_invoices(owner):
+    data = _body()
+    ids = _batch_ids(data)
+    create_claim = request.path.endswith("/claims")
+    where = ("owner_user_id = %s AND deleted_at IS NULL AND id IN ("
+             + ", ".join(["%s"] * len(ids)) + ")")
+    with transaction() as cursor:
+        cursor.execute("SELECT id, claim_id FROM user_invoice WHERE " + where + " FOR UPDATE", (owner, *ids))
+        rows = cursor.fetchall()
+        if len(rows) != len(ids):
+            abort(404, "未找到所选发票")
+        if any(row["claim_id"] for row in rows):
+            abort(409, "已关联的发票不能重复报销或移动")
+        if create_claim:
+            name = clean_text(data.get("name", ""), 100)
+            if not name:
+                abort(400, "请填写报销单名称")
+            target = uuid.uuid4().hex
+            cursor.execute("INSERT INTO invoice_claim (id, owner_user_id, name) VALUES (%s, %s, %s)",
+                           (target, owner, name))
+            field = "claim_id"
+        else:
+            target = clean_text(data.get("folder_id"), 32) or None
+            if target:
+                cursor.execute("SELECT id FROM invoice_folder WHERE id = %s AND owner_user_id = %s FOR UPDATE",
+                               (target, owner))
+                if not cursor.fetchone():
+                    abort(404, "文件夹不存在")
+            field = "folder_id"
+        try:
+            cursor.execute(f"UPDATE user_invoice SET {field} = %s WHERE " + where, (target, owner, *ids))
+        except IntegrityError as error:
+            if error.args[0] == 1062 and "uq_claimed_origin" in str(error):
+                abort(409, "所选发票或同一来源的共享副本已关联报销单，不能重复报销")
+            raise
+    return jsonify(updated=len(ids))
 
 
 @bp.get("/api/user/invoices/<invoice_id>/file")
@@ -359,7 +572,7 @@ def user_invoice_file(invoice_id):
         _ensure_user_invoice_table()
         rows = _query(
             "SELECT stored_name, original_name, mime_type FROM user_invoice "
-            "WHERE id = %s AND owner_user_id = %s",
+            "WHERE id = %s AND owner_user_id = %s AND deleted_at IS NULL",
             (invoice_id, owner_user_id),
         )
         if not isinstance(rows, list):
@@ -375,143 +588,122 @@ def user_invoice_file(invoice_id):
         current_app.config["INVOICE_UPLOAD_FOLDER"],
         invoice["stored_name"],
         mimetype=invoice["mime_type"],
-        as_attachment=True,
+        as_attachment=request.args.get("preview") != "1",
         download_name=invoice["original_name"],
         max_age=0,
     )
+
+
+@bp.get("/api/invoices/recipients")
+@_personal
+def find_recipients(owner):
+    q = clean_text(request.args.get("q", ""), 50)
+    if not q:
+        return jsonify(users=[])
+    users = _query(
+        "SELECT id, username FROM login_user WHERE id <> %s AND LOCATE(%s, username) > 0 "
+        "ORDER BY (username = %s) DESC, username LIMIT 20", (owner, q, q)
+    )
+    return jsonify(users=users)
+
+
+@bp.post("/api/user/invoices/share")
+@bp.post("/api/user/invoices/<invoice_id>/share")
+@_personal
+def share_user_invoice(owner, invoice_id=None):
+    data = _body()
+    ids = [invoice_id] if invoice_id else _batch_ids(data)
+    sharing.share_personal(owner, ids, data)
+    return jsonify(invoice_id=ids[0], ids=ids, is_shared=True, already_shared=False)
 
 
 @bp.get("/api/invoices")
-@_login_required
-def list_invoices():
-    try:
-        _ensure_table()
-        rows = _query(
-            "SELECT id, original_name, mime_type, invoice_date, amount, seller, buyer, "
-            "goods, category, uploaded_by, uploaded_at FROM shared_invoice "
-            "ORDER BY uploaded_at DESC, id DESC"
+@_personal
+def list_invoices(owner):
+    rows = _query(*sharing.listing(owner, request.args))
+    mine = {row["id"]: row for row in rows if row["is_mine"] and row["scope"] == "selected"}
+    if mine:
+        recipients = _query(
+            "SELECT r.invoice_id, u.username FROM shared_invoice_recipient r "
+            "JOIN shared_invoice s ON s.id = r.invoice_id JOIN login_user u ON u.id = r.user_id "
+            "WHERE s.owner_user_id = %s ORDER BY u.username", (owner,)
         )
-        if not isinstance(rows, list):
-            raise RuntimeError("Could not read shared invoices")
-        return jsonify({"invoices": [_serialize(row) for row in rows]})
-    except Exception:
-        current_app.logger.exception("Could not list shared invoices")
-        return jsonify({"error": "共享发票暂时无法加载，请稍后重试"}), 503
+        for recipient in recipients:
+            if recipient["invoice_id"] in mine:
+                mine[recipient["invoice_id"]].setdefault("recipients", []).append(recipient["username"])
+    return jsonify(invoices=[_serialize(row) for row in rows])
 
 
 @bp.post("/api/invoices")
-@_login_required
-def upload_invoice():
-    invoice_file = request.files.get("file")
-    if not invoice_file or not invoice_file.filename:
-        return jsonify({"error": "请选择发票文件"}), 400
-
-    original_name = invoice_file.filename.replace("\\", "/").rsplit("/", 1)[-1].strip()[:255]
-    extension = Path(original_name).suffix.lower()
-    if extension not in ALLOWED_EXTENSIONS:
-        return jsonify({"error": "文件格式不支持，请上传 JPG、PNG、WEBP、BMP、PDF 或 OFD"}), 400
-
-    try:
-        invoice_date = date.fromisoformat(request.form.get("date", "").strip())
-        amount = Decimal(request.form.get("amount", ""))
-    except (ValueError, InvalidOperation):
-        return jsonify({"error": "请填写有效的开票日期和金额"}), 400
-
-    seller = request.form.get("seller", "").strip()
-    buyer = request.form.get("buyer", "").strip()
-    goods = request.form.get("goods", "").strip()
-    category = request.form.get("category", "").strip()
-    if (
-        not seller
-        or not category
-        or not amount.is_finite()
-        or amount <= 0
-        or amount > Decimal("999999999.99")
-    ):
-        return jsonify({"error": "请检查销售方、分类和发票金额"}), 400
-    if len(seller) > 120 or len(buyer) > 120 or len(goods) > 160 or len(category) > 80:
-        return jsonify({"error": "发票信息超出允许长度"}), 400
-
-    invoice_file.stream.seek(0, 2)
-    file_size = invoice_file.stream.tell()
-    invoice_file.stream.seek(0)
-    if file_size == 0:
-        return jsonify({"error": "发票文件内容为空"}), 400
-    if file_size > MAX_FILE_SIZE:
-        return jsonify({"error": "单个文件不能超过 12 MB"}), 413
-
+@_personal
+def upload_invoice(owner):
+    name, extension, content = _upload(ALLOWED_EXTENSIONS)
+    fields = invoice_fields(request.form)
     invoice_id = uuid.uuid4().hex
-    stored_name = f"{invoice_id}{extension}"
-    mime_type = mimetypes.guess_type(original_name)[0] or invoice_file.mimetype or "application/octet-stream"
-    upload_folder = Path(current_app.config["INVOICE_UPLOAD_FOLDER"])
-    upload_folder.mkdir(parents=True, exist_ok=True)
-    saved_path = upload_folder / stored_name
-
+    row = {
+        "id": invoice_id, "original_name": name, "stored_name": invoice_id + extension,
+        "mime_type": mimetypes.guess_type(name)[0] or "application/octet-stream",
+        "uploaded_by": session["username"], "uploaded_at": datetime.now(), "is_mine": True,
+        **fields,
+    }
+    path = Path(current_app.config["INVOICE_UPLOAD_FOLDER"]) / row["stored_name"]
+    data = {"scope": request.form.get("scope"),
+            "recipient_ids": [int(i) for i in request.form.getlist("recipient_ids")]}
     try:
-        invoice_file.save(saved_path)
-        _ensure_table()
-        result = _query(
-            "INSERT INTO shared_invoice "
-            "(id, original_name, stored_name, mime_type, invoice_date, amount, seller, buyer, goods, category, uploaded_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (
-                invoice_id,
-                original_name,
-                stored_name,
-                mime_type,
-                invoice_date,
-                amount,
-                seller,
-                buyer,
-                goods,
-                category,
-                session["username"],
-            ),
-        )
-        if result != 1:
-            raise RuntimeError("Could not save shared invoice")
-        row = {
-            "id": invoice_id,
-            "original_name": original_name,
-            "mime_type": mime_type,
-            "invoice_date": invoice_date,
-            "amount": amount,
-            "seller": seller,
-            "buyer": buyer,
-            "goods": goods,
-            "category": category,
-            "uploaded_by": session["username"],
-            "uploaded_at": datetime.now(),
-        }
-        return jsonify({"invoice": _serialize(row)}), 201
+        with transaction() as cursor:
+            scope, recipients = sharing.audience(cursor, owner, data)
+            row["scope"] = scope
+            path.write_bytes(content)
+            sharing.publish(cursor, owner, row, scope, recipients)
     except Exception:
-        saved_path.unlink(missing_ok=True)
-        current_app.logger.exception("Could not save shared invoice")
-        return jsonify({"error": "发票未能保存到共享空间，请稍后重试"}), 503
+        path.unlink(missing_ok=True)
+        raise
+    return jsonify(invoice=_serialize(row)), 201
 
 
 @bp.get("/api/invoices/<invoice_id>/file")
-@_login_required
-def invoice_file(invoice_id):
-    try:
-        _ensure_table()
-        rows = _query(
-            "SELECT stored_name, original_name, mime_type FROM shared_invoice WHERE id = %s",
-            (invoice_id,),
-        )
-        if not isinstance(rows, list):
-            raise RuntimeError("Could not find shared invoice")
-    except Exception:
-        current_app.logger.exception("Could not load shared invoice file")
-        return jsonify({"error": "发票文件暂时无法读取"}), 503
+@_personal
+def invoice_file(owner, invoice_id):
+    rows = _query("SELECT s.stored_name, s.original_name, s.mime_type FROM shared_invoice s "
+                  "WHERE s.id = %s AND " + sharing.VISIBLE, (invoice_id, owner, owner))
     if not rows:
-        return jsonify({"error": "没有找到这张发票"}), 404
-    invoice = rows[0]
-    return send_from_directory(
-        current_app.config["INVOICE_UPLOAD_FOLDER"],
-        invoice["stored_name"],
-        mimetype=invoice["mime_type"],
-        as_attachment=False,
-        download_name=invoice["original_name"],
-        max_age=0,
+        abort(404, "共享已取消或你无权访问这张发票")
+    row = rows[0]
+    response = send_from_directory(
+        current_app.config["INVOICE_UPLOAD_FOLDER"], row["stored_name"], mimetype=row["mime_type"],
+        as_attachment=request.args.get("download") == "1" or row["mime_type"] == "application/octet-stream",
+        download_name=row["original_name"], max_age=0,
     )
+    response.cache_control.no_store = True
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@bp.post("/api/invoices/archive")
+@_personal
+def download_invoices(owner):
+    ids = _batch_ids(_body())
+    if len(ids) > 50:
+        abort(400, "一次最多下载 50 张发票")
+    rows = _query(
+        "SELECT s.stored_name, s.original_name FROM shared_invoice s WHERE " + sharing.VISIBLE +
+        " AND s.id IN (" + ",".join(["%s"] * len(ids)) + ") ORDER BY s.uploaded_at DESC, s.id DESC",
+        (owner, owner, *ids),
+    )
+    if len(rows) != len(ids):
+        abort(404, "部分发票已取消共享或无法访问，请刷新列表")
+    return sharing.archive(rows)
+
+
+@bp.post("/api/invoices/<invoice_id>/save")
+@_personal
+def save_shared_invoice(owner, invoice_id):
+    return jsonify(invoice_id=sharing.save_copy(owner, invoice_id)), 201
+
+
+@bp.delete("/api/invoices/<invoice_id>")
+@_personal
+def revoke_invoice(owner, invoice_id):
+    if not _query("DELETE FROM shared_invoice WHERE id = %s AND owner_user_id = %s", (invoice_id, owner)):
+        abort(404, "未找到你共享的这张发票")
+    return jsonify(revoked=True)

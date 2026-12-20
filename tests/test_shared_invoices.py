@@ -1,5 +1,4 @@
 import io
-from datetime import datetime
 import sys
 from pathlib import Path
 import tempfile
@@ -10,59 +9,13 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app import create_app
-
-
-class FakeInvoiceDatabase:
-    def __init__(self):
-        self.rows = {}
-
-    def query(self, sql, params=()):
-        normalized = " ".join(sql.split())
-        if normalized.startswith("CREATE TABLE"):
-            return 0
-        if normalized.startswith("INSERT INTO shared_invoice"):
-            (
-                invoice_id,
-                original_name,
-                stored_name,
-                mime_type,
-                invoice_date,
-                amount,
-                seller,
-                buyer,
-                goods,
-                category,
-                uploaded_by,
-            ) = params
-            self.rows[invoice_id] = {
-                "id": invoice_id,
-                "original_name": original_name,
-                "stored_name": stored_name,
-                "mime_type": mime_type,
-                "invoice_date": invoice_date,
-                "amount": amount,
-                "seller": seller,
-                "buyer": buyer,
-                "goods": goods,
-                "category": category,
-                "uploaded_by": uploaded_by,
-                "uploaded_at": datetime(2026, 12, 15, 8, 30),
-            }
-            return 1
-        if "WHERE id = %s" in normalized:
-            row = self.rows.get(params[0])
-            if not row:
-                return []
-            return [{key: row[key] for key in ("stored_name", "original_name", "mime_type")}]
-        if normalized.startswith("SELECT id, original_name"):
-            return sorted(self.rows.values(), key=lambda row: row["uploaded_at"], reverse=True)
-        raise AssertionError(f"Unexpected SQL: {normalized}")
+from app.tests.invoice_fixture import InvoiceFixture
 
 
 class SharedInvoiceApiTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
-        self.database = FakeInvoiceDatabase()
+        self.database = InvoiceFixture(self)
         self.app = create_app(
             {
                 "TESTING": True,
@@ -70,9 +23,6 @@ class SharedInvoiceApiTests(unittest.TestCase):
                 "INVOICE_UPLOAD_FOLDER": self.temp_dir.name,
             }
         )
-        self.db_patch = patch("app.invoices.routes.con_my_sql", side_effect=self.database.query)
-        self.db_patch.start()
-        self.addCleanup(self.db_patch.stop)
         self.addCleanup(self.temp_dir.cleanup)
 
     def logged_in_client(self, username):
@@ -87,6 +37,7 @@ class SharedInvoiceApiTests(unittest.TestCase):
             "/api/invoices",
             data={
                 "file": (io.BytesIO(b"image bytes"), "发票样例.png"),
+                "scope": "all",
                 "date": "2026-05-05",
                 "amount": "295.00",
                 "seller": "郑立萍（个人）",
@@ -117,6 +68,16 @@ class SharedInvoiceApiTests(unittest.TestCase):
         self.assertEqual(file_response.status_code, 200)
         self.assertEqual(file_response.data, b"image bytes")
         file_response.close()
+
+    def test_scope_must_be_explicit(self):
+        uploader = self.logged_in_client("alice")
+        for scope in (None, "selected"):
+            data = {"file": (io.BytesIO(b"sample"), "receipt.jpg"), "date": "2026-05-05",
+                    "seller": "卖方", "category": "其他", "amount": "1.00"}
+            if scope:
+                data["scope"] = scope
+            self.assertEqual(uploader.post("/api/invoices", data=data).status_code, 400)
+        self.assertFalse(list(Path(self.temp_dir.name).iterdir()))
 
     def test_shared_invoice_api_requires_login(self):
         response = self.app.test_client().get("/api/invoices")

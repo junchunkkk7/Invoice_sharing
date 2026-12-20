@@ -2,7 +2,7 @@
 
 票夹是一个 Vue + TypeScript 前端、Flask 后端和 MySQL 数据库组成的发票管理项目。用户可以上传发票图片，Flask 调用 RapidOCR 识别文字，前端展示可编辑的识别结果；用户核对确认后，服务器保存图片和发票字段。个人发票可以在“全部发票”中查看，也可以主动分享到共享发票列表。
 
-当前项目面向本机开发和演示。OCR、个人发票保存、个人列表/下载、共享列表/下载已经接入 Flask 和 MySQL；模拟查验、收票邮箱、微信导入、部分报销与归档交互仍是演示界面。
+当前项目面向本机开发和演示。OCR 校对、个人发票、附件、文件夹、报销关联和共享发票已接入 Flask 和 MySQL。详情查验只做本地一致性检查。独立的模拟查验页、收票邮箱和微信导入仍用于演示。
 
 ## 目录
 
@@ -15,7 +15,7 @@
 - [页面和接口](#页面和接口)
 - [数据保存位置](#数据保存位置)
 - [构建前端](#构建前端)
-- [学习文档](#学习文档)
+- [测试](#测试)
 
 ## 项目结构
 
@@ -26,13 +26,16 @@ E:\app/
 ├─ common/
 │  └─ database.py              # PyMySQL 数据库连接
 ├─ invoices/
+│  ├─ library.py               # 发票字段校验、列表查询与一致性检查
 │  ├─ ocr.py                   # RapidOCR 初始化和字段提取
+│  ├─ settings.py              # 自定义分类与重复发票清理
 │  └─ routes.py                # OCR、个人发票、共享发票 API
+├─ migrations/                 # 个人发票库增量 SQL
 ├─ frontend/                   # Vue 3 + TypeScript + Vite 前端
 │  ├─ src/
 │  │  ├─ api/invoices.ts       # 发票 API 客户端
 │  │  ├─ router/               # Vue Router
-│  │  ├─ views/                # 登录、注册、工作台页面
+│  │  ├─ views/                # 登录、注册、发票工作台和个人中心
 │  │  ├─ styles/               # 页面样式
 │  │  └─ legacy/               # 工作台交互兼容脚本（JavaScript）
 │  ├─ package.json
@@ -105,7 +108,15 @@ CREATE TABLE IF NOT EXISTS login_user (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ```
 
-登录和注册代码直接读写 `login_user`。首次请求个人发票或共享发票 API 时，Flask 会自动创建下面两个发票表。也可以在初始化数据库时手动执行这两段，字段与当前 `invoices/routes.py` 的建表语句一致：
+登录和注册代码直接读写 `login_user`。新环境或尚未升级的旧库，需在项目根目录显式执行以下命令以初始化个人发票表、关联表和新增字段。已升级的数据库无需重复执行。
+
+```powershell
+python -m flask --app run shared_invoices init-library
+```
+
+该命令使用 [个人发票库迁移](migrations/001_invoice_library.sql)、[共享迁移](migrations/002_invoice_sharing.sql)和[分类迁移](migrations/003_invoice_category.sql)，需要建表和修改表结构权限。命令可以重复执行，列表接口只检查表结构。以下 SQL 展示基础表结构，新增字段以迁移文件为准。
+
+从顶部「个人中心」可管理自定义分类，发票列表的分类标签也提供「管理分类」入口。导入校对时，分类规则按关键词匹配销售方、货物或发票标题，用户可修改预选结果。「导入设置」的一键去重按发票号码、开票日期、金额和销售方匹配，将多余的未报销发票移入回收站。
 
 ```sql
 CREATE TABLE IF NOT EXISTS user_invoice (
@@ -156,7 +167,7 @@ user_invoice.id       ────  shared_invoice.id（主动分享时复用发
 - `user_invoice` 保存个人发票元数据及 OCR 校对后的字段。个人列表 SQL 使用当前登录用户的 `id` 过滤，因此每人只取到自己的记录。图片字节不放进 MySQL。
 - `shared_invoice` 保存共享列表的发票元数据和 `uploaded_by` 上传者名称。用户主动分享个人发票时，后端把发票元数据插入该表并沿用原 `id`、`stored_name`；图片仍是同一个服务器文件。共享列表据此读取共享记录。
 - `user_invoice.owner_user_id` 有指向 `login_user.id` 的外键；`shared_invoice.id` 当前没有声明外键，以兼容 `/api/invoices` 的直接共享上传接口。
-- 删除 `login_user` 中的用户时，外键的 `ON DELETE CASCADE` 会删除该用户的个人发票记录；共享表没有对应级联关系。
+- 迁移通过 `shared_invoice.owner_user_id` 记录共享者，通过 `shared_invoice_recipient` 记录指定接收人。已有共享继续对登录用户可见。
 
 ### 3. 安装前端依赖
 
@@ -221,6 +232,22 @@ http://127.0.0.1:5000/
 
 OCR 当前支持 JPG、JPEG、PNG、WEBP、BMP；OCR 接口限制单文件不超过 12 MB。项目也允许部分非 OCR 类型用于共享上传，具体以后端 `invoices/routes.py` 的扩展名校验为准。
 
+### 全部发票
+
+在 `/index#all_invoice` 按导入时间或开票时间升降序查看发票。列表按当前排序月份分组，支持折叠和按月勾选未关联发票。筛选与搜索可叠加使用。
+
+- `sort` 支持 `import_desc`（默认）、`import_asc`、`date_desc`、`date_asc`。
+- `q` 搜索购销方、货物与服务、分类和原文件名。精确筛选参数为 `invoice_type`（普票或专票）、`status`（linked 或 unlinked）、`seller`、`buyer`、`category` 和 `folder_id`。
+- `min_amount`、`max_amount`、`start_date` 和 `end_date` 包含上下边界。日期格式为 YYYY-MM-DD。传入 `context=1` 会同时返回当前用户的文件夹和回收站。
+- 点击发票行查看原图、基础信息和项目明细。旧票缺少票号、票种、标题、销售方税号、金额明细、开票人或项目明细时，详情接口会从原图识别并预览候选值，`ocr_preview_fields` 标明补充的字段。打开详情不会写库，列表和筛选仍使用已保存的数据。点击“编辑”核对后选择“保存修改”即可保存。附件支持图片和 PDF，每个文件最多 12 MB。附加信息限 100 字。
+- 查验检查票号格式、当前账户的重复票号、未来日期和价税合计。结果不代表税务机关验真。移动和删除只适用于未关联报销单的发票。删除后可从回收站恢复。共享记录保留分享时的数据，个人编辑、附件、附加信息和删除不影响共享副本。
+
+### 共享发票
+
+在 `/index#projectShare` 从个人票夹选择发票。新共享默认指定用户，也可以主动选择对所有登录用户开放。列表支持按购销方、票号或共享人搜索，并按分类、共享人、开票日期和金额筛选。可下载单张原件，也可一次打包下载最多 50 张且总大小不超过 100 MB 的原件。
+
+接收人保存发票时，系统按来源、票号和原件内容查重，也会检查回收站。个人副本保留共享来源，并与原发票共用同一次报销关联的限制。取消共享后，原共享入口失效，接收人已保存或下载的副本仍可使用。个人备注和附件留在原票夹。
+
 ## 页面和接口
 
 | 方法 | 接口 | 用途 |
@@ -228,11 +255,25 @@ OCR 当前支持 JPG、JPEG、PNG、WEBP、BMP；OCR 接口限制单文件不超
 | `POST` | `/api/invoices/recognize` | 上传图片并返回 OCR 识别结果 |
 | `POST` | `/api/user/invoices` | 保存用户确认后的发票字段和原图 |
 | `GET` | `/api/user/invoices` | 获取当前登录用户的个人发票 |
-| `GET` | `/api/user/invoices/<id>/file` | 下载个人发票原图 |
-| `POST` | `/api/user/invoices/<id>/share` | 将个人发票加入共享列表 |
-| `GET` | `/api/invoices` | 获取共享发票列表 |
-| `POST` | `/api/invoices` | 直接上传共享发票（兼容接口） |
-| `GET` | `/api/invoices/<id>/file` | 下载共享发票原图 |
+| `GET` | `/api/user/invoices/<id>/file` | 下载原图，`?preview=1` 用于预览 |
+| `GET / PATCH / DELETE` | `/api/user/invoices/<id>` | 查看、编辑或移至回收站 |
+| `POST` | `/api/user/invoices/<id>/restore` | 恢复个人发票 |
+| `POST` | `/api/user/invoices/<id>/verify` | 本地字段校验 |
+| `POST` | `/api/user/invoices/<id>/attachments` | 上传附件 |
+| `GET` | `/api/user/invoices/<id>/attachments/<attachment_id>` | 下载附件 |
+| `POST` | `/api/user/invoices/move` | 提交 ids 和 folder_id，空文件夹 ID 表示取消归档 |
+| `POST` | `/api/user/claims` | 提交 ids 和 name 创建报销单 |
+| `POST` | `/api/user/folders` | 新建文件夹 |
+| `PATCH / DELETE` | `/api/user/folders/<id>` | 编辑或删除文件夹 |
+| `POST` | `/api/user/invoices/share` | 批量共享，提交 `ids`、`scope`（`selected` 或 `all`）和 `recipient_ids` |
+| `POST` | `/api/user/invoices/<id>/share` | 单张共享，提交 `scope` 和 `recipient_ids` |
+| `GET` | `/api/invoices/recipients?q=…` | 按用户名查找接收人 |
+| `GET` | `/api/invoices` | 获取当前账号有权查看的共享发票 |
+| `POST` | `/api/invoices` | 直接上传共享发票，表单须明确提供 `scope` |
+| `GET` | `/api/invoices/<id>/file` | 预览共享原件，`?download=1` 下载 |
+| `POST` | `/api/invoices/archive` | 提交 `ids` 并下载 ZIP |
+| `POST` | `/api/invoices/<id>/save` | 查重并保存到个人票夹 |
+| `DELETE` | `/api/invoices/<id>` | 取消自己发出的共享 |
 
 发票 API 需要 Flask 登录会话。浏览器不会自行传入发票所属用户 ID；后端从登录会话确定当前用户。
 
@@ -242,7 +283,8 @@ OCR 当前支持 JPG、JPEG、PNG、WEBP、BMP；OCR 接口限制单文件不超
 - MySQL `user_invoice`：个人发票记录及 OCR 校对确认后的字段。列表查询按当前登录用户筛选。
 - MySQL `shared_invoice`：已分享发票的元信息和上传者信息。
 - `instance/invoices/`：原始发票图片文件。数据库通过随机生成的 `stored_name` 找到图片，并保留 `original_name` 供下载命名。
-- 浏览器 `localStorage`：部分演示性的报销单、文件夹和导入历史状态；这些状态尚未同步到 MySQL。
+- MySQL `invoice_folder`、`invoice_claim`、`invoice_attachment` 分别保存个人文件夹、报销单和附件信息。附件原件保存在 `instance/invoices/attachments/`。
+- 浏览器 `localStorage` 保存导入历史。旧版本地演示文件夹与报销记录不含可靠的账户归属，系统不会自动导入。
 
 图片目录由 Flask 应用工厂在 [__init__.py](__init__.py) 中设为项目内的 `instance/invoices/`，启动时会自动创建。该目录需要保留，删除其中的图片后，相应数据库记录仍在，但原图无法下载。
 
@@ -255,3 +297,18 @@ npm run build
 ```
 
 该命令先执行 Vue/TypeScript 类型检查，再由 Vite 构建，输出到 `E:\app\static\vue`。Flask 从该目录提供页面和静态资源。
+
+## 测试
+
+在项目根目录、已激活的 `invoice-demo` 环境中执行。默认跳过依赖真实 MySQL 的集成用例。
+
+```powershell
+python -m unittest discover -s tests -v
+$env:INVOICE_MYSQL_TEST = '1'
+python -m unittest discover -s tests -v
+Remove-Item Env:INVOICE_MYSQL_TEST
+```
+
+集成测试使用本机 MySQL 随机命名的 `invoice_test_*` 数据库和临时附件目录，结束后清理。运行账户需要创建和移除该测试库的权限。
+
+需要端到端测试时，请先构建前端并确保 Chrome 可用、Node.js 可以加载 `playwright` 模块。在设置 `INVOICE_MYSQL_TEST=1` 的同时设置 `$env:INVOICE_BROWSER_TEST = '1'`，再运行上述测试命令。浏览器用例会启动独立的临时 Flask 服务并使用项目自带样票。
