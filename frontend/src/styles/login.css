@@ -106,6 +106,9 @@
 .login-submit:hover { background: var(--login-green-light); }
 .login-submit:active { transform: translateY(1px); }
 .login-submit:focus-visible { outline: 3px solid #f36d3555; outline-offset: 3px; }
+.login-submit:disabled { cursor: wait; opacity: .68; }
+.auth-message { margin: 0 0 16px; padding: 10px 13px; border: 1px solid transparent; border-radius: 8px; font-size: 13px; line-height: 1.65; }
+.auth-message.error { border-color: #efc8c1; color: #9a382b; background: #fff5f2; }
 .login-register-row { margin-top: 26px; padding-top: 23px; border-top: 1px solid #edf0ec; color: var(--login-muted); text-align: center; font-size: 13px; }
 .login-register-row a { margin-left: 6px; color: #d75e2d; font-weight: 650; text-decoration: none; }
 .login-register-row a:hover { text-decoration: underline; text-underline-offset: 3px; }
