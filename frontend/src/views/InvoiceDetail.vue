@@ -158,7 +158,7 @@ function attach(event: Event) {
   if (!uploads.length) return
   run(async () => {
     for (const file of uploads) {
-      if (file.size > 12 * 1024 * 1024) throw new Error('单个附件不能超过 12 MB')
+      if (file.size > 10 * 1024 * 1024) throw new Error('单个附件不能超过 10 MB')
       files.value = (await invoiceApi.attach(entry.value.id, file)).attachments
     }
     message.value = '附件已上传'
@@ -197,8 +197,8 @@ onMounted(async () => {
               <b>发票附件</b><p>可添加支付截图、行程单、购销单、配货单等</p>
               <div>
                 <a v-for="file in files" :key="file.id" :href="file.url" download>{{ file.name }}</a>
-                <label title="添加图片或 PDF，每个文件不超过 12 MB">＋
-                  <input type="file" multiple accept=".jpg,.jpeg,.png,.webp,.bmp,.pdf" aria-label="添加发票附件" :disabled="busy" @change="attach">
+                <label title="添加图片或 PDF，每个文件不超过 10 MB">＋
+                  <input type="file" multiple accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.pdf" aria-label="添加发票附件" :disabled="busy" @change="attach">
                 </label>
               </div>
             </div>

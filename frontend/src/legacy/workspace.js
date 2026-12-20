@@ -39,16 +39,28 @@ const readArray = (key, fallback) => {
     return fallback;
   }
 };
-let invoices = [], trash = [], folders = [], claims = [], selected = new Set();
-let uploadFiles = [], currentReview = null, activeFolder = "", activeScope = "all";
+let invoices = [], folders = [], claims = [], selected = new Set();
+let uploadQueue = [], uploadPhase = "empty", uploadTab = "files", uploadDedupe = false, uploadRecognitionToken = 0, uploadErrors = [];
+let currentReview = null, activeFolder = "", activeScope = "all", reviewSavedItems = [];
 let importHistory = readArray("wangye-history", []);
 function persist() {
   try {
     localStorage.setItem("wangye-history", JSON.stringify(importHistory));
+    window.dispatchEvent(new Event("import-history:changed"));
   } catch {
     toast("本次导入历史未能保存在浏览器中");
   }
 }
+window.addEventListener("import-history:clear", () => {
+  importHistory = [];
+  persist();
+});
+window.addEventListener("invoices:changed", () => {
+  void loadUserInvoices();
+});
+window.addEventListener("workspace:toast", (event) => {
+  toast(event.detail || "");
+});
 function toast(msg) {
   let el = $("#toast");
   el.textContent = msg;
@@ -65,6 +77,140 @@ function esc(s = "") {
   );
 }
 let lastModalFocus = null;
+let uploadTrigger = null;
+function normalizeUploadError(error) {
+  const message = error instanceof Error ? error.message : "OCR 识别失败";
+  return message.startsWith("OCR 暂支持 JPG")
+    ? "当前连接的 Flask 服务仍在运行旧版，请重启服务后重试"
+    : message;
+}
+function resetUploadSelection() {
+  uploadRecognitionToken++;
+  uploadQueue = [];
+  uploadPhase = "empty";
+  uploadTab = "files";
+  uploadErrors = [];
+  const input = $("#fileInput");
+  if (input) input.value = "";
+  renderUploadModal();
+}
+function renderUploadModal() {
+  const modal = $("#uploadModal");
+  if (!modal) return;
+  modal.dataset.phase = uploadPhase;
+  const total = uploadQueue.length;
+  const successCount = uploadQueue.filter((item) => item.status === "success").length;
+  const failedCount = uploadQueue.filter((item) => item.status === "error").length;
+  const finishedCount = successCount + failedCount;
+  const countBadge = $("#uploadCountBadge");
+  if (countBadge) countBadge.textContent = String(total);
+  const failBadge = $("#uploadFailBadge");
+  if (failBadge) failBadge.textContent = String(failedCount);
+  $$("#uploadFilesView .upload-tab").forEach((tab) => {
+    const active = tab.dataset.uploadTab === uploadTab;
+    tab.classList.toggle("is-active", active);
+    tab.setAttribute("aria-selected", String(active));
+  });
+  const list = $("#fileList");
+  if (list) {
+    const visible = uploadTab === "failed"
+      ? uploadQueue.filter((item) => item.status === "error")
+      : uploadQueue;
+    if (!visible.length) {
+      list.innerHTML = uploadTab === "failed" ? '<p class="upload-tab-empty">暂无失败文件</p>' : "";
+    } else {
+      list.innerHTML = visible.map((item) => {
+        const index = uploadQueue.indexOf(item) + 1;
+        const statusText = item.status === "waiting"
+          ? "等待识别"
+          : item.status === "recognizing"
+            ? "正在识别…"
+            : item.status === "success"
+              ? "识别成功"
+              : "识别失败";
+        const statusClass = item.status === "recognizing"
+          ? "is-recognizing"
+          : item.status === "success"
+            ? "is-success"
+            : item.status === "error"
+              ? "is-error"
+              : "is-waiting";
+        const remove = uploadPhase === "files"
+          ? `<button class="file-remove" type="button" data-remove-file="${item.id}" aria-label="移除 ${esc(item.file.name)}">×</button>`
+          : "";
+        const errorTitle = item.status === "error" && item.error ? ` title="${esc(item.error)}"` : "";
+        return `<div class="file-item" data-file-id="${item.id}"><span class="file-order">${index}.</span><span class="file-name" title="${esc(item.file.name)}">${esc(item.file.name)}</span><span class="file-status ${statusClass}"${errorTitle}>${statusText}</span>${remove}</div>`;
+      }).join("");
+    }
+  }
+  const summary = $("#uploadDoneSummary");
+  if (summary) summary.hidden = uploadPhase !== "done";
+  if (uploadPhase === "done") {
+    const doneTotal = $("#uploadDoneTotal");
+    const doneProgress = $("#uploadDoneProgress");
+    const doneSuccess = $("#uploadDoneSuccess");
+    const doneFail = $("#uploadDoneFail");
+    if (doneTotal) doneTotal.textContent = String(total);
+    if (doneProgress) doneProgress.textContent = `${finishedCount}/${total}`;
+    if (doneSuccess) doneSuccess.textContent = String(successCount);
+    if (doneFail) doneFail.textContent = String(failedCount);
+  }
+  const countText = $("#uploadFileCountText");
+  if (countText) {
+    countText.classList.toggle("is-busy", uploadPhase === "recognizing");
+    countText.innerHTML = uploadPhase === "recognizing"
+      ? `正在识别 <b>${finishedCount}/${total}</b>`
+      : `文件上传完成 <b>${total}</b>`;
+  }
+  const addMore = $("#uploadAddMore");
+  if (addMore) addMore.disabled = uploadPhase !== "files";
+  const dedupe = $("#uploadDedupe");
+  if (dedupe) dedupe.checked = uploadDedupe;
+  const uploadError = $("#uploadError");
+  if (uploadError) {
+    uploadError.hidden = !uploadErrors.length;
+    uploadError.textContent = uploadErrors.join("；");
+  }
+  const cancel = $("#cancelUpload");
+  const start = $("#startReview");
+  if (start) {
+    if (uploadPhase === "empty") {
+      start.disabled = true;
+      start.textContent = "智能识别";
+    } else if (uploadPhase === "files") {
+      start.disabled = false;
+      start.textContent = "智能识别";
+    } else if (uploadPhase === "recognizing") {
+      start.disabled = true;
+      start.textContent = "正在识别…";
+    } else {
+      const allFailed = successCount === 0 && failedCount > 0;
+      start.disabled = successCount === 0 && failedCount === 0;
+      start.textContent = allFailed ? "重试识别" : "完成";
+    }
+  }
+  if (cancel) cancel.hidden = uploadPhase === "done" && successCount > 0;
+}
+function openUploadModal() {
+  uploadTrigger = document.activeElement;
+  resetUploadSelection();
+  $("#uploadModalBackdrop")?.classList.add("open");
+  requestAnimationFrame(() => $("#dropzone")?.focus());
+}
+function closeUploadModal(restoreFocus = true, preserveReview = false) {
+  const backdrop = $("#uploadModalBackdrop");
+  if (!backdrop?.classList.contains("open")) {
+    resetUploadSelection();
+    return;
+  }
+  backdrop.classList.remove("open");
+  if (!preserveReview) {
+    if (currentReview?.url) URL.revokeObjectURL(currentReview.url);
+    currentReview = null;
+  }
+  resetUploadSelection();
+  if (restoreFocus) uploadTrigger?.focus?.();
+}
 function openModal(html) {
   lastModalFocus = document.activeElement;
   $("#modalContent").innerHTML = html;
@@ -77,81 +223,137 @@ function closeModal() {
     "folder-modal",
     "folder-compact",
   );
-  $("#fileInput").value = "";
-  uploadFiles = [];
   if (currentReview?.url) URL.revokeObjectURL(currentReview.url);
   currentReview = null;
+  resetUploadSelection();
   lastModalFocus?.focus?.();
 }
-function uploadModal() {
-  openModal(
-    `<h2>上传发票文件</h2><div class="upload-hint">支持 JPG、PNG、WEBP、BMP 图片；单个文件不超过 12 MB。图片会发送到 Flask 进行 OCR。</div><div class="dropzone" id="dropzone"><b>＋</b>点击选择图片，或将图片拖放到此处<br><small>可一次选择多张发票图片</small></div><div class="file-list" id="fileList"></div><div class="modal-actions"><button class="secondary" id="cancelUpload">取消</button><button class="primary orange-btn" id="startReview">开始 OCR 识别</button></div>`,
-  );
-  $("#dropzone").onclick = () => $("#fileInput").click();
-  $("#fileInput").onchange = (e) => setFiles([...e.target.files]);
-  $("#cancelUpload").onclick = closeModal;
-  $("#startReview").onclick = beginReview;
-  $("#dropzone").ondragover = (e) => e.preventDefault();
-  $("#dropzone").ondrop = (e) => {
-    e.preventDefault();
-    setFiles([...e.dataTransfer.files]);
-  };
-}
-function setFiles(files) {
-  const maxBytes = 12 * 1024 * 1024,
-    allowed = /\.(jpe?g|png|webp|bmp)$/i;
+function setFiles(files, append = false) {
+  const maxBytes = 10 * 1024 * 1024,
+    allowed = /\.(pdf|ofd|xml|png|jpe?g|tiff?|webp|bmp)$/i;
   const accepted = [],
-    errors = [];
+    errors = [],
+    duplicates = [];
+  if (!append) {
+    uploadQueue = [];
+    uploadTab = "files";
+  }
+  const seen = new Set(uploadQueue.map((item) => item.file.name));
   files.forEach((f) => {
-    if (f.size > maxBytes) errors.push(`${f.name} 超过 12 MB`);
+    if (f.size > maxBytes) errors.push(`${f.name} 超过 10 MB`);
+    else if (!f.size) errors.push(`${f.name} 内容为空`);
     else if (!allowed.test(f.name)) errors.push(`${f.name} 格式不支持`);
-    else accepted.push(f);
+    else if (uploadDedupe && (seen.has(f.name) || invoices.some((invoice) => invoice.name === f.name))) {
+      duplicates.push(f.name);
+    } else {
+      if (uploadDedupe) seen.add(f.name);
+      accepted.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        file: f,
+        status: "waiting",
+        recognition: null,
+        error: "",
+      });
+    }
   });
-  uploadFiles = accepted;
-  $("#fileList").innerHTML =
-    (accepted
-      .map(
-        (f) =>
-          `<div class=\"file-item\"><span>${esc(f.name)}</span><span>${(f.size / 1024 / 1024).toFixed(2)} MB</span></div>`,
-      )
-      .join("") || "尚未选择有效文件") +
-    (errors.length
-      ? `<p class=\"field-error\" role=\"alert\">${errors.map(esc).join("；")}</p>`
-      : "");
+  uploadQueue = append ? [...uploadQueue, ...accepted] : accepted;
+  uploadErrors = errors;
+  uploadPhase = uploadQueue.length ? "files" : "empty";
+  uploadTab = "files";
+  renderUploadModal();
+  if (duplicates.length) toast(`已自动去重 ${duplicates.length} 个重复文件`);
+  else if (errors.length) toast(errors[0]);
 }
-function beginReview() {
-  if (!uploadFiles.length) {
+async function startRecognition() {
+  if (uploadPhase === "recognizing") return;
+  if (!uploadQueue.length) {
     toast("请先选择发票文件");
     return;
   }
-  let files = [...uploadFiles];
-  processFile(0, files);
+  uploadPhase = "recognizing";
+  uploadErrors = [];
+  renderUploadModal();
+  const token = ++uploadRecognitionToken;
+  for (const item of uploadQueue) {
+    if (item.status === "success" && item.recognition) continue;
+    item.status = "recognizing";
+    item.error = "";
+    renderUploadModal();
+    try {
+      if (!window.invoiceApi) throw new Error("OCR 接口尚未初始化，请刷新页面重试");
+      const recognition = await window.invoiceApi.recognize(item.file);
+      if (token !== uploadRecognitionToken) return;
+      item.recognition = recognition;
+      item.status = "success";
+    } catch (error) {
+      if (token !== uploadRecognitionToken) return;
+      item.error = normalizeUploadError(error);
+      item.status = "error";
+    }
+    renderUploadModal();
+  }
+  if (token !== uploadRecognitionToken) return;
+  uploadPhase = "done";
+  uploadTab = "files";
+  renderUploadModal();
+  if (uploadQueue.some((item) => item.status === "success")) {
+    requestAnimationFrame(() => $("#startReview")?.focus());
+  }
 }
-async function processFile(i, files) {
+function finishUploadAndReview() {
+  const ready = uploadQueue
+    .filter((item) => item.status === "success" && item.recognition)
+    .map((item) => ({ file: item.file, recognition: item.recognition }));
+  if (!ready.length) {
+    toast("没有识别成功的文件，请重试");
+    return;
+  }
+  closeUploadModal(true, true);
+  reviewSavedItems = [];
+  openReviewItem(0, ready);
+}
+async function openReviewItem(i, items) {
   if (currentReview?.url) URL.revokeObjectURL(currentReview.url);
-  let f = files[i],
-    url =
-      f.type.startsWith("image/") && URL.createObjectURL
-        ? URL.createObjectURL(f)
-        : "";
+  const { file: f, recognition: cachedRecognition } = items[i];
+  const isPdf = /\.pdf$/i.test(f.name);
+  const url = URL.createObjectURL(isPdf ? new Blob([f], { type: "application/pdf" }) : f);
   currentReview = { file: f, url };
   const review = currentReview;
-  const start = $("#startReview");
-  if (start) {
-    start.disabled = true;
-    start.textContent = "正在识别…";
-  }
-  let recognition = null;
+  let recognition = cachedRecognition || null;
   let recognitionError = "";
-  try {
-    if (!window.invoiceApi) throw new Error("OCR 接口尚未初始化，请刷新页面重试");
-    recognition = await window.invoiceApi.recognize(f);
-  } catch (error) {
-    recognitionError = error instanceof Error ? error.message : "OCR 识别失败";
+  let outdatedServer = false;
+  if (!recognition) {
+    try {
+      if (!window.invoiceApi) throw new Error("OCR 接口尚未初始化，请刷新页面重试");
+      recognition = await window.invoiceApi.recognize(f);
+    } catch (error) {
+      recognitionError = error instanceof Error ? error.message : "OCR 识别失败";
+      outdatedServer = recognitionError.startsWith("OCR 暂支持 JPG");
+      if (outdatedServer) recognitionError = "当前连接的 Flask 服务仍在运行旧版，请重启服务后重试";
+    }
+    if (currentReview !== review) return;
   }
   const recognizedFields = recognition?.fields || {};
-  const { categories: available } = await window.invoiceApi.categories().catch(() => ({ categories: [] }));
+  const { categories: available } = await window.invoiceApi?.categories()
+    .catch(() => ({ categories: [] })) ?? { categories: [] };
   if (currentReview !== review) return;
+  const download = `<a class="review-download" href="${url}" download="${esc(f.name)}">下载原件</a>`;
+  const pdfHeader = isPdf ? await f.slice(0, 5).text().catch(() => "") : "";
+  if (currentReview !== review) return;
+  let preview;
+  if (pdfHeader === "%PDF-") {
+    preview = `<div class="review-document">
+      <iframe class="review-pdf" src="${url}" title="PDF 发票原件"></iframe>
+      ${download}
+    </div>`;
+  } else if (/\.(jpe?g|png|webp|bmp)$/i.test(f.name)) {
+    preview = `<img src="${url}" alt="发票预览">`;
+  } else {
+    preview = `<div class="review-document">
+      <p class="review-file-name">${esc(f.name)}</p>
+      ${download}
+    </div>`;
+  }
   const searchable = [recognizedFields.seller, recognizedFields.goods, recognizedFields.title]
     .filter(Boolean).join(" ").toLowerCase();
   const matched = available.find(({ rule }) => rule.toLowerCase().split(/[,，、\n]/)
@@ -177,11 +379,28 @@ async function processFile(i, files) {
   const rawText = recognition?.raw_text
     ? esc(recognition.raw_text)
     : esc(recognitionError || "没有识别到文字；可以手动填写发票信息。");
+  const recognitionSummary = recognition?.average_confidence == null
+    ? "已从文件提取发票信息"
+    : `OCR 已识别 ${recognition.line_count} 行文字，平均置信度 ${(recognition.average_confidence * 100).toFixed(0)}%`;
+  const recognitionNotice = recognition
+    ? `<p class="upload-hint">${recognitionSummary}。请核对后保存。</p>`
+    : `<p class="field-error" role="status">${esc(recognitionError)}。${outdatedServer ? "" : "你仍可手动填写字段。"}</p>`;
+  const action = outdatedServer
+    ? '<button class="primary" id="retryRecognition" type="button">重新识别</button>'
+    : '<button class="primary orange-btn" id="saveReview" type="button">确认保存到个人发票夹</button>';
   openModal(
-    `<h2>核对发票信息 <small style="color:#9aa1a4;font-size:13px">${i + 1}/${files.length}</small></h2><div class="steps"><span class="step">1 上传文件</span><span class="step current">2 OCR 识别与校对</span><span class="step">3 保存到发票夹</span></div>${recognition ? `<p class="upload-hint">OCR 已识别 ${recognition.line_count} 行文字，平均置信度 ${(recognition.average_confidence * 100).toFixed(0)}%。请核对后保存。</p>` : `<p class="field-error" role="status">${esc(recognitionError)}。你仍可手动填写字段。</p>`}<div class="review-layout"><div class="preview">${url ? `<img src="${url}" alt="发票预览">` : '<div class="preview-placeholder">▧<br><small>图片预览暂不可用</small></div>'}</div><form class="review-form" id="reviewForm"><label>开票日期<input name="date" type="date" value="${esc(recognizedFields.invoice_date || "")}" required></label><label>发票金额（元）<input name="amount" type="number" step="0.01" value="${esc(recognizedFields.amount || "")}" min="0.01" max="999999999.99" required></label><label>销售方<input name="seller" value="${esc(recognizedFields.seller || "")}" maxlength="120" required></label><label>购买方<input name="buyer" value="${esc(recognizedFields.buyer || "")}" maxlength="120"></label><label>货物/服务<input name="goods" value="${esc(recognizedFields.goods || "")}" maxlength="160"></label><label>分类<select name="category">${categoryOptions}</select></label><label>发票类型<select name="invoice_type">${kinds}</select></label><details><summary>更多票面信息</summary>${metadata}</details></form></div><details style="margin-top:14px;color:#929ba0"><summary>查看 OCR 原始识别文字</summary><pre style="white-space:pre-wrap;max-height:220px;overflow:auto">${rawText}</pre></details><div class="modal-actions"><button class="secondary" id="cancelReview">取消</button><button class="primary orange-btn" id="saveReview">确认保存到个人发票夹</button></div>`,
+    `<h2>核对发票信息 <small style="color:#9aa1a4;font-size:13px">${i + 1}/${items.length}</small></h2><div class="steps"><span class="step">1 上传文件</span><span class="step current">2 OCR 识别与校对</span><span class="step">3 保存到发票夹</span></div>${recognitionNotice}<div class="review-layout"><div class="preview">${preview}</div><form class="review-form" id="reviewForm"><label>开票日期<input name="date" type="date" value="${esc(recognizedFields.invoice_date || "")}" required></label><label>发票金额（元）<input name="amount" type="number" step="0.01" value="${esc(recognizedFields.amount || "")}" min="0.01" max="999999999.99" required></label><label>销售方<input name="seller" value="${esc(recognizedFields.seller || "")}" maxlength="120" required></label><label>购买方<input name="buyer" value="${esc(recognizedFields.buyer || "")}" maxlength="120"></label><label>货物/服务<input name="goods" value="${esc(recognizedFields.goods || "")}" maxlength="160"></label><label>分类<select name="category">${categoryOptions}</select></label><label>发票类型<select name="invoice_type">${kinds}</select></label><details><summary>更多票面信息</summary>${metadata}</details></form></div><details style="margin-top:14px;color:#929ba0"><summary>查看提取的原始文字</summary><pre style="white-space:pre-wrap;max-height:220px;overflow:auto">${rawText}</pre></details><div class="modal-actions"><button class="secondary" id="cancelReview">取消</button>${action}</div>`,
   );
   $("#reviewForm").onsubmit = (event) => event.preventDefault();
   $("#cancelReview").onclick = closeModal;
+  if (outdatedServer) {
+    $("#retryRecognition").onclick = (event) => {
+      event.currentTarget.disabled = true;
+      event.currentTarget.textContent = "正在识别…";
+      openReviewItem(i, items);
+    };
+    return;
+  }
   $("#saveReview").onclick = async () => {
     let form = new FormData($("#reviewForm")),
       amount = Number(form.get("amount")),
@@ -219,16 +438,33 @@ async function processFile(i, files) {
     if (currentReview !== review) return loadUserInvoices();
     invoices.unshift(savedInvoice);
     render();
-    if (i + 1 < files.length) {
-      $("#saveReview").textContent = "正在识别下一张…";
-      processFile(i + 1, files);
+    const savedDate = String(form.get("date") || "");
+    const savedBuyer = String(form.get("buyer") || "").trim();
+    const savedGoods = String(form.get("goods") || "").trim();
+    reviewSavedItems.push({
+      id: savedInvoice?.id || "",
+      name: f.name,
+      seller: savedInvoice?.seller || seller,
+      amount: Number(savedInvoice?.amount ?? amount),
+      invoice_date: savedInvoice?.invoice_date || savedDate,
+      buyer: savedInvoice?.buyer || savedBuyer,
+      goods: savedInvoice?.goods || savedGoods,
+      status: "success",
+    });
+    if (i + 1 < items.length) {
+      if ($("#saveReview")) $("#saveReview").textContent = "正在打开下一张…";
+      openReviewItem(i + 1, items);
     }
     else {
       importHistory.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         date: new Date().toLocaleString("zh-CN"),
-        count: files.length,
-        files: files.map((v) => v.name),
+        createdAt: new Date().toISOString(),
+        count: items.length,
+        files: items.map((item) => item.file.name),
+        items: reviewSavedItems.slice(),
       });
+      reviewSavedItems = [];
       persist();
       closeModal();
       await loadUserInvoices();
@@ -344,24 +580,6 @@ function downloadText(name, text, type = "text/csv;charset=utf-8") {
   a.download = String(name).replace(/[\\/:*?"<>|]/g, "_");
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-function renderTrash() {
-  $("#trashList").innerHTML = trash.length
-    ? trash.map((x) => `<div class="trash-row"><span>${esc(x.name)}　¥${Number(x.amount).toFixed(2)}</span><button data-restore="${esc(x.id)}">恢复</button></div>`).join("")
-    : '<div class="placeholder-card">回收站为空</div>';
-  $$("[data-restore]").forEach((button) => {
-    button.onclick = async () => {
-      button.disabled = true;
-      try {
-        await window.invoiceApi.restore(button.dataset.restore);
-        await loadUserInvoices();
-        toast("发票已恢复");
-      } catch (error) {
-        toast(error.message);
-        button.disabled = false;
-      }
-    };
-  });
 }
 const CLAIM_PAGE_SIZE = 10;
 let claimPage = 1;
@@ -622,27 +840,106 @@ function closeClaimCreateModal() {
   const modal = $("#claimCreateModal");
   if (modal) modal.hidden = true;
 }
-function renderHistory() {
-  $("#historyList").innerHTML = importHistory.length
-    ? importHistory
-        .slice()
-        .reverse()
-        .map(
-          (h) =>
-            `<div class="history-row"><span>上传导入 · ${esc(h.date)}</span><b>${esc(h.count)} 个文件</b></div>`,
-        )
-        .join("")
-    : "暂无导入记录";
-}
 $("#addMenu").onclick = () => $("#addDropdown").classList.toggle("open");
 
 $$("[data-action]").forEach(
   (b) =>
     (b.onclick = () => {
-      if (b.dataset.action === "upload") uploadModal();
+      if (b.dataset.action === "upload") openUploadModal();
       else toast("此原型只演示上传入口，不连接微信或手机");
     }),
 );
+const openUploadPicker = () => {
+  if (uploadPhase === "recognizing" || uploadPhase === "done") return;
+  $("#fileInput")?.click();
+};
+const uploadInput = $("#fileInput");
+if (uploadInput) {
+  uploadInput.onchange = (e) => {
+    const picked = [...e.target.files];
+    if (picked.length) setFiles(picked, uploadPhase !== "empty");
+    uploadInput.value = "";
+  };
+}
+const uploadDropzone = $("#dropzone");
+if (uploadDropzone) {
+  uploadDropzone.onclick = openUploadPicker;
+  uploadDropzone.onkeydown = (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openUploadPicker();
+    }
+  };
+}
+const uploadPanel = $("#uploadPanel");
+if (uploadPanel) {
+  const dropAllowed = () => uploadPhase === "empty" || uploadPhase === "files";
+  uploadPanel.ondragover = (e) => {
+    if (!dropAllowed()) return;
+    e.preventDefault();
+    uploadPanel.classList.add("dragging");
+  };
+  uploadPanel.ondragleave = (e) => {
+    if (!uploadPanel.contains(e.relatedTarget)) uploadPanel.classList.remove("dragging");
+  };
+  uploadPanel.ondrop = (e) => {
+    if (!dropAllowed()) return;
+    e.preventDefault();
+    uploadPanel.classList.remove("dragging");
+    const dropped = [...e.dataTransfer.files];
+    if (dropped.length) setFiles(dropped, uploadPhase !== "empty");
+  };
+}
+const uploadAddMore = $("#uploadAddMore");
+if (uploadAddMore) uploadAddMore.onclick = openUploadPicker;
+const uploadDedupeInput = $("#uploadDedupe");
+if (uploadDedupeInput) {
+  uploadDedupeInput.onchange = (e) => {
+    uploadDedupe = e.target.checked;
+  };
+}
+$$("#uploadFilesView .upload-tab").forEach((tab) => {
+  tab.onclick = () => {
+    uploadTab = tab.dataset.uploadTab;
+    renderUploadModal();
+  };
+});
+$("#fileList")?.addEventListener("click", (e) => {
+  const button = e.target.closest("[data-remove-file]");
+  if (!button || uploadPhase !== "files") return;
+  uploadQueue = uploadQueue.filter((item) => item.id !== button.dataset.removeFile);
+  uploadErrors = [];
+  uploadPhase = uploadQueue.length ? "files" : "empty";
+  renderUploadModal();
+});
+const startReviewButton = $("#startReview");
+if (startReviewButton) {
+  startReviewButton.onclick = () => {
+    if (uploadPhase === "done") {
+      if (uploadQueue.some((item) => item.status === "success")) finishUploadAndReview();
+      else startRecognition();
+    } else if (uploadPhase === "files") {
+      startRecognition();
+    } else if (uploadPhase === "empty") {
+      toast("请先选择发票文件");
+    }
+  };
+}
+const cancelUploadButton = $("#cancelUpload");
+if (cancelUploadButton) cancelUploadButton.onclick = () => closeUploadModal();
+const cancelUploadTopButton = $("#cancelUploadTop");
+if (cancelUploadTopButton) cancelUploadTopButton.onclick = () => closeUploadModal();
+const uploadModalBackdrop = $("#uploadModalBackdrop");
+if (uploadModalBackdrop) {
+  uploadModalBackdrop.onclick = (e) => {
+    if (e.target.id === "uploadModalBackdrop") closeUploadModal();
+  };
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $("#uploadModalBackdrop")?.classList.contains("open")) {
+    closeUploadModal();
+  }
+});
 $("#modalClose").onclick = closeModal;
 $("#modalBackdrop").onclick = (e) => {
   if (e.target.id === "modalBackdrop") closeModal();
@@ -678,9 +975,6 @@ $("#projectShareNav").onclick = (event) => {
   event.preventDefault();
   navigateToPage("projectShare");
 };
-$("#connectMail").onclick = () =>
-  confirm("演示原型不会读取邮箱内容。确定查看模拟授权状态？") &&
-  toast("演示状态：未连接邮箱");
 $$("[data-action]").forEach((b) => {
   const key =
     b.dataset.action === "upload"
@@ -693,22 +987,30 @@ $$("[data-action]").forEach((b) => {
 });
 const invoiceIcon = (name) => {
   const paths = {
-    folder: '<path d="M3 6.5h7l2 2h9v10H3z"/><path d="M3 9h18"/>',
-    all: '<path fill="currentColor" stroke="none" d="M22.9688 10.3725C22.8295 10.1795 22.6464 10.0224 22.4345 9.91416C22.2226 9.80592 21.988 9.74965 21.75 9.75H20.25V8.25C20.25 7.85218 20.092 7.47064 19.8107 7.18934C19.5294 6.90804 19.1478 6.75 18.75 6.75H12.2503L9.65063 4.8C9.39054 4.60611 9.07503 4.50094 8.75062 4.5H3.75C3.35218 4.5 2.97064 4.65804 2.68934 4.93934C2.40804 5.22064 2.25 5.60218 2.25 6V19.5C2.25 19.6989 2.32902 19.8897 2.46967 20.0303C2.61032 20.171 2.80109 20.25 3 20.25H19.7906C19.948 20.25 20.1015 20.2005 20.2292 20.1085C20.3569 20.0164 20.4524 19.8865 20.5022 19.7372L23.1731 11.7244C23.2482 11.4989 23.2689 11.2589 23.2334 11.0239C23.1978 10.7889 23.1072 10.5657 22.9688 10.3725ZM8.75062 6L11.3503 7.95C11.6103 8.14401 11.9259 8.2492 12.2503 8.25H18.75V9.75H6.54094C6.2261 9.74998 5.91924 9.84902 5.66382 10.0331C5.4084 10.2172 5.21738 10.4769 5.11781 10.7756L3.75 14.8781V6H8.75062ZM19.2506 18.75H4.04062L6.54094 11.25H21.75L19.2506 18.75Z"/>',
-    claim: '<path d="M6 3.5h12v17l-6-3-6 3z"/><path d="M9 8h6M9 11h6"/>',
-    pending: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
-    linked: '<circle cx="12" cy="12" r="8.5"/><path d="m8 12 2.5 2.5L16 9"/>',
+    folder:
+      '<path d="M3.4 7.5A2.1 2.1 0 0 1 5.5 5.4h3.6c.6 0 1.2.3 1.6.7l1.4 1.6h6.4a2.1 2.1 0 0 1 2.1 2.1v7.7a2.1 2.1 0 0 1-2.1 2.1H5.5a2.1 2.1 0 0 1-2.1-2.1z" fill="currentColor" fill-opacity=".14"/><path d="M3.4 10.4h17.2"/>',
+    all:
+      '<path d="M3.4 7.5A2.1 2.1 0 0 1 5.5 5.4h3.6c.6 0 1.2.3 1.6.7l1.4 1.6h6.4a2.1 2.1 0 0 1 2.1 2.1v7.7a2.1 2.1 0 0 1-2.1 2.1H5.5a2.1 2.1 0 0 1-2.1-2.1z" fill="currentColor" fill-opacity=".14"/><path d="M3.4 10.4h17.2"/>',
+    claim:
+      '<path d="M5.8 5.6A1.8 1.8 0 0 1 7.6 3.8h8.8a1.8 1.8 0 0 1 1.8 1.8v12.5l-2.1 1.5-2-1.5-2.1 1.5-2.1-1.5-2 1.5-2.1-1.5z" fill="currentColor" fill-opacity=".14"/><path d="M9 8.4h6M9 11.9h4.4"/>',
+    pending:
+      '<circle cx="12" cy="12" r="8.3" fill="currentColor" fill-opacity=".14"/><path d="M12 7.2v5l3.2 1.9"/>',
+    linked:
+      '<circle cx="12" cy="12" r="8.3" fill="currentColor" fill-opacity=".14"/><path d="m8.2 12.1 2.5 2.5 5.1-5.3"/>',
     projectShare:
-      '<circle cx="8" cy="8" r="3"/><circle cx="17" cy="7" r="2.5"/><path d="M2.5 19a5.5 5.5 0 0 1 11 0m1-7.5a4.5 4.5 0 0 1 7 3.5"/>',
+      '<circle cx="9.2" cy="8.1" r="3.2" fill="currentColor" fill-opacity=".14"/><path d="M3.4 19.2c.5-3.1 2.8-5 5.8-5s5.3 1.9 5.8 5"/><path d="M15.4 5.2a2.9 2.9 0 0 1 0 5.7"/><path d="M17 14.2c2 .6 3.3 2.1 3.8 4.2"/>',
     personalShare:
-      '<circle cx="10" cy="8" r="3.5"/><path d="M3 20a7 7 0 0 1 14 0m1-11h4m-2-2 2 2-2 2"/>',
-    tools: '<path d="M4 5h16v14H4z"/><path d="M8 9h8M8 12h8M8 15h5"/>',
+      '<circle cx="9.6" cy="8.1" r="3.2" fill="currentColor" fill-opacity=".14"/><path d="M3.6 19.2c.5-3.1 2.8-5 6-5 1.4 0 2.7.3 3.7.9"/><path d="M15.8 15.2h4.4m-1.8-1.8 1.8 1.8-1.8 1.8"/>',
+    tools:
+      '<rect x="4" y="4.2" width="16" height="15.6" rx="2.6" fill="currentColor" fill-opacity=".14"/><path d="M8.2 9.2h7.6M8.2 12.4h7.6M8.2 15.6h4.6"/>',
     verify:
-      '<path d="M12 3 20 6v5c0 5-3.3 8-8 10-4.7-2-8-5-8-10V6z"/><path d="m8.5 11.5 2.3 2.3 4.7-5"/>',
-    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
-    trash: '<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7"/>',
+      '<path d="M12 3.1 19.2 5.8v5.4c0 4.7-2.9 7.9-7.2 9.7-4.3-1.8-7.2-5-7.2-9.7V5.8z" fill="currentColor" fill-opacity=".14"/><path d="m8.9 11.7 2.2 2.2 4.1-4.5"/>',
+    mail:
+      '<rect x="3" y="5.4" width="18" height="13.2" rx="2.6" fill="currentColor" fill-opacity=".14"/><path d="m4.8 8.5 6.2 4.5a1.7 1.7 0 0 0 2 0l6.2-4.5"/>',
+    trash:
+      '<path d="M4.6 7h14.8"/><path d="M9.6 7V5.4a1.4 1.4 0 0 1 1.4-1.4h2a1.4 1.4 0 0 1 1.4 1.4V7"/><path d="M6.6 7.2 7.3 18a2 2 0 0 0 2 1.8h5.4a2 2 0 0 0 2-1.8l.7-10.8z" fill="currentColor" fill-opacity=".14"/><path d="M10.3 10.9v5M13.7 10.9v5"/>',
     history:
-      '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8"/><path d="M4 4v4h4m4-1v5l3 2"/>',
+      '<circle cx="12" cy="12" r="7.9" fill="currentColor" fill-opacity=".12" stroke="none"/><path d="M4.1 12a7.9 7.9 0 1 0 2.3-5.6L4.1 8.6"/><path d="M4.1 4.8v3.8h3.8"/><path d="M12 7.8v4.4l3 1.8"/>',
   };
   return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${paths[name] || paths.all}</svg>`;
 };
@@ -761,15 +1063,13 @@ function render(error = "") {
   $("#claimCount").textContent = claims.length;
   window.invoiceLibrary.sync({
     invoices: [...invoices], folders, activeScope, activeFolder, error,
-    upload: uploadModal, refresh: loadUserInvoices, toast,
+    upload: openUploadModal, refresh: loadUserInvoices, toast,
     select: (ids) => { selected = new Set(ids); },
     claim: () => {
       navigateToPage("reimburse");
       openClaimCreateModal();
     },
   });
-  renderTrash();
-  renderHistory();
   renderFolders();
   renderClaims();
 }
@@ -992,36 +1292,6 @@ document.addEventListener("keydown", (event) => {
   const modal = $("#claimCreateModal");
   if (event.key === "Escape" && modal && !modal.hidden) closeClaimCreateModal();
 });
-$("#verifyBtn").onclick = () => {
-  const number = $("#verifyNumber").value.trim(),
-    date = $("#verifyDate").value.trim(),
-    result = $("#verifyResult");
-  if (!number || !/^[0-9]{8}$/.test(date)) {
-    result.textContent =
-      "请填写发票号码和 8 位开票日期（YYYYMMDD）后查看模拟流程。";
-    result.className = "verification-result-note is-warning";
-    toast("请补充必填信息");
-    return;
-  }
-  result.textContent = "本地模拟已提交：未连接税务平台，无法判断发票真伪。";
-  result.className = "verification-result-note is-demo";
-  toast("仅完成界面演示，没有执行真实查验");
-};
-$("#scanInvoice").onclick = () =>
-  toast("本地演示未连接摄像头，扫码查验暂不可用");
-$$("[data-scroll-to]").forEach(
-  (button) =>
-    (button.onclick = () =>
-      $("#" + button.dataset.scrollTo)?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      })),
-);
-$("#verificationForm").onreset = () => {
-  const result = $("#verifyResult");
-  result.textContent = "填写发票号码和开票日期，可查看本地模拟交互结果。";
-  result.className = "verification-result-note";
-};
 $("#newFolder").onclick = newFolder;
 document.addEventListener("click", (event) => {
   const scopeLink = event.target.closest?.("[data-scope]");
@@ -1069,7 +1339,6 @@ async function loadUserInvoices() {
     if (version !== loadVersion) return;
     invoices = result.invoices;
     folders = result.folders || [];
-    trash = result.trash || [];
     render();
   } catch (error) {
     if (version === loadVersion) render(error.message || "无法加载个人发票");

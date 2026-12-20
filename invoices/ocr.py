@@ -1,6 +1,7 @@
 """Invoice field extraction built on top of RapidOCR text recognition."""
 
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from functools import lru_cache
 from io import BytesIO
@@ -47,13 +48,17 @@ def _extract_date(lines):
     patterns = (
         r"开票日期\s*[:：]?\s*(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?",
         r"开票日期\s*[:：]?\s*(20\d{2})[./-](\d{1,2})[./-](\d{1,2})",
+        r"开票日期[:：]?(20\d{2})(\d{2})(\d{2})(?!\d)",
     )
     for line in lines:
         for pattern in patterns:
             match = re.search(pattern, re.sub(r"\s+", "", line.text))
             if match:
                 year, month, day = (int(part) for part in match.groups())
-                return f"{year:04d}-{month:02d}-{day:02d}"
+                try:
+                    return date(year, month, day).isoformat()
+                except ValueError:
+                    continue
     return ""
 
 
@@ -90,7 +95,7 @@ def _title(text):
     return ""
 
 
-def _read_header(image_bytes, lines, height):
+def _read_header(image, lines, height):
     header = [line.text for line in lines if line.top < height * 0.22]
     title = _title("".join(header))
     if title:
@@ -98,18 +103,16 @@ def _read_header(image_bytes, lines, height):
     # A red stamp can split the heading or hide it from text detection.
     # Read the central line directly without running detection a second time.
     try:
-        from PIL import Image
-        with Image.open(BytesIO(image_bytes)) as image:
-            w, h = image.size
-            if w > h:
-                for left, right in ((0.31, 0.66), (0.29, 0.69)):
-                    crop = image.crop((int(w * left), int(h * .06), int(w * right), int(h * .14)))
-                    with _engine_lock:
-                        result = _engine()(crop, use_det=False, use_cls=False, use_rec=True)
-                    if result and result.txts and result.scores[0] >= 0.8:
-                        title = _title(result.txts[0])
-                        if title:
-                            return title
+        w, h = image.size
+        if w > h:
+            for left, right in ((0.31, 0.66), (0.29, 0.69)):
+                crop = image.crop((int(w * left), int(h * .06), int(w * right), int(h * .14)))
+                with _engine_lock:
+                    result = _engine()(crop, use_det=False, use_cls=False, use_rec=True)
+                if result and result.txts and result.scores[0] >= 0.8:
+                    title = _title(result.txts[0])
+                    if title:
+                        return title
     except Exception:
         logging.getLogger(__name__).warning("Invoice heading recognition failed", exc_info=True)
     # A generic heading is not evidence of an ordinary or special invoice.
@@ -218,17 +221,33 @@ def recognize_invoice_fields(image_bytes):
     if not image_bytes:
         raise ValueError("图片内容为空")
 
-    from PIL import Image
+    from PIL import Image, ImageOps, UnidentifiedImageError
 
-    with Image.open(BytesIO(image_bytes)) as image:
-        image_width, image_height = image.size
-        if image.format not in {"JPEG", "PNG", "WEBP", "BMP"}:
-            raise ValueError("目前 OCR 只支持 JPG、PNG、WEBP 和 BMP 图片")
+    try:
+        opened = Image.open(BytesIO(image_bytes))
+    except (Image.DecompressionBombError, UnidentifiedImageError) as error:
+        raise ValueError("无法解码图片或图片像素过多") from error
+
+    with opened as image:
+        if image.format not in {"JPEG", "PNG", "WEBP", "BMP", "TIFF"}:
+            raise ValueError("图片格式不支持")
+        if image.width * image.height > 30_000_000:
+            raise ValueError("图片像素过多，请缩小尺寸后重试")
+        image = ImageOps.exif_transpose(image)
+        image.thumbnail((3200, 3200))
+        if "A" in image.getbands() or "transparency" in image.info:
+            rgba = image.convert("RGBA")
+            image = Image.new("RGBA", rgba.size, "white")
+            image.alpha_composite(rgba)
+        image = image.convert("RGB")
 
     # RapidOCR retains call options on the shared instance. Always reset them
     # after a recognition-only pass, including across concurrent Flask requests.
     with _engine_lock:
-        result = _engine()(image_bytes, use_det=True, use_cls=True, use_rec=True)
+        result = _engine()(image, use_det=True, use_cls=True, use_rec=True)
+        if result is None or not result.txts:
+            enhanced = ImageOps.autocontrast(image.convert("L")).convert("RGB")
+            result = _engine()(enhanced, use_det=True, use_cls=True, use_rec=True)
     if result is None or not result.txts:
         raise ValueError("图片中没有识别到文字")
 
@@ -242,11 +261,19 @@ def recognize_invoice_fields(image_bytes):
 
     if not lines:
         raise ValueError("图片中没有识别到文字")
+    return parse_invoice_lines(lines, *image.size, image=image)
+
+
+def parse_invoice_lines(lines, image_width, image_height, *, image=None):
+    """Extract fields from OCR boxes or positioned document text."""
     raw_text = "\n".join(line.text for line in lines)
     lines = list(_with_adjacent_values(lines, image_height))
     buyer, seller = _extract_parties(lines, image_width)
     goods = _extract_goods(lines, image_height)
-    title = _read_header(image_bytes, lines, image_height)
+    title = (
+        _read_header(image, lines, image_height)
+        if image is not None else _title(raw_text)
+    )
     fields = {
         "invoice_date": _extract_date(lines),
         "seller": seller,
@@ -260,5 +287,8 @@ def recognize_invoice_fields(image_bytes):
         "fields": fields,
         "raw_text": raw_text,
         "line_count": len(lines),
-        "average_confidence": round(sum(line.score for line in lines) / len(lines), 3),
+        "average_confidence": (
+            round(sum(line.score for line in lines) / len(lines), 3)
+            if image is not None else None
+        ),
     }

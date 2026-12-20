@@ -1,0 +1,610 @@
+/* 样式模块：发票查验页（左侧发票信息表单 / 右侧查验记录空状态） */
+
+#verify.verify-page {
+  position: fixed;
+  inset: 70px 8px 10px 254px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  background: #fff;
+  border: 1px solid #f2f4f7;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+#verify.verify-page.visible {
+  display: flex;
+}
+
+.verify-shell {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  color: rgba(0, 0, 0, 0.88);
+  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+
+.vv-left {
+  box-sizing: border-box;
+  width: 560px;
+  flex: none;
+  padding-right: 32px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.vv-right {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  padding-left: 32px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.vv-head {
+  box-sizing: border-box;
+  height: 49px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.vv-head h1 {
+  margin: 0;
+  color: #000;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 32px;
+  white-space: nowrap;
+}
+
+.vv-head-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.vv-demo-pill {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #fffdfb 0.25%, #fceadf 26.09%, #fce5d6 49.01%, #fceadf 74%, #fffdfb 100%);
+  color: #e48e49;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.vv-demo-pill:hover {
+  filter: brightness(0.98);
+}
+
+.vv-quota {
+  margin: 0;
+  color: #000;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.vv-quota span {
+  color: #fa541c;
+}
+
+.vv-actions {
+  height: 32px;
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vv-action-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.vv-action-btn {
+  box-sizing: border-box;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  background: #fff;
+  color: rgba(0, 0, 0, 0.88);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.vv-action-btn:hover {
+  border-color: #4096ff;
+  color: #1677ff;
+}
+
+.vv-action-btn:focus-visible,
+.vv-demo-pill:focus-visible,
+.vv-more:focus-visible,
+.vv-submit:focus-visible,
+.vv-reset:focus-visible,
+.vv-dialog-close:focus-visible {
+  outline: 2px solid #91caff;
+  outline-offset: 1px;
+}
+
+.vv-desc {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #e6f7ff;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vv-desc-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  color: #002766;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.vv-desc-main svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.vv-desc ul {
+  margin: 0 0 0 4px;
+  padding: 0;
+  list-style: disc inside;
+  color: #096dd9;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.vv-form {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.vv-field {
+  margin: 0 0 12px;
+}
+
+.vv-label {
+  display: flex;
+  align-items: center;
+  height: 16px;
+  margin-bottom: 12px;
+  color: rgba(0, 0, 0, 0.88);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.vv-label.is-required::before {
+  content: "*";
+  margin-right: 4px;
+  color: #ff4d4f;
+  font-family: SimSun, sans-serif;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.vv-tip {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  color: rgba(0, 0, 0, 0.45);
+  cursor: help;
+}
+
+.vv-input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 32px;
+  padding: 4px 11px;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  outline: none;
+  background: #fff;
+  color: rgba(0, 0, 0, 0.88);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 22px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.vv-input::placeholder {
+  color: rgba(0, 0, 0, 0.25);
+}
+
+.vv-input:hover {
+  border-color: #4096ff;
+}
+
+.vv-input:focus {
+  border-color: #1677ff;
+  box-shadow: 0 0 0 2px rgba(5, 145, 255, 0.1);
+}
+
+.vv-date-wrap {
+  position: relative;
+}
+
+.vv-date-wrap .vv-input {
+  padding-right: 32px;
+}
+
+.vv-date-icon {
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  color: rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.vv-submit-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.vv-submit,
+.vv-reset {
+  box-sizing: border-box;
+  width: 112px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.vv-submit {
+  height: 40px;
+  gap: 8px;
+  padding: 0 15px;
+  background: #000;
+  color: #fff;
+}
+
+.vv-submit:hover {
+  background: #1f1f1f;
+}
+
+.vv-reset {
+  height: 38px;
+  padding: 0 15px;
+  background: #e8e8e8;
+  color: #585858;
+  letter-spacing: 4px;
+  text-indent: 4px;
+}
+
+.vv-reset:hover {
+  background: #dcdcdc;
+}
+
+.vv-result-note {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.vv-result-note.is-warning {
+  background: #fff7e6;
+  color: #a45c26;
+}
+
+.vv-result-note.is-demo {
+  background: #f0faf4;
+  color: #36784e;
+}
+
+.vv-right-head {
+  flex: none;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vv-right-title {
+  display: inline-flex;
+  align-items: center;
+  height: 46px;
+  padding: 12px 0;
+  color: rgba(0, 0, 0, 0.88);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 22px;
+}
+
+.vv-more {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(0, 0, 0, 0.88);
+  cursor: pointer;
+}
+
+.vv-more:hover {
+  background: #f5f5f5;
+}
+
+.vv-right-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.vv-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+.vv-empty-art {
+  display: block;
+  width: 130px;
+  height: 120px;
+}
+
+.vv-empty-art svg {
+  display: block;
+  width: 130px;
+  height: 120px;
+}
+
+.vv-empty p {
+  margin: 0;
+  color: #8c8c8c;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.vv-dialog {
+  width: min(480px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 24px;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  color: rgba(0, 0, 0, 0.88);
+  box-shadow: 0 20px 48px rgba(16, 24, 40, 0.18);
+  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+
+.vv-dialog::backdrop {
+  background: rgba(16, 24, 40, 0.42);
+}
+
+.vv-dialog[open] {
+  display: block;
+}
+
+.vv-dialog h2 {
+  margin: 0 0 12px;
+  color: #1d1f23;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+}
+
+.vv-dialog p {
+  margin: 0 0 10px;
+  color: #40444d;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.vv-dialog ul {
+  margin: 0;
+  padding-left: 18px;
+  color: #667085;
+  font-size: 13px;
+  line-height: 22px;
+}
+
+.vv-dialog li + li {
+  margin-top: 4px;
+}
+
+.vv-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.vv-dialog-close {
+  min-width: 96px;
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #000;
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.vv-dialog-close:hover {
+  background: #1f1f1f;
+}
+
+@media (max-width: 1120px) {
+  .vv-left {
+    width: 52%;
+    padding-right: 24px;
+  }
+
+  .vv-right {
+    padding-left: 24px;
+  }
+}
+
+@media (max-width: 900px) {
+  #verify.verify-page {
+    overflow-y: auto;
+  }
+
+  .vv-head {
+    gap: 8px;
+  }
+
+  .vv-head-right {
+    gap: 10px;
+  }
+
+  .vv-actions {
+    height: auto;
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+}
+
+@media (max-width: 760px) {
+  #verify.verify-page {
+    inset: 60px 0 0 0;
+    padding: 14px 14px 24px;
+    border: 0;
+    border-radius: 0;
+    overflow-y: auto;
+  }
+
+  #verify.verify-page.visible {
+    display: block;
+  }
+
+  .verify-shell {
+    flex-direction: column;
+    height: auto;
+    min-height: 100%;
+  }
+
+  .vv-left {
+    width: 100%;
+    padding-right: 0;
+    overflow: visible;
+  }
+
+  .vv-head {
+    height: auto;
+    padding: 0 0 12px;
+  }
+
+  .vv-head-right {
+    gap: 10px;
+  }
+
+  .vv-quota {
+    font-size: 13px;
+  }
+
+  .vv-demo-pill {
+    height: 28px;
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+
+  .vv-actions {
+    margin-top: 12px;
+  }
+
+  .vv-action-btn {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  .vv-right {
+    margin-top: 20px;
+    padding: 16px 0 0;
+    border-top: 1px solid #e5e7eb;
+    overflow: visible;
+  }
+
+  .vv-right-body {
+    min-height: 240px;
+    padding: 20px 0 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .vv-head {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .vv-actions {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .vv-action-links {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .vv-action-links .vv-action-btn {
+    flex: 1;
+  }
+
+  .vv-submit-row .vv-submit,
+  .vv-submit-row .vv-reset {
+    flex: 1;
+  }
+}

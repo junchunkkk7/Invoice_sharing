@@ -12,13 +12,25 @@ from flask import abort, Blueprint, current_app, jsonify, request, send_file, se
 from app.common.database import con_my_sql, transaction
 from app.invoices import batch, settings, sharing
 from app.invoices.library import clean_text, extra_fields, invoice_fields, list_query, local_checks
+from app.invoices.document_ocr import DOCUMENT_EXTENSIONS, IMAGE_EXTENSIONS, recognize_document
 from app.invoices.ocr import recognize_invoice_fields
 
 
 bp = Blueprint("shared_invoices", __name__)
-ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".pdf", ".ofd"}
-MAX_FILE_SIZE = 12 * 1024 * 1024
-OCR_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+MAX_FILE_SIZE = 10 * 1024 * 1024
+DOWNLOAD_ONLY_EXTENSIONS = {".ofd", ".xml"}
+
+
+def _recognize_file(content, extension):
+    if extension in IMAGE_EXTENSIONS - {".tif", ".tiff"}:
+        return recognize_invoice_fields(content)
+    return recognize_document(content, extension)
+
+
+def _invoice_mime(name):
+    if Path(name).suffix.lower() in DOWNLOAD_ONLY_EXTENSIONS:
+        return "application/octet-stream"
+    return mimetypes.guess_type(name)[0] or "application/octet-stream"
 
 CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS shared_invoice (
@@ -190,6 +202,8 @@ def _serialize_user_invoice(row):
         "uploaded_at": uploaded_at.isoformat(sep=" ", timespec="seconds")
         if isinstance(uploaded_at, datetime)
         else str(uploaded_at or ""),
+        "deleted_at": row["deleted_at"].isoformat(sep=" ", timespec="seconds")
+        if isinstance(row.get("deleted_at"), datetime) else (str(row["deleted_at"]) if row.get("deleted_at") else None),
         **extra_fields(row),
         "source_shared_by": row.get("source_shared_by"),
         "is_shared": bool(row.get("is_shared", False)),
@@ -201,25 +215,25 @@ def _serialize_user_invoice(row):
 def recognize_invoice():
     invoice_file = request.files.get("file")
     if not invoice_file or not invoice_file.filename:
-        return jsonify({"error": "请选择发票图片"}), 400
+        return jsonify({"error": "请选择发票文件"}), 400
 
     original_name = invoice_file.filename.replace("\\", "/").rsplit("/", 1)[-1].strip()
     extension = Path(original_name).suffix.lower()
-    if extension not in OCR_IMAGE_EXTENSIONS:
-        return jsonify({"error": "OCR 暂支持 JPG、PNG、WEBP 或 BMP 图片"}), 400
+    if extension not in DOCUMENT_EXTENSIONS:
+        return jsonify({"error": "支持 PDF、OFD、XML、PNG、JPG、TIFF、WEBP 和 BMP"}), 400
 
-    image_bytes = invoice_file.read(MAX_FILE_SIZE + 1)
-    if not image_bytes:
-        return jsonify({"error": "图片内容为空"}), 400
-    if len(image_bytes) > MAX_FILE_SIZE:
-        return jsonify({"error": "单个文件不能超过 12 MB"}), 413
+    content = invoice_file.read(MAX_FILE_SIZE + 1)
+    if not content:
+        return jsonify({"error": "文件内容为空"}), 400
+    if len(content) > MAX_FILE_SIZE:
+        return jsonify({"error": "单个文件不能超过 10 MB"}), 413
 
     try:
-        result = recognize_invoice_fields(image_bytes)
+        result = _recognize_file(content, extension)
     except (OSError, ValueError) as error:
-        return jsonify({"error": f"无法读取或识别这张图片：{error}"}), 422
+        return jsonify({"error": f"无法读取或识别发票文件：{error}"}), 422
     except Exception:
-        current_app.logger.exception("Could not recognize invoice image")
+        current_app.logger.exception("Could not recognize invoice file")
         return jsonify({"error": "OCR 服务暂时无法识别，请稍后重试"}), 503
 
     return jsonify(result)
@@ -272,7 +286,7 @@ def _upload(extensions):
     if not content:
         abort(400, "文件内容为空")
     if len(content) > MAX_FILE_SIZE:
-        abort(413, "单个文件不能超过 12 MB")
+        abort(413, "单个文件不能超过 10 MB")
     return name, extension, content
 
 
@@ -310,12 +324,12 @@ def deduplicate_invoices(owner):
 @bp.post("/api/user/invoices")
 @_personal
 def save_user_invoice(owner):
-    name, extension, content = _upload(OCR_IMAGE_EXTENSIONS)
+    name, extension, content = _upload(DOCUMENT_EXTENSIONS)
     fields = invoice_fields(request.form)
     invoice_id = uuid.uuid4().hex
     row = {
         "id": invoice_id, "owner_user_id": owner, "original_name": name,
-        "stored_name": invoice_id + extension, "mime_type": mimetypes.guess_type(name)[0],
+        "stored_name": invoice_id + extension, "mime_type": _invoice_mime(name),
         "file_size_bytes": len(content), **fields,
     }
     path = Path(current_app.config["INVOICE_UPLOAD_FOLDER"]) / row["stored_name"]
@@ -365,7 +379,11 @@ def _stored_ocr(path, modified_ns, size):
     """Cache only parsed fields. A replacement file has a different cache key."""
     if not 0 < size <= MAX_FILE_SIZE:
         raise ValueError("原图大小不支持识别")
-    return recognize_invoice_fields(path.read_bytes())["fields"]
+    with path.open("rb") as stream:
+        content = stream.read(MAX_FILE_SIZE + 1)
+    if len(content) > MAX_FILE_SIZE:
+        raise ValueError("原件大小不支持识别")
+    return _recognize_file(content, path.suffix.lower())["fields"]
 
 
 def _detail_fields(row):
@@ -381,7 +399,7 @@ def _detail_fields(row):
     root = Path(current_app.config["INVOICE_UPLOAD_FOLDER"]).resolve()
     try:
         path = (root / row["stored_name"]).resolve()
-        if path.parent != root or path.suffix.lower() not in OCR_IMAGE_EXTENSIONS:
+        if path.parent != root or path.suffix.lower() not in DOCUMENT_EXTENSIONS:
             return row, []
         stat = path.stat()
         recognized = _stored_ocr(path, stat.st_mtime_ns, stat.st_size)
@@ -457,11 +475,96 @@ def restore_invoice(owner, invoice_id):
     return jsonify(restored=True)
 
 
+@bp.post("/api/user/invoices/restore")
+@_personal
+def batch_restore_invoices(owner):
+    ids = _batch_ids(_body())
+    if len(ids) > 200:
+        abort(400, "一次最多恢复 200 张发票")
+    placeholders = ", ".join(["%s"] * len(ids))
+    with transaction() as cursor:
+        cursor.execute(
+            "SELECT id FROM user_invoice WHERE owner_user_id = %s AND deleted_at IS NOT NULL "
+            f"AND id IN ({placeholders}) FOR UPDATE", (owner, *ids),
+        )
+        rows = cursor.fetchall()
+        if len(rows) != len(ids):
+            abort(404, "回收站中部分发票不存在，请刷新后重试")
+        cursor.execute(
+            "UPDATE user_invoice SET deleted_at = NULL WHERE owner_user_id = %s "
+            f"AND deleted_at IS NOT NULL AND id IN ({placeholders})", (owner, *ids),
+        )
+    return jsonify(restored=len(ids), ids=ids)
+
+
+def _purge_deleted_invoices(owner, ids=None):
+    """删除回收站中的发票记录及其独占文件，返回删除条数。
+
+    shared_invoice 快照与个人票夹共用物理原件：只要还有共享记录引用同一
+    stored_name，就保留原件，只删除个人记录。附件只属于该个人发票，一并清理。
+    """
+    with transaction() as cursor:
+        where = "owner_user_id = %s AND deleted_at IS NOT NULL"
+        params = [owner]
+        if ids is not None:
+            placeholders = ", ".join(["%s"] * len(ids))
+            where += f" AND id IN ({placeholders})"
+            params.extend(ids)
+        cursor.execute("SELECT id, stored_name FROM user_invoice WHERE " + where + " FOR UPDATE", tuple(params))
+        rows = cursor.fetchall()
+        if ids is not None and len(rows) != len(ids):
+            abort(404, "回收站中部分发票不存在，请刷新后重试")
+        if not rows:
+            return 0
+        invoice_ids = [row["id"] for row in rows]
+        id_placeholders = ", ".join(["%s"] * len(invoice_ids))
+        cursor.execute(f"SELECT stored_name FROM invoice_attachment WHERE invoice_id IN ({id_placeholders})",
+                       tuple(invoice_ids))
+        attachment_names = [row["stored_name"] for row in cursor.fetchall()]
+        stored_names = sorted({row["stored_name"] for row in rows})
+        name_placeholders = ", ".join(["%s"] * len(stored_names))
+        cursor.execute(f"SELECT DISTINCT stored_name FROM shared_invoice WHERE stored_name IN ({name_placeholders})",
+                       tuple(stored_names))
+        shared_names = {row["stored_name"] for row in cursor.fetchall()}
+        cursor.execute("DELETE FROM user_invoice WHERE " + where, tuple(params))
+
+    root = Path(current_app.config["INVOICE_UPLOAD_FOLDER"]).resolve()
+    for stored_name in stored_names:
+        if stored_name in shared_names:
+            continue
+        target = (root / stored_name).resolve()
+        if target.parent == root:
+            target.unlink(missing_ok=True)
+    attachment_root = (root / "attachments").resolve()
+    for stored_name in attachment_names:
+        target = (attachment_root / stored_name).resolve()
+        if target.parent == attachment_root:
+            target.unlink(missing_ok=True)
+    return len(rows)
+
+
+@bp.post("/api/user/invoices/purge")
+@_personal
+def purge_user_invoices(owner):
+    ids = _batch_ids(_body())
+    if len(ids) > 200:
+        abort(400, "一次最多彻底删除 200 张发票")
+    purged = _purge_deleted_invoices(owner, ids)
+    return jsonify(purged=purged, ids=ids)
+
+
+@bp.post("/api/user/invoices/trash/empty")
+@_personal
+def empty_trash(owner):
+    purged = _purge_deleted_invoices(owner)
+    return jsonify(purged=purged)
+
+
 @bp.post("/api/user/invoices/<invoice_id>/attachments")
 @_personal
 def add_attachment(owner, invoice_id):
     _invoice(owner, invoice_id)
-    name, ext, content = _upload(OCR_IMAGE_EXTENSIONS | {".pdf"})
+    name, ext, content = _upload(IMAGE_EXTENSIONS | {".pdf"})
     attachment_id = uuid.uuid4().hex
     folder = Path(current_app.config["INVOICE_UPLOAD_FOLDER"]) / "attachments"
     folder.mkdir(exist_ok=True)
@@ -700,7 +803,8 @@ def user_invoice_file(invoice_id):
         current_app.config["INVOICE_UPLOAD_FOLDER"],
         invoice["stored_name"],
         mimetype=invoice["mime_type"],
-        as_attachment=request.args.get("preview") != "1",
+        as_attachment=(request.args.get("preview") != "1"
+                       or Path(invoice["stored_name"]).suffix.lower() in DOWNLOAD_ONLY_EXTENSIONS),
         download_name=invoice["original_name"],
         max_age=0,
     )
@@ -749,12 +853,12 @@ def list_invoices(owner):
 @bp.post("/api/invoices")
 @_personal
 def upload_invoice(owner):
-    name, extension, content = _upload(ALLOWED_EXTENSIONS)
+    name, extension, content = _upload(DOCUMENT_EXTENSIONS)
     fields = invoice_fields(request.form)
     invoice_id = uuid.uuid4().hex
     row = {
         "id": invoice_id, "original_name": name, "stored_name": invoice_id + extension,
-        "mime_type": mimetypes.guess_type(name)[0] or "application/octet-stream",
+        "mime_type": _invoice_mime(name),
         "uploaded_by": session["username"], "uploaded_at": datetime.now(), "is_mine": True,
         **fields,
     }

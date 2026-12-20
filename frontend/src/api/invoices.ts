@@ -38,7 +38,7 @@ export interface RecognizedInvoice {
   fields: InvoiceFields
   raw_text: string
   line_count: number
-  average_confidence: number
+  average_confidence: number | null
 }
 
 export interface UserInvoice extends InvoiceMetadata {
@@ -59,6 +59,7 @@ export interface UserInvoice extends InvoiceMetadata {
   mime_type: string
   file_size_bytes: number
   uploaded_at: string
+  deleted_at?: string | null
   status: 'unlinked' | 'linked'
   is_shared: boolean
   source_shared_by: string | null
@@ -77,6 +78,7 @@ export interface SharedInvoice extends Pick<UserInvoice, 'id' | 'name' | 'file_u
 }
 
 async function readResponse<T>(response: Response): Promise<T> {
+  if (response.status === 413) throw new Error('单个文件不能超过 10 MB')
   let payload: unknown
   try {
     payload = await response.json()
@@ -174,6 +176,9 @@ export const invoiceApi = {
   verify: (id: string) => send<{ issues: string[] }>(`${base}/${id}/verify`, 'POST'),
   remove: (id: string) => send(`${base}/${id}`, 'DELETE'),
   restore: (id: string) => send(`${base}/${id}/restore`, 'POST'),
+  restoreMany: (ids: string[]) => send<{ restored: number; ids: string[] }>(base + '/restore', 'POST', { ids }),
+  purge: (ids: string[]) => send<{ purged: number; ids: string[] }>(base + '/purge', 'POST', { ids }),
+  emptyTrash: () => send<{ purged: number }>(base + '/trash/empty', 'POST'),
   move: (ids: string[], folder_id: string) => send(base + '/move', 'POST', { ids, folder_id }),
   claim: (ids: string[], name: string) => send('/api/user/claims', 'POST', { ids, name }),
   batchCategory: (ids: string[], category: string) =>

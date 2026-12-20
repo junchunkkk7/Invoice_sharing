@@ -88,6 +88,14 @@ def vue_entry(path=""):
     return redirect(f"http://localhost:5173/{path}")
 
 
+@bp.get("/favicon.ico")
+def favicon():
+    """浏览器标签页图标：使用与页面顶部品牌一致的橙色「票」标识。"""
+    return send_file(
+        Path(__file__).resolve().parent.parent / "static" / "vue" / "favicon.ico"
+    )
+
+
 @bp.get("/")
 def index_login():
     return vue_entry()

@@ -1,0 +1,421 @@
+/* 样式模块：导入记录页（三栏记录 / 文件 / 发票详情） */
+
+#imports.simple-page {
+  inset: 70px 8px 10px 254px;
+  padding: 0;
+  background: #fff;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+
+#imports.visible {
+  display: flex;
+}
+
+.ih-col {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+}
+
+.ih-history,
+.ih-files {
+  width: 300px;
+  flex: none;
+  border-right: 1px solid #f2f4f7;
+}
+
+.ih-detail {
+  flex: 1;
+}
+
+.ih-head {
+  flex: none;
+  padding: 12px 16px;
+  border-bottom: 1px solid #f2f4f7;
+}
+
+.ih-history-top,
+.ih-files-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ih-history-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ih-history-title svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+#imports .ih-history-title h1 {
+  margin: 0;
+  color: #40444d;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: 0;
+}
+
+.ih-clear {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #ed7d75;
+  font: 600 14px/21px "Segoe UI", "Microsoft YaHei", sans-serif;
+  cursor: pointer;
+}
+
+.ih-clear:hover:not(:disabled) {
+  color: #d35f56;
+}
+
+.ih-clear:disabled {
+  color: #c9cdd4;
+  cursor: not-allowed;
+}
+
+.ih-subtitle {
+  margin: 4px 0 0;
+  color: #7a7f89;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.ih-summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 21px;
+}
+
+.ih-success {
+  color: #039855;
+}
+
+.ih-failed {
+  color: #bb251a;
+}
+
+.ih-files-top strong {
+  color: #40444d;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 21px;
+}
+
+.ih-all-link {
+  color: #7a7f89;
+  font-size: 14px;
+  line-height: 21px;
+  text-decoration: none;
+}
+
+.ih-all-link:hover {
+  color: #40444d;
+}
+
+.ih-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.ih-batch-list,
+.ih-file-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.ih-batch-row,
+.ih-file-row {
+  width: 100%;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid #f2f4f7;
+  background: #fff;
+  color: #40444d;
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color .15s;
+}
+
+.ih-batch-row:hover,
+.ih-file-row:hover {
+  background: #fafafa;
+}
+
+.ih-batch-row.is-active,
+.ih-file-row.is-active {
+  background: #f2f4f7;
+}
+
+.ih-batch-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ih-batch-line strong {
+  color: #1d1f23;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 21px;
+}
+
+.ih-batch-line time {
+  flex: none;
+  color: #7a7f89;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.ih-batch-counts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #40444d;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.ih-file-row {
+  padding: 8px 16px;
+}
+
+.ih-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #40444d;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.ih-file-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 21px;
+}
+
+.ih-tag {
+  color: #40444d;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 21px;
+}
+
+.ih-tag-warn {
+  color: #dc6803;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.ih-empty {
+  margin: 0;
+  padding: 28px 16px;
+  color: #8c8c8c;
+  font-size: 14px;
+  line-height: 22px;
+  text-align: center;
+}
+
+.ih-history .ih-empty,
+.ih-files .ih-empty {
+  padding-top: 48px;
+}
+
+.ih-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 65px;
+}
+
+.ih-check {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #d6f3e9;
+}
+
+.ih-check svg {
+  width: 24px;
+  height: 24px;
+}
+
+.ih-detail-head p {
+  margin: 0;
+  color: #40444d;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.ih-detail-head p strong {
+  font-weight: 600;
+}
+
+.ih-detail-body {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.ih-card {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 12px 9px;
+  border: 1px solid #d0d5dd;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.ih-card-head {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ih-card-head strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #40444d;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 21px;
+}
+
+.ih-card-amount {
+  flex: none;
+  color: #40444d;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 21px;
+}
+
+.ih-card-meta {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  color: #7a7f89;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.ih-card-meta div {
+  display: flex;
+  gap: 0;
+  min-width: 0;
+}
+
+.ih-card-meta dt,
+.ih-card-meta dd {
+  margin: 0;
+}
+
+.ih-card-meta dt {
+  flex: none;
+}
+
+.ih-card-meta dd {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ih-card-note {
+  margin: 0;
+  color: #7a7f89;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.ih-detail-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 1000px) {
+  .ih-history,
+  .ih-files {
+    width: 260px;
+  }
+}
+
+@media (max-width: 920px) {
+  #imports.simple-page {
+    overflow: auto;
+  }
+
+  #imports.visible {
+    flex-direction: column;
+  }
+
+  .ih-history,
+  .ih-files {
+    width: 100%;
+    flex: none;
+    border-right: 0;
+    border-bottom: 1px solid #f2f4f7;
+  }
+
+  .ih-history,
+  .ih-files {
+    max-height: 300px;
+  }
+
+  .ih-detail {
+    flex: none;
+    min-height: 320px;
+  }
+}
+
+@media (max-width: 760px) {
+  #imports.simple-page {
+    inset: 60px 0 0 0;
+  }
+}

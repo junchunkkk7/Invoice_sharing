@@ -28,7 +28,8 @@ def create_app(test_config=None):
             # 开发模式没有配置时每次启动随机生成，重启后需要重新登录
             secret_key = secrets.token_hex(32)
 
-    app.config["MAX_CONTENT_LENGTH"] = 13 * 1024 * 1024
+    # Leave room for multipart headers and the invoice metadata alongside the 10 MB file.
+    app.config["MAX_CONTENT_LENGTH"] = 11 * 1024 * 1024
     app.config["INVOICE_UPLOAD_FOLDER"] = str(Path(app.instance_path) / "invoices")
     # 写请求的 Origin 白名单：开发模式下 Vite 代理会把 Host 改成 127.0.0.1:5000，
     # 所以要把前端开发服务器地址加进来，生产环境用逗号分隔的环境变量配置

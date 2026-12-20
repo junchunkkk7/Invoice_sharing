@@ -145,7 +145,6 @@ function revoke() {
     <header class="si-head si-line">
       <div>
         <h1>共享发票</h1>
-        <p>查看分享给你的发票，管理你发出的共享。</p>
       </div>
       <div class="si-tools">
         <button id="sharedInvoiceRefresh" class="si-btn" aria-label="刷新列表" title="刷新列表" :disabled="loading || busy" @click="refresh">

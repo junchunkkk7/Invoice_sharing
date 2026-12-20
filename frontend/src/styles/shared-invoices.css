@@ -44,9 +44,8 @@
 .si .si-text { color: var(--accent); font-size: 13px; font-weight: 600; padding: 8px 0; }
 .si .si-text:not(:disabled):hover { text-decoration: underline; }
 .si-head h1 { font-size: 28px; letter-spacing: -.03em; line-height: 1.3; }
-.si-head p { font-size: 13px; margin-top: 5px; color: var(--subtle); }
 .si-tools .si-btn:first-child { width: 38px; padding: 0; }
-.si-bar { margin: 22px 0 16px; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--rule); }
+.si-bar { margin: 14px 0 16px; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--rule); }
 .si-tabs { gap: clamp(14px, 2vw, 30px); }
 .si-tabs button {
   display: flex; align-items: center; gap: 6px; color: var(--subtle); font-weight: 600;
@@ -54,7 +53,7 @@
 }
 .si-tabs button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
 .si-tabs span { font-size: 12px; font-weight: 500; }
-.si-search { margin-bottom: 12px; gap: 8px; }
+.si-search { margin-bottom: 8px; gap: 8px; }
 .si-search label { position: relative; width: clamp(220px, 22vw, 338px); }
 .si-search svg:first-child { color: var(--subtle); }
 .si-search label svg { position: absolute; top: 11px; left: 11px; pointer-events: none; }
@@ -68,16 +67,16 @@
 .si-filters span { display: flex; gap: 8px; align-items: center; }
 .si-filters :is(span,select) { margin-top: 5px; }
 .si-filters .si-text { padding: 9px 0; }
-.si-layout { display: grid; grid-template-columns: minmax(282px, 34%) minmax(0, 1fr); gap: 16px; align-items: start; }
+.si-layout { display: grid; grid-template-columns: minmax(282px, 34%) minmax(0, 1fr); gap: 16px; align-items: stretch; }
 .si-list, .si-detail, .si-empty {
   min-width: 0; border-radius: 12px; border: 1px solid var(--rule); background: white;
 }
 .si-empty { display: grid; place-content: center; justify-items: center; min-height: 250px; color: var(--subtle); }
-.si-list { position: sticky; top: 0; overflow: hidden; }
+.si-list { display: flex; flex-direction: column; overflow: hidden; }
 .si-list-head { padding: 7px 16px; border-bottom: 1px solid var(--rule); }
 .si-list-head label, .si-options label { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; }
 .si-list-head label { color: var(--subtle); font-size: 13px; }
-#sharedInvoiceList { max-height: max(290px, calc(100dvh - 370px)); overflow: auto; }
+#sharedInvoiceList { flex: 1 1 auto; max-height: max(290px, calc(100dvh - 280px)); overflow: auto; }
 .si-row { display: flex; align-items: center; padding: 0 16px; gap: 12px; }
 .si-row + .si-row { border-top: 1px solid #f0f0f0; }
 .si-row:hover { background: #fafafa; }
@@ -99,14 +98,20 @@
 .si-meta { margin-top: 6px; }
 .si-meta span { white-space: nowrap; padding: 3px 8px; font-size: 12px; color: #8b4723; background: #fff0e6; border-radius: 5px; }
 .si .si-audience { margin-top: 8px; }
-.si-actions { margin: 17px 0; flex-wrap: wrap; }
+.si-actions { margin: 17px 0 14px; flex-wrap: wrap; }
+.si-actions .si-revoke { margin-left: auto; border-color: transparent; background: transparent; }
 .si-preview {
-  display: grid; place-items: center; background: #f7f8fa; overflow: hidden; border: 1px solid #eef0f2;
-  border-radius: 8px; color: var(--subtle); min-height: 118px;
+  display: grid; place-items: center; background: #fafbfc; overflow: hidden; border: 1px solid #eef0f2;
+  border-radius: 8px; color: var(--subtle); min-height: 118px; padding: 12px;
 }
-.si-preview :is(img,iframe,a) { width: 100%; display: block; border: none; }
-.si-preview img { max-height: clamp(240px, 35vh, 400px); object-fit: contain; cursor: zoom-in; }
-.si-preview iframe { height: 400px; }
+.si-preview :is(img,iframe) { display: block; border: none; }
+.si-preview a { width: 100%; display: grid; place-items: center; }
+.si-preview img {
+  width: auto; max-width: 100%; height: auto; max-height: clamp(190px, 26vh, 280px);
+  object-fit: contain; margin: 0 auto; border-radius: 4px; background: #fff;
+  box-shadow: 0 1px 6px #10182814; cursor: zoom-in;
+}
+.si-preview iframe { width: 100%; height: clamp(220px, 28vh, 300px); }
 .si .si-fields { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; margin-top: 10px; }
 .si-fields div { padding: 11px 0; border-bottom: 1px solid #f0f0f0; }
 .si-fields dt { font-size: 12px; color: var(--subtle); margin-bottom: 3px; }
@@ -149,11 +154,10 @@
   .shared-invoice-card small { max-width: 82px; }
 }
 @container invoices (max-width: 695px) {
-  .si-layout { display: flex; flex-direction: column; }
+  .si-layout { display: flex; flex-direction: column; align-items: stretch; }
   .si-list, .si-detail { width: 100%; position: static; }
-  #sharedInvoiceList { max-height: 210px; }
+  #sharedInvoiceList { flex: none; max-height: 210px; }
   .si-head h1 { font-size: 23px; }
-  .si-head p { display: none; }
   .si-bar { margin: 14px 0; }
   .si-detail { padding: 16px; }
   .si-tabs { width: 100%; justify-content: space-between; gap: 4px; }

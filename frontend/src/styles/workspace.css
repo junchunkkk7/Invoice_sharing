@@ -1,0 +1,573 @@
+/* 样式模块：品牌标记与 SaaS 工作台细化 */
+
+/* Updated brand mark to match the Invoice Box reference. */
+
+.brand {
+  gap: 13px;
+  letter-spacing: 0;
+}
+
+.logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: #fbefe5;
+  color: #ed793b;
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.brand-name {
+  font-size: 20px;
+  color: #242a27;
+  letter-spacing: .08em;
+}
+
+.brand-name small {
+  font-size: 9px;
+  letter-spacing: .18em;
+  color: #a0a5a1;
+  margin-top: 3px;
+}
+
+/* SaaS workspace refinement — preserve the established D palette. */
+
+:root {
+  --ink: #252a28;
+  --muted: #788078;
+  --line: #e8e9e3;
+  --paper: #fff;
+  --canvas: #f7f8f5;
+  --orange: #f36d35;
+  --deep: #24352d;
+  --green: #36a873;
+  --blue: #4e9deb;
+  --coral: #f06f70;
+  --icon-muted: #879198;
+  --icon-green: #31a978;
+  --icon-red: #df4238;
+  --risk: #d6454d;
+  --warning: #c67a21;
+  --shadow: 0 12px 30px #25332b12;
+}
+
+body {
+  background: var(--canvas);
+  font-family: "Segoe UI","Microsoft YaHei",sans-serif;
+}
+
+.topbar {
+  height: 72px;
+  padding: 0 28px;
+  gap: 32px;
+}
+
+.sidebar {
+  top: 72px;
+  width: 248px;
+  background: #fbfcfa;
+}
+
+.workspace {
+  left: 264px;
+  top: 88px;
+  right: 18px;
+  bottom: 18px;
+  padding: 0 28px 100px;
+  border-radius: 12px;
+}
+
+.workspace-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 26px 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.workspace-heading h1 {
+  font-size: 26px;
+  margin: 6px 0;
+}
+
+.workspace-heading p {
+  color: #788078;
+  margin: 0;
+  font-size: 13px;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 14px;
+  padding: 18px 0;
+}
+
+.summary-grid article {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 15px 18px;
+  background: #fff;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.summary-grid article span {
+  font-size: 12px;
+  color: #69736b;
+}
+
+.summary-grid article strong {
+  grid-column: 2;
+  grid-row: 1/3;
+  font-size: 26px;
+  color: #27372e;
+}
+
+.summary-grid article small {
+  font-size: 11px;
+  color: #9aa198;
+  margin-top: 4px;
+}
+
+.toolbar {
+  height: 66px;
+  border: 1px solid var(--line);
+  border-radius: 9px 9px 0 0;
+  padding: 0 14px;
+}
+
+.filter-panel {
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+
+.table-head,.invoice-row {
+  grid-template-columns: 34px 1.05fr 1.35fr 1.5fr .75fr .75fr;
+  column-gap: 10px;
+}
+
+.table-head {
+  padding: 0 14px;
+  background: #fafbf9;
+}
+
+.invoice-row {
+  padding: 12px 14px;
+  min-height: 72px;
+}
+
+.seller small {
+  font-weight: 400;
+}
+
+.category {
+  background: #fbf0e7;
+  border-color: #f2dfd0;
+  color: #a65e35;
+  border-radius: 5px;
+}
+
+.status-pill {
+  justify-self: start;
+  padding: 5px 9px;
+  border-radius: 5px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.status-pending {
+  color: #99602e;
+  background: #fff3df;
+}
+
+.status-done {
+  color: #337750;
+  background: #eaf5ed;
+}
+
+.status-verify {
+  color: #8a6438;
+  background: #f4efe4;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 4px;
+  color: #778079;
+  font-size: 12px;
+}
+
+.pagination>div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.pagination button,.pagination select {
+  height: 32px;
+  min-width: 32px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: #465149;
+}
+
+.pagination button:disabled {
+  opacity: .45;
+}
+
+.pagination .current-page {
+  background: #fff2e9;
+  border-color: #f1d8c6;
+  color: #bd6333;
+}
+
+.pagination select {
+  padding: 0 8px;
+  margin-left: 6px;
+}
+
+.actionbar {
+  left: 265px;
+  right: 19px;
+  bottom: 19px;
+  border-radius: 0 0 12px 12px;
+  background: #fff;
+}
+
+.primary {
+  background: var(--deep);
+  box-shadow: none;
+  border-radius: 7px;
+}
+
+.primary:hover {
+  background: #30483a;
+  transform: translateY(-1px);
+}
+
+.icon-btn {
+  box-shadow: none;
+  border-radius: 7px;
+}
+
+.tool-card {
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.tool-card:hover {
+  transform: translateY(-2px);
+}
+
+.eyebrow {
+  letter-spacing: .06em;
+  color: #9d704f;
+}
+
+.folder-row {
+  display: flex;
+  align-items: center;
+}
+
+.folder-row .nav-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.folder-menu {
+  border: 0;
+  background: none;
+  color: #808980;
+  cursor: pointer;
+}
+
+.result-states {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 12px;
+  margin: 26px 0;
+}
+
+.result-states article {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 24px;
+}
+
+.result-states b {
+  display: block;
+  font-size: 13px;
+  margin-top: 9px;
+}
+
+.normal {
+  color: #36784e;
+}
+
+.risk {
+  color: #b5483f;
+}
+
+.pending {
+  color: #a26a2c;
+}
+
+.verify-notes {
+  line-height: 1.9;
+  color: #566158;
+}
+
+.reimburse-create {
+  display: flex;
+  gap: 10px;
+  margin: 20px 0;
+}
+
+.reimburse-create input {
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0 12px;
+  min-width: 240px;
+}
+
+.claim-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  margin: 14px 0;
+  overflow: hidden;
+}
+
+.claim-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  background: #fafbf9;
+}
+
+.claim-card h2 {
+  font-size: 16px;
+  margin: 0 0 5px;
+}
+
+.claim-card small {
+  color: #788078;
+}
+
+.claim-card header button {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 6px;
+  padding: 8px 12px;
+  color: #465149;
+}
+
+.export-fields {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 10px;
+  padding: 14px 0;
+}
+
+.export-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px;
+  background: #fafbf9;
+  border-radius: 6px;
+  color: #465149;
+}
+
+.export-field input {
+  accent-color: var(--orange);
+}
+
+@media (max-width:900px) {
+  .sidebar {
+    width: 210px;
+  }
+
+  .workspace,.toolbox,.simple-page,.marketing {
+    left: 222px;
+  }
+
+  .actionbar {
+    left: 223px;
+  }
+
+  .workspace {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .table-head,.invoice-row {
+    grid-template-columns: 28px .9fr 1.2fr 1.2fr .7fr .7fr;
+    column-gap: 6px;
+  }
+
+  .summary-grid {
+    gap: 9px;
+  }
+}
+
+@media (max-width:620px) {
+  .topbar {
+    height: 62px;
+  }
+
+  .sidebar {
+    top: 62px;
+    width: 54px;
+  }
+
+  .workspace,.toolbox,.simple-page,.marketing {
+    inset: 70px 7px 7px 61px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .workspace {
+    padding-bottom: 78px;
+  }
+
+  .workspace-heading {
+    padding: 14px 1px;
+  }
+
+  .workspace-heading h1 {
+    font-size: 19px;
+  }
+
+  .workspace-heading p {
+    font-size: 10px;
+  }
+
+  .workspace-heading .primary {
+    padding: 9px;
+    font-size: 11px;
+  }
+
+  .summary-grid {
+    gap: 5px;
+    padding: 10px 0;
+  }
+
+  .summary-grid article {
+    padding: 9px 7px;
+    display: block;
+  }
+
+  .summary-grid article span,.summary-grid article small {
+    display: block;
+    font-size: 9px;
+  }
+
+  .summary-grid article strong {
+    font-size: 19px;
+  }
+
+  .toolbar {
+    height: 50px;
+    padding: 0 5px;
+  }
+
+  .table-head,.invoice-row {
+    grid-template-columns: 20px .9fr 1.05fr .68fr;
+    gap: 4px;
+    padding-left: 5px;
+    padding-right: 5px;
+    font-size: 9px;
+  }
+
+  .table-head span:nth-child(4),.invoice-row .goods {
+    display: none;
+  }
+
+  .table-head span:nth-child(5),.invoice-row .category {
+    display: none;
+  }
+
+  .table-head span:nth-child(6),.invoice-row .status-pill {
+    font-size: 9px;
+  }
+
+  .seller {
+    font-size: 10px;
+  }
+
+  .seller small {
+    font-size: 8px;
+  }
+
+  .money strong {
+    font-size: 11px;
+  }
+
+  .money small {
+    font-size: 8px;
+  }
+
+  .status-pill {
+    padding: 4px 5px;
+  }
+
+  .pagination {
+    padding: 9px 1px;
+    font-size: 9px;
+  }
+
+  .pagination select {
+    max-width: 80px;
+    font-size: 9px;
+  }
+
+  .actionbar {
+    left: 61px;
+    right: 7px;
+    bottom: 7px;
+    height: 58px;
+  }
+
+  .actionbar button {
+    font-size: 14px;
+  }
+
+  .actionbar button span {
+    font-size: 8px;
+  }
+
+  .result-states {
+    gap: 5px;
+  }
+
+  .result-states article {
+    padding: 10px;
+    font-size: 18px;
+  }
+
+  .result-states b {
+    font-size: 9px;
+  }
+
+  .reimburse-create {
+    flex-direction: column;
+  }
+
+  .reimburse-create input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .export-fields {
+    grid-template-columns: repeat(2,1fr);
+  }
+}

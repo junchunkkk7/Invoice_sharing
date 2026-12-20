@@ -1,0 +1,456 @@
+/* 样式模块：弹窗、上传提示/拖拽区、OCR 核对表单与 Toast */
+
+.modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: #1d252a80;
+  z-index: 20;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.modal-backdrop.open {
+  display: flex;
+}
+
+.modal {
+  position: relative;
+  width: min(920px,96vw);
+  max-height: 92vh;
+  overflow: auto;
+  background: #fff;
+  border-radius: 16px;
+  padding: 30px;
+  box-shadow: 0 25px 80px #0003;
+}
+
+.modal-close {
+  position: absolute;
+  right: 18px;
+  top: 12px;
+  border: 0;
+  background: none;
+  font-size: 28px;
+  color: #90999d;
+  cursor: pointer;
+}
+
+.modal h2 {
+  margin: 0 0 20px;
+  font-size: 23px;
+}
+
+.upload-hint {
+  background: #fff5e9;
+  color: #9b7753;
+  padding: 14px;
+  border-radius: 8px;
+  margin: 12px 0 18px;
+}
+
+.dropzone {
+  border: 1px dashed #d7dcde;
+  border-radius: 12px;
+  padding: 36px;
+  text-align: center;
+  color: #8a9498;
+  cursor: pointer;
+}
+
+.dropzone b {
+  display: block;
+  color: #e8753e;
+  font-size: 34px;
+  margin-bottom: 8px;
+}
+
+.file-list {
+  max-height: 190px;
+  overflow: auto;
+  margin: 14px 0;
+}
+
+.file-item {
+  padding: 9px 10px;
+  border-bottom: 1px solid #f0f1f1;
+  display: flex;
+  justify-content: space-between;
+  color: #6d777c;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.secondary {
+  padding: 11px 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: #68747a;
+  cursor: pointer;
+}
+
+.orange-btn {
+  background: #e96c00;
+}
+
+.steps {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.step {
+  padding: 8px 12px;
+  border-radius: 20px;
+  background: #f3f4f4;
+  color: #8e979a;
+  font-size: 12px;
+}
+
+.step.current {
+  background: #fff0e5;
+  color: #da6a31;
+}
+
+.review-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.preview {
+  min-height: 330px;
+  border-radius: 10px;
+  background: #f5f4f0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.preview img {
+  max-width: 100%;
+  max-height: 430px;
+  object-fit: contain;
+}
+
+.review-document {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 16px;
+  text-align: center;
+}
+
+.review-file-name {
+  margin: 0;
+  color: #535a55;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.review-download {
+  display: inline-block;
+  padding: 7px 12px;
+  border: 1px solid #d7dbd5;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--deep);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.review-download:hover {
+  background: #f5f7f2;
+  text-decoration: underline;
+}
+
+.review-pdf {
+  display: block;
+  width: 100%;
+  height: clamp(240px, 52vh, 440px);
+  border: 0;
+  border-radius: 6px;
+}
+
+.review-form label {
+  display: block;
+  color: #7b8589;
+  font-size: 12px;
+  margin: 12px 0;
+}
+
+.review-form input,.review-form select {
+  display: block;
+  width: 100%;
+  height: 40px;
+  border: 1px solid #e7e9e9;
+  border-radius: 7px;
+  padding: 0 10px;
+  margin-top: 6px;
+  font: inherit;
+}
+
+.toast {
+  position: fixed;
+  z-index: 40;
+  bottom: 25px;
+  left: 50%;
+  transform: translate(-50%,20px);
+  background: #283a31;
+  color: #fff;
+  padding: 12px 20px;
+  border-radius: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: .25s;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%,0);
+}
+
+.trash-row,.history-row {
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #657076;
+}
+
+.trash-row button,.history-row button {
+  border: 0;
+  background: none;
+  color: #e56d38;
+  cursor: pointer;
+}
+
+@media (max-width:900px) {
+  .topbar {
+    padding: 0 16px;
+    gap: 18px;
+  }
+
+  .topbar nav {
+    gap: 12px;
+  }
+
+  .sidebar {
+    width: 220px;
+  }
+
+  .workspace,.toolbox,.simple-page,.marketing {
+    left: 230px;
+  }
+
+  .actionbar {
+    left: 231px;
+    gap: 2px;
+  }
+
+  .tool-grid {
+    grid-template-columns: repeat(2,1fr);
+  }
+
+  .table-head,.invoice-row {
+    grid-template-columns: 32px 1fr 1.1fr 1.2fr .6fr;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .hero h1 {
+    font-size: 34px;
+  }
+}
+
+@media (max-width:620px) {
+  .topbar {
+    height: 62px;
+  }
+
+  .brand {
+    font-size: 16px;
+  }
+
+  .logo {
+    width: 36px;
+    height: 36px;
+  }
+
+  .topbar nav {
+    display: none;
+  }
+
+  .account {
+    font-size: 0;
+    border: 0;
+    padding: 0;
+  }
+
+  .account small {
+    display: none;
+  }
+
+  .sidebar {
+    top: 62px;
+    width: 62px;
+    padding: 10px 7px;
+  }
+
+  .add-trigger {
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+  }
+
+  .add-trigger span:last-child,.nav-item:not(.active) {
+    display: none;
+  }
+
+  .nav-item.active {
+    font-size: 0;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .nav-item.active i {
+    font-size: 21px;
+  }
+
+  .nav-sep,.folder-head,#customFolders {
+    display: none;
+  }
+
+  .workspace,.toolbox,.simple-page,.marketing {
+    inset: 72px 7px 7px 69px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .toolbar {
+    height: 64px;
+    padding: 0 9px;
+    gap: 6px;
+  }
+
+  .icon-btn {
+    width: 35px;
+    height: 37px;
+  }
+
+  .search {
+    width: auto;
+    flex: 1;
+    height: 38px;
+  }
+
+  .search input {
+    font-size: 11px;
+    padding: 0 8px;
+  }
+
+  .search button {
+    width: 35px;
+  }
+
+  .sort-hint {
+    display: none;
+  }
+
+  .table-head,.invoice-row {
+    grid-template-columns: 25px 1fr 1.2fr;
+    padding: 9px 7px;
+    font-size: 10px;
+  }
+
+  .table-head span:nth-child(4),.table-head span:nth-child(5),.invoice-row .goods,.invoice-row .category {
+    display: none;
+  }
+
+  .invoice-row {
+    min-height: 70px;
+  }
+
+  .seller {
+    font-size: 11px;
+  }
+
+  .money strong {
+    font-size: 13px;
+  }
+
+  .actionbar {
+    left: 69px;
+    right: 7px;
+    bottom: 7px;
+    height: 67px;
+    gap: 0;
+  }
+
+  .actionbar button {
+    min-width: 0;
+    flex: 1;
+    font-size: 17px;
+  }
+
+  .actionbar button span {
+    font-size: 9px;
+  }
+
+  .tool-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tool-card {
+    min-height: 130px;
+  }
+
+  .review-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .preview {
+    min-height: 180px;
+  }
+
+  .hero {
+    grid-template-columns: 1fr;
+    padding: 25px 12px;
+    min-height: 400px;
+  }
+
+  .hero h1 {
+    font-size: 28px;
+  }
+
+  .hero-visual {
+    height: 190px;
+  }
+
+  .feature-strip {
+    padding: 16px;
+  }
+
+  .verify-box {
+    padding: 20px;
+  }
+
+  .modal {
+    padding: 23px 17px;
+  }
+
+  .modal h2 {
+    font-size: 20px;
+  }
+}

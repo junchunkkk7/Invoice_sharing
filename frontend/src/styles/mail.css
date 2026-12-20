@@ -1,0 +1,327 @@
+/* 样式模块：收票邮箱页（参考站双卡片布局） */
+
+#mail.simple-page {
+  inset: 70px 8px 10px 254px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+
+#mail.visible {
+  display: flex;
+  gap: 12px;
+}
+
+.mail-layout {
+  display: contents;
+}
+
+.mail-panel {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #f2f4f7;
+  border-radius: 8px;
+}
+
+.mail-sidebar {
+  width: 360px;
+  flex: none;
+}
+
+.mail-head {
+  padding: 16px;
+  border-bottom: 1px solid #f2f4f7;
+}
+
+.mail-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.mail-title-icon {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.mail-title-icon svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+
+#mail .mail-title-row h1 {
+  margin: 0;
+  color: #1d1f23;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: 0;
+}
+
+.mail-address-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mail-address {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #8c8c8c;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.mail-address-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+}
+
+.mail-link {
+  min-width: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 600 14px/20px "Segoe UI", "Microsoft YaHei", sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color .15s;
+}
+
+.mail-copy {
+  color: #4b96e6;
+}
+
+.mail-copy:hover {
+  color: #3d7ac4;
+}
+
+.mail-edit {
+  color: #e38635;
+}
+
+.mail-edit:hover {
+  color: #c6722d;
+}
+
+.mail-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: auto;
+  color: #8c8c8c;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.mail-list p {
+  margin: 0;
+}
+
+.mail-main {
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+}
+
+.mail-illustration {
+  display: block;
+  width: 240px;
+  max-width: 100%;
+  height: auto;
+  margin-bottom: 16px;
+}
+
+.mail-caption {
+  margin: 0;
+  color: #abc0cd;
+  font-size: 14px;
+  line-height: 22px;
+  text-align: center;
+}
+
+.mail-caption strong {
+  color: #dc6803;
+  font-weight: 600;
+}
+
+/* 修改地址弹层 */
+.mail-dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  color: #1d1f23;
+  box-shadow: 0 24px 70px #10182833;
+  font: 14px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+.mail-dialog::backdrop {
+  background: #10182866;
+}
+
+.mail-dialog-body {
+  display: grid;
+  gap: 10px;
+  padding: 22px 24px;
+}
+
+.mail-dialog h2 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.4;
+}
+
+.mail-dialog-tip {
+  margin: 0 0 4px;
+  color: #7a7f89;
+  font-size: 13px;
+}
+
+.mail-dialog label {
+  color: #404252;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mail-dialog input {
+  width: 100%;
+  height: 38px;
+  padding: 0 11px;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  background: #fff;
+  color: #1d1f23;
+  font: inherit;
+  font-size: 13px;
+}
+
+.mail-dialog input:focus-visible {
+  outline: 2px solid #dd7013;
+  outline-offset: 2px;
+}
+
+.mail-dialog-error {
+  margin: 0;
+  color: #b24420;
+  font-size: 12px;
+}
+
+.mail-reset {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #7a7f89;
+  font: 12px/20px inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.mail-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.mail-dialog-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  background: #fff;
+  color: #404252;
+  font: 600 13px/1 "Segoe UI", "Microsoft YaHei", sans-serif;
+  cursor: pointer;
+}
+
+.mail-dialog-btn:hover {
+  background: #fafafa;
+  border-color: #bfbfbf;
+}
+
+.mail-dialog-primary {
+  border-color: #dc6803;
+  background: #dc6803;
+  color: #fff;
+}
+
+.mail-dialog-primary:hover {
+  border-color: #bf5b00;
+  background: #bf5b00;
+}
+
+@media (max-width: 1120px) {
+  .mail-sidebar {
+    width: 320px;
+  }
+}
+
+@media (max-width: 920px) {
+  #mail.simple-page {
+    overflow: auto;
+  }
+
+  #mail.visible {
+    flex-direction: column;
+  }
+
+  .mail-panel {
+    flex: none;
+  }
+
+  .mail-sidebar {
+    width: 100%;
+    height: 300px;
+  }
+
+  .mail-main {
+    width: 100%;
+    min-height: 340px;
+  }
+}
+
+@media (max-width: 760px) {
+  #mail.simple-page {
+    inset: 60px 0 0 0;
+    padding: 12px;
+    background: #fcfcfd;
+  }
+
+  .mail-sidebar {
+    height: 280px;
+  }
+
+  .mail-main {
+    min-height: 320px;
+    padding: 24px 16px;
+  }
+
+  .mail-illustration {
+    width: 200px;
+  }
+}

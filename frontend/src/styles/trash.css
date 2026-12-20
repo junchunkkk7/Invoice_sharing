@@ -1,0 +1,24 @@
+/* 样式模块：回收站页（发票 / 回收站工具栏 / 表格 / 分页） */
+
+#trash.trash-page {
+  position: fixed;
+  inset: 70px 8px 10px 254px;
+  padding: 0;
+  background: #fff;
+  border: 1px solid #f2f4f7;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+#trash.trash-page.visible {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 760px) {
+  #trash.trash-page {
+    inset: 60px 0 0 0;
+    border: 0;
+    border-radius: 0;
+  }
+}

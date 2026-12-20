@@ -1,0 +1,459 @@
+/* 样式模块：侧栏图标、添加发票菜单、查验状态卡与文件夹弹窗 */
+
+/* Semantic sidebar icon set: consistent 22px outline SVGs, colored by function. */
+
+.nav-item .nav-icon {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--muted);
+}
+
+.nav-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nav-icon[data-nav-icon="folder"] {
+  color: var(--orange);
+}
+
+.nav-icon[data-nav-icon="all"] {
+  color: #7a7f89;
+}
+
+.nav-icon[data-nav-icon="claim"] {
+  color: var(--green);
+}
+
+.nav-icon[data-nav-icon="pending"] {
+  color: var(--blue);
+}
+
+.nav-icon[data-nav-icon="linked"] {
+  color: var(--icon-green);
+}
+
+.nav-icon[data-nav-icon="tools"] {
+  color: var(--icon-red);
+}
+
+.nav-icon[data-nav-icon="verify"] {
+  color: var(--coral);
+}
+
+.nav-icon[data-nav-icon="mail"] {
+  color: #4e9deb;
+}
+
+.nav-icon[data-nav-icon="trash"] {
+  color: var(--muted);
+}
+
+.nav-icon[data-nav-icon="history"] {
+  color: #ed873e;
+}
+
+.nav-item.active .nav-icon {
+  filter: saturate(1.05);
+}
+
+/* Add-invoice menu: stable icon and label columns. */
+
+.dropdown button {
+  display: grid;
+  grid-template-columns: 22px minmax(0,1fr);
+  align-items: center;
+  column-gap: 8px;
+  min-height: 44px;
+  padding: 9px 12px;
+  text-align: left;
+  line-height: 1.35;
+}
+
+.dropdown button .ui-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.dropdown button[data-action="upload"] .ui-icon {
+  color: var(--orange);
+}
+
+.dropdown button[data-action="wechat"] .ui-icon {
+  color: var(--green);
+}
+
+.dropdown button[data-action="camera"] .ui-icon {
+  color: var(--coral);
+}
+
+/* Verification state cards: centered symbols, titles and plain-language context. */
+
+.result-states {
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 16px;
+  margin: 28px 0 32px;
+}
+
+.result-states .result-card {
+  min-height: 190px;
+  padding: 22px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.result-card svg {
+  width: 48px;
+  height: 48px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  margin-bottom: 12px;
+}
+
+.result-card h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 650;
+}
+
+.result-card p {
+  margin: 7px 0 0;
+  color: var(--muted-ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.result-card.normal {
+  color: var(--green);
+}
+
+.result-card.risk {
+  color: var(--risk);
+}
+
+.result-card.pending {
+  color: var(--warning);
+}
+
+@media (max-width:760px) {
+  .result-states {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .result-states .result-card {
+    min-height: 148px;
+  }
+}
+
+/* Distinct invoice-tool glyphs use one outline system and stable palette roles. */
+
+.tool-card i {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  font-size: 0;
+}
+
+.tool-card .tool-svg,.toolbox-icon .tool-svg {
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tool-card[data-tool-icon="excel"] {
+  --tool-tone: #159a64;
+}
+
+.tool-card[data-tool-icon="duplicate"] {
+  --tool-tone: #246bb2;
+}
+
+.tool-card[data-tool-icon="rename"] {
+  --tool-tone: #8954b8;
+}
+
+.tool-card[data-tool-icon="print"] {
+  --tool-tone: #c83a30;
+}
+
+.tool-card[data-tool-icon="folder"] {
+  --tool-tone: #e99a12;
+}
+
+.tool-card[data-tool-icon="convert"] {
+  --tool-tone: #159a64;
+}
+
+.tool-card[data-tool-icon="merge"] {
+  --tool-tone: #246bb2;
+}
+
+.tool-card[data-tool-icon="split"] {
+  --tool-tone: #159a64;
+}
+
+.tool-card[data-tool-icon="a4"] {
+  --tool-tone: #e67500;
+}
+
+.tool-card i {
+  color: var(--tool-tone,var(--orange));
+}
+
+.toolbox-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.toolbox-title h1 {
+  margin: 6px 0;
+}
+
+.toolbox-icon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  color: #c83a30;
+}
+
+.toolbox-icon .tool-svg {
+  width: 30px;
+  height: 30px;
+  fill: currentColor;
+  stroke: currentColor;
+}
+
+/* Folder creation and icon picker. */
+
+.folder-dialog h2,.folder-settings h2 {
+  margin: 0 0 24px;
+  font-size: 22px;
+}
+
+.folder-name-label,.folder-icon-label {
+  display: block;
+  margin: 0 0 10px;
+  color: var(--deep);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.folder-dialog>input {
+  width: 100%;
+  height: 52px;
+  padding: 0 14px;
+  border: 1px solid #d9ddd8;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+}
+
+.folder-dialog>input:focus {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px #36a87320;
+}
+
+.folder-dialog>input::placeholder {
+  color: #a8afaa;
+}
+
+.folder-icon-label {
+  margin-top: 28px;
+}
+
+.folder-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(6,minmax(0,1fr));
+  gap: 8px;
+  max-width: 540px;
+}
+
+.folder-icon-option {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--deep);
+}
+
+.folder-icon-option:hover {
+  background: var(--canvas);
+}
+
+.folder-icon-option.selected {
+  border-color: var(--orange);
+  background: #fff8f2;
+}
+
+.folder-icon-option:focus-visible {
+  outline: 2px solid var(--deep);
+  outline-offset: 2px;
+}
+
+.folder-glyph {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.folder-glyph-folder {
+  color: #ed7b24;
+}
+
+.folder-glyph-receipt {
+  color: #36a873;
+}
+
+.folder-glyph-bag {
+  color: #b56bdc;
+}
+
+.folder-glyph-stamp {
+  color: #ef7370;
+}
+
+.folder-glyph-printer {
+  color: #4e9deb;
+}
+
+.folder-glyph-wrench {
+  color: #818991;
+}
+
+.folder-glyph-plane {
+  color: #4e9deb;
+}
+
+.folder-glyph-coffee {
+  color: #e88628;
+}
+
+.folder-glyph-phone {
+  color: #36a873;
+}
+
+.folder-glyph-bed,.folder-glyph-book,.folder-glyph-tag {
+  color: #7c858e;
+}
+
+.folder-glyph-monitor,.folder-glyph-bedside {
+  color: #a66be1;
+}
+
+.folder-glyph-gift {
+  color: #ef7370;
+}
+
+.folder-glyph-car {
+  color: #4e9deb;
+}
+
+.folder-glyph-heart {
+  color: #e96f73;
+}
+
+.modal-actions .primary:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.folder-settings p {
+  margin: 0;
+  color: var(--muted-ink);
+}
+
+.folder-settings-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+
+.folder-delete {
+  color: #b83a3a;
+  border-color: #ead5d5;
+}
+
+.folder-row .folder-menu {
+  border-radius: 6px;
+}
+
+.folder-row .folder-menu:hover {
+  background: var(--canvas);
+  color: var(--deep);
+}
+
+@media (max-width:620px) {
+  .folder-dialog h2 {
+    font-size: 19px;
+    margin-bottom: 20px;
+  }
+
+  .folder-icon-grid {
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    gap: 6px;
+  }
+
+  .folder-icon-option {
+    width: 100%;
+    height: 50px;
+  }
+
+  .folder-dialog .modal-actions {
+    position: sticky;
+    bottom: 0;
+    padding-top: 12px;
+    background: var(--paper);
+  }
+}
+
+.modal-backdrop.folder-modal .modal {
+  width: min(800px,94vw);
+  padding: 36px 44px;
+}
+
+.modal-backdrop.folder-compact .modal {
+  width: min(560px,94vw);
+  padding: 30px;
+}
+
+.folder-dialog .modal-actions {
+  margin-top: 26px;
+}

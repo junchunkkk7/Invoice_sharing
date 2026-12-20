@@ -116,6 +116,14 @@ class WorkspaceRouteTests(unittest.TestCase):
             self.assertEqual(response.status_code, 302)
             self.assertTrue(response.headers["Location"].endswith("/index/all"))
 
+    def test_favicon_available(self):
+        app = create_app({"TESTING": True})
+        response = app.test_client().get("/favicon.ico")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("icon", response.headers.get("Content-Type", ""))
+        self.assertTrue(response.data)
+        response.close()
+
 
 @unittest.skipUnless(os.environ.get("INVOICE_MYSQL_TEST") == "1", "Requires temporary MySQL schema")
 class LibraryMySQLTests(unittest.TestCase):

@@ -3,12 +3,22 @@ import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import '../styles/index.css'
 import '../styles/shared-invoices.css'
+import '../styles/upload.css'
+import '../styles/mail.css'
+import '../styles/imports.css'
+import '../styles/trash.css'
+import '../styles/verify.css'
 import InvoiceLibrary from './InvoiceLibrary.vue'
 import legacyBehavior from '../legacy/workspace.js?raw'
 import extraBehavior from './workspace-extra.js?raw'
 import emptyClaimsSvg from '../assets/empty-claims.svg?raw'
+import brandLogo from '../assets/brand-logo.png'
 import SharedInvoices from './SharedInvoices.vue'
 import ShareDialog from './ShareDialog.vue'
+import MailboxView from './MailboxView.vue'
+import ImportHistoryView from './ImportHistoryView.vue'
+import TrashView from './TrashView.vue'
+import VerifyView from './VerifyView.vue'
 import PersonalCenter from './PersonalCenter.vue'
 import { invoiceApi, type InvoiceCategory, type UserInvoice } from '@/api/invoices'
 
@@ -96,7 +106,7 @@ onMounted(() => {
 <template>
   <header class="topbar">
     <button class="library-menu" aria-label="切换导航" @click="toggleNav">☰</button>
-    <a class="brand" href="/index/all"><span class="logo" aria-hidden="true">票</span><span class="brand-name">票夹<small>个人发票管理助手</small></span></a>
+    <a class="brand" href="/index/all"><img class="brand-logo" :src="brandLogo" alt="票夹 · 发票共享助手"></a>
     <div class="top-actions">
       <nav class="top-links" aria-label="快捷入口">
         <a href="/index/verify">发票查验</a>
@@ -176,132 +186,11 @@ onMounted(() => {
   </section>
 
   <section class="simple-page page-view" id="mail">
-    <div class="eyebrow">INVOICE MAILBOX</div>
-    <h1>收票邮箱</h1>
-    <p>集中查看邮箱导入的发票附件。</p>
-    <div class="placeholder-card">
-      <div class="big-icon">✉</div>
-      <h2>连接你的收票邮箱</h2>
-      <p>原型演示：点击连接后显示授权确认，不会连接真实邮箱。</p>
-      <button class="primary" id="connectMail">连接邮箱</button>
-    </div>
-    <button class="back-btn" data-back>← 返回发票列表</button>
+    <MailboxView :username="me?.username" />
   </section>
 
-  <section class="simple-page page-view verification-page" id="verify">
-    <header class="verification-header">
-      <h1>发票信息</h1>
-      <div class="verification-quota">本地演示 <span>可用模拟次数：不限</span></div>
-    </header>
-    <nav class="verification-actions" aria-label="查验相关操作">
-      <button type="button" class="scan-action" id="scanInvoice">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>
-        扫码查验
-      </button>
-      <button type="button" data-scroll-to="verify-notes">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h4"/></svg>
-        发票查验说明
-      </button>
-      <button type="button" data-scroll-to="verify-results">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-        查验结果说明
-      </button>
-    </nav>
-    <aside class="verification-info" id="verify-notes">
-      <p>本地演示界面，不连接税务机关或电子发票服务平台。以下查验范围和次数为参考说明，具体以官方平台当前规则为准。</p>
-      <ul>
-        <li>支持增值税专用发票、增值税普通发票（折叠票）、增值税普通发票（卷票）、增值税电子普通发票（含收费公路通行费增值税电子普通发票）、机动车销售统一发票、二手车销售统一发票、铁路电子客票、航空运输电子客票行程单等类型。</li>
-        <li>参考说明：当日开具发票当日可查询。</li>
-        <li>参考说明：每份发票每日最多可查询 5 次。</li>
-        <li>参考说明：可查询近 5 年内开具的发票。</li>
-      </ul>
-    </aside>
-    <form class="verification-form" id="verificationForm" novalidate>
-      <label class="verification-field required" for="verifyNumber">发票号码
-        <input
-          id="verifyNumber"
-          name="invoiceNumber"
-          inputmode="numeric"
-          maxlength="30"
-          autocomplete="off"
-          placeholder="发票右上角的数字"
-          required
-        >
-      </label>
-      <label class="verification-field" for="verifyCode">发票代码 <span class="field-hint" title="全电票可不填写" aria-label="全电票可不填写">ⓘ</span>
-        <input
-          id="verifyCode"
-          name="invoiceCode"
-          inputmode="numeric"
-          maxlength="20"
-          autocomplete="off"
-          placeholder="发票右上角的数字，全电票可不填"
-        >
-      </label>
-      <label class="verification-field required" for="verifyDate">开票日期
-        <input
-          id="verifyDate"
-          name="invoiceDate"
-          inputmode="numeric"
-          maxlength="8"
-          autocomplete="off"
-          placeholder="YYYYMMDD，例如 20241001"
-          required
-        >
-      </label>
-      <label class="verification-field" for="verifyAmount">开具金额 <span class="field-hint" title="按发票票面填写" aria-label="按发票票面填写">ⓘ</span>
-        <input
-          id="verifyAmount"
-          name="amount"
-          inputmode="decimal"
-          autocomplete="off"
-          placeholder="总金额（不输入 ¥ 等符号）"
-        >
-      </label>
-      <label class="verification-field" for="verifyCodeTail">检验码（后 6 位） <span class="field-hint" title="部分发票类型需要填写" aria-label="部分发票类型需要填写">ⓘ</span>
-        <input
-          id="verifyCodeTail"
-          name="checkCode"
-          inputmode="numeric"
-          maxlength="6"
-          autocomplete="off"
-          placeholder="请输入检验码后 6 位或 5 位"
-        >
-      </label>
-      <div class="verification-form-actions">
-        <button type="button" class="verification-submit" id="verifyBtn">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="m8.5 12 2.3 2.3 4.7-5"/></svg>
-          查验
-        </button>
-        <button type="reset" class="verification-reset" id="verifyReset">重置</button>
-      </div>
-    </form>
-    <div class="verification-result-note" id="verifyResult" role="status" aria-live="polite">填写发票号码和开票日期，可查看本地模拟交互结果。</div>
-    <section class="verification-result-guide" id="verify-results">
-      <h2>查验结果说明</h2>
-      <div class="result-states" aria-label="模拟查验状态示例">
-        <article class="result-card normal">
-          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 40 10v11c0 11-6.5 18.5-16 23C14.5 39.5 8 32 8 21V10z"/><path d="m16 23 5.5 5.5L32 17"/></svg>
-          <h3>模拟结果：信息一致</h3>
-          <p>演示状态，不代表真实查验</p>
-        </article>
-        <article class="result-card risk">
-          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 45 42H3z"/><path d="M24 17v12m0 6v.5"/></svg>
-          <h3>模拟结果：信息不一致</h3>
-          <p>演示状态，不代表真实查验</p>
-        </article>
-        <article class="result-card pending">
-          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 45 42H3z"/><path d="M24 17v12m0 6v.5"/></svg>
-          <h3>未完成模拟查验</h3>
-          <p>请求未完成，无法给出模拟结果</p>
-        </article>
-      </div>
-      <ul class="verify-notes">
-        <li>本原型不会查询或判断发票真伪，不会将模拟状态标为“查验通过”。</li>
-        <li>真实业务请通过税务机关认可渠道核验；对结果有疑问请核对发票原件。</li>
-      </ul>
-    </section>
-    <button class="back-btn" data-back>← 返回发票列表</button>
+  <section class="simple-page page-view verify-page" id="verify">
+    <VerifyView />
   </section>
 
   <section class="simple-page page-view reimbursement-screen is-empty" id="reimburse">
@@ -336,26 +225,75 @@ onMounted(() => {
     </div>
   </section>
 
-  <section class="simple-page page-view" id="trash">
-    <div class="eyebrow">RECYCLE BIN</div>
-    <h1>回收站</h1>
-    <p>已删除的个人发票可在此恢复，已共享的副本不受影响。</p>
-    <div id="trashList"></div>
-    <button class="back-btn" data-back>← 返回发票列表</button>
+  <section class="simple-page page-view trash-page" id="trash">
+    <TrashView :active="currentPage() === 'trash'" />
   </section>
 
   <section class="simple-page page-view" id="imports">
-    <div class="eyebrow">IMPORT HISTORY</div>
-    <h1>导入记录</h1>
-    <p>查看当前浏览器记录的文件导入历史。</p>
-    <div id="historyList" class="placeholder-card"></div>
-    <button class="back-btn" data-back>← 返回发票列表</button>
+    <ImportHistoryView />
   </section>
 
   <section class="simple-page page-view shared-invoices-page" id="projectShare">
     <SharedInvoices ref="shared" @share="shareRows = []" @changed="library?.changed($event)" />
   </section>
   <ShareDialog v-if="shareRows" :initial="shareRows" @close="shareRows = undefined" @published="published" />
+
+  <div class="upload-modal-backdrop" id="uploadModalBackdrop">
+    <section class="upload-modal" id="uploadModal" role="dialog" aria-modal="true" aria-labelledby="uploadTitle" data-phase="empty">
+      <header class="upload-head">
+        <h2 id="uploadTitle">上传发票文件</h2>
+        <button class="upload-close" id="cancelUploadTop" type="button" aria-label="关闭上传弹窗">×</button>
+      </header>
+      <div class="upload-panel" id="uploadPanel">
+        <div class="dropzone upload-dropzone" id="dropzone" role="button" tabindex="0" aria-label="选择或拖放发票文件">
+          <span class="upload-doc-icon" aria-hidden="true">
+            <svg viewBox="0 0 64 72" fill="none">
+              <path d="M10 3h30l14 14v46a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6V9a6 6 0 0 1 6-6Z" fill="#ff6734"/>
+              <path d="M40 3l14 14H44a4 4 0 0 1-4-4V3Z" fill="#ff9a73"/>
+              <path d="M25 35v18M16 44h18" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <strong><span class="upload-accent">点击</span>或<span class="upload-accent">拖拽</span>文件至此区域</strong>
+          <small>支持 PDF、OFD、XML、PNG、JPG、TIFF 等格式</small>
+          <small>单个文件大小不超过 10M</small>
+        </div>
+        <div class="upload-files-view" id="uploadFilesView">
+          <div class="upload-tabs" role="tablist" aria-label="上传文件状态">
+            <button class="upload-tab is-active" id="uploadTabFiles" data-upload-tab="files" type="button" role="tab" aria-selected="true">
+              文件列表<span class="upload-tab-badge" id="uploadCountBadge">0</span>
+            </button>
+            <button class="upload-tab" id="uploadTabFailed" data-upload-tab="failed" type="button" role="tab" aria-selected="false">
+              失败文件<span class="upload-tab-badge upload-tab-badge-fail" id="uploadFailBadge">0</span>
+            </button>
+          </div>
+          <div class="file-list upload-file-list" id="fileList" aria-live="polite"></div>
+          <div class="upload-done-summary" id="uploadDoneSummary" hidden>
+            <p>识别完成，共 <b id="uploadDoneTotal">0</b> 个文件</p>
+            <dl>
+              <div><dt>进度</dt><dd class="is-accent" id="uploadDoneProgress">0/0</dd></div>
+              <div><dt>成功</dt><dd class="is-success" id="uploadDoneSuccess">0</dd></div>
+              <div><dt>失败</dt><dd class="is-fail" id="uploadDoneFail">0</dd></div>
+            </dl>
+          </div>
+        </div>
+        <div class="upload-panel-foot" id="uploadPanelFoot">
+          <span class="upload-upload-count" id="uploadFileCountText">文件上传完成 <b>0</b></span>
+          <button class="upload-add-more" id="uploadAddMore" type="button">继续添加</button>
+          <label class="upload-dedupe" title="开启后自动跳过同名文件">
+            <span>自动去重</span>
+            <span class="upload-info-icon" aria-hidden="true">!</span>
+            <input id="uploadDedupe" type="checkbox" role="switch" aria-label="自动去重">
+            <span class="upload-switch" aria-hidden="true"></span>
+          </label>
+        </div>
+      </div>
+      <p class="field-error upload-field-error" id="uploadError" role="alert" hidden></p>
+      <footer class="upload-actions">
+        <button class="secondary" id="cancelUpload" type="button">取消</button>
+        <button class="primary" id="startReview" type="button" disabled>智能识别</button>
+      </footer>
+    </section>
+  </div>
 
   <div class="modal-backdrop" id="modalBackdrop">
     <section class="modal" role="dialog" aria-modal="true" aria-label="操作对话框">
@@ -369,7 +307,7 @@ onMounted(() => {
   <input
     id="fileInput"
     type="file"
-    accept="image/jpeg,image/png,image/webp,image/bmp,.jpg,.jpeg"
+    accept=".pdf,.ofd,.xml,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp"
     multiple
     hidden
   >

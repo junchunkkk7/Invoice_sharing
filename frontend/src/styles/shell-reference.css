@@ -1,0 +1,629 @@
+/* 样式模块：参考站式 60px 顶栏、236px 侧栏与主面板布局 */
+
+/* Reference layout: 60px header, 236px sidebar inside 8px gutters, bordered white panel. */
+
+body {
+  background: #fcfcfd;
+  color: #1d1f23;
+}
+
+.topbar {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 60px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+  background: #fff;
+  border-bottom: 1px solid #f2f4f7;
+  box-shadow: none;
+  z-index: 5;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #1d1f23;
+  text-decoration: none;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  font-size: 22px;
+  background: linear-gradient(145deg, #ff8a43, #ff6a00);
+  color: #fff;
+}
+
+.brand-logo {
+  display: block;
+  width: auto;
+  height: 44px;
+}
+
+.brand-name {
+  line-height: 1.15;
+  font-size: 19px;
+  letter-spacing: .02em;
+}
+
+.brand-name small {
+  display: block;
+  margin-top: 2px;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: .02em;
+  color: #7a7f89;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+}
+
+.top-links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.top-links a {
+  color: #404252;
+  font-size: 14px;
+  line-height: 20px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color .15s;
+}
+
+.top-links a:hover {
+  color: #1890ff;
+}
+
+.account-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  min-width: 0;
+  padding: 6px 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #fff;
+  color: #1d1f23;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color .2s, border-color .2s;
+}
+
+.account-pill:hover {
+  background: #f0f7ff;
+  border-color: #1890ff;
+}
+
+#accountMenu {
+  min-width: 0;
+  min-height: 40px;
+}
+
+.account-pill .avatar {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  background: #e9eef2;
+  color: #475467;
+  font-size: 11px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+}
+
+.account-name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.15;
+  color: #1d1f23;
+  white-space: nowrap;
+}
+
+.account-name small {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #7a7f8d;
+  letter-spacing: 0;
+}
+
+.account-pill > svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  fill: none;
+  stroke: #667085;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.logout-button {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #fff;
+  color: #475467;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .2s, border-color .2s, color .2s;
+}
+
+.logout-button:hover {
+  background: #fef3f2;
+  border-color: #d92d20;
+  color: #b42318;
+}
+
+/* Sidebar */
+
+.sidebar {
+  position: fixed;
+  top: 70px;
+  left: 8px;
+  bottom: 10px;
+  width: 236px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  z-index: 3;
+  display: block;
+  transform: none;
+}
+
+.sidebar .add-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 15px;
+  margin: 0;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  background: #fff;
+  color: #1d1f23;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  box-shadow: 0 2px 0 #00000005;
+  cursor: pointer;
+}
+
+.sidebar .add-trigger:hover {
+  border-color: #bfbfbf;
+  background: #fff;
+}
+
+.add-trigger-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.add-trigger-label svg,
+.add-trigger-caret {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.add-trigger-label svg {
+  width: 14px;
+  height: 14px;
+}
+
+.add-trigger-caret {
+  width: 14px;
+  height: 14px;
+  color: #8c8c8c;
+}
+
+.sidebar .dropdown {
+  left: 0;
+  right: 0;
+  top: 38px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid #f2f4f7;
+  border-radius: 6px;
+  box-shadow: 0 10px 28px #1c253226, 0 2px 6px #1c25320d;
+}
+
+.sidebar-menu {
+  display: flex;
+  flex-direction: column;
+  margin-top: 12px;
+}
+
+.sidebar .nav-item {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 16px;
+  gap: 8px;
+  border-radius: 4px;
+  color: #7a7f89;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: 0;
+  text-decoration: none;
+}
+
+.sidebar .nav-item:hover {
+  background: #f2f3f5;
+  color: #1d1f23;
+}
+
+.sidebar .nav-item.active {
+  background: #e4e7ec;
+  color: #1d1f23;
+  font-weight: 500;
+}
+
+.sidebar .nav-item.sub {
+  padding-left: 36px;
+}
+
+.sidebar .nav-item .nav-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0;
+}
+
+.sidebar .nav-item .nav-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.sidebar .nav-item .nav-icon[data-nav-icon="all"] svg {
+  width: 20px;
+  height: 20px;
+}
+
+.sidebar .nav-item .count {
+  min-width: 24px;
+  margin-left: auto;
+  display: flex;
+  justify-content: flex-end;
+  color: #7a7f89;
+  font-size: 14px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar .nav-item.active .count {
+  color: #1d1f23;
+  font-weight: 500;
+}
+
+.nav-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: #f2f4f7;
+}
+
+.sidebar .folder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  margin: 0;
+  padding: 4px 10px 4px 16px;
+  border-radius: 4px;
+  color: #404d4d;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.sidebar .folder-head:hover {
+  background: #f2f3f5;
+  color: #1d1f23;
+}
+
+#newFolder {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #7a7f89;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+#newFolder:hover {
+  background: #e4e7ec;
+  color: #1d1f23;
+}
+
+#newFolder svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.sidebar .folder-row {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+
+.sidebar .folder-row .nav-item {
+  flex: 1;
+  min-width: 0;
+  padding-right: 34px;
+}
+
+.sidebar .folder-row .folder-menu {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #7a7f89;
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.sidebar .folder-row:hover .folder-menu,
+.sidebar .folder-row .folder-menu:focus-visible {
+  opacity: 1;
+}
+
+.sidebar .folder-row .folder-menu:hover {
+  background: #e4e7ec;
+  color: #1d1f23;
+}
+
+@media (hover: none) {
+  .sidebar .folder-row .folder-menu {
+    opacity: 1;
+  }
+}
+
+/* Main panels */
+
+.workspace {
+  position: fixed;
+  top: 70px;
+  left: 254px;
+  right: 8px;
+  bottom: 10px;
+  padding: 0;
+  background: #fff;
+  border: 1px solid #f2f4f7;
+  border-radius: 2px;
+  overflow: auto;
+}
+
+.toolbox,
+.simple-page,
+.marketing {
+  position: fixed;
+  inset: 70px 8px 10px 254px;
+  padding: 22px 18px 28px;
+  background: #fff;
+  border: 1px solid #f2f4f7;
+  border-radius: 2px;
+  overflow: auto;
+}
+
+.simple-page.reimbursement-screen {
+  background: #f7f8f5;
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    height: 60px;
+    padding: 0 12px;
+    gap: 8px;
+    justify-content: flex-start;
+  }
+
+  .brand {
+    gap: 8px;
+    font-size: 17px;
+  }
+
+  .logo {
+    width: 34px;
+    height: 34px;
+    font-size: 21px;
+  }
+
+  .brand-logo {
+    height: 40px;
+  }
+
+  .brand-name {
+    font-size: 17px;
+  }
+
+  .brand-name small {
+    font-size: 8px;
+  }
+
+  .top-links {
+    display: none;
+  }
+
+  .top-actions {
+    gap: 0;
+  }
+
+  .account-pill {
+    height: 36px;
+    min-height: 36px;
+    padding: 4px 9px;
+    gap: 6px;
+  }
+
+  #accountMenu {
+    min-height: 36px;
+  }
+
+  .account-pill .avatar {
+    width: 22px;
+    height: 22px;
+    font-size: 10px;
+  }
+
+  .account-name {
+    font-size: 12px;
+  }
+
+  .account-name small {
+    font-size: 9px;
+  }
+
+  .account-pill > svg {
+    display: none;
+  }
+
+  .sidebar {
+    top: 60px;
+    left: 0;
+    bottom: 0;
+    width: 238px;
+    padding: 10px 8px 16px;
+    background: #fcfcfd;
+    transform: translateX(-102%);
+    transition: transform .22s;
+    z-index: 6;
+  }
+
+  .sidebar.open {
+    transform: none;
+    box-shadow: 12px 0 35px #14221935;
+  }
+
+  .sidebar.open .nav-sep {
+    display: block;
+  }
+
+  .sidebar.open .nav-item {
+    display: flex !important;
+    width: auto;
+    height: 32px;
+    min-height: 32px;
+    margin: 0;
+    padding: 4px 16px !important;
+    font-size: 14px !important;
+    justify-content: flex-start;
+  }
+
+  .sidebar.open .nav-item.sub {
+    padding-left: 36px !important;
+  }
+
+  .sidebar.open .folder-head {
+    display: flex !important;
+    height: 32px;
+    margin: 0;
+    padding: 4px 10px 4px 16px !important;
+    font-size: 14px !important;
+  }
+
+  .sidebar.open #customFolders {
+    display: block !important;
+  }
+
+  .sidebar.open .add-trigger {
+    width: 100%;
+    height: 34px;
+    font-size: 13px;
+  }
+
+  .sidebar.open .add-trigger span:first-child {
+    font-size: 13px;
+  }
+
+  .sidebar.open .add-trigger span:first-child:before {
+    content: none;
+  }
+
+  .sidebar .dropdown {
+    left: 8px;
+    right: 8px;
+  }
+
+  .workspace {
+    top: 60px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .toolbox,
+  .simple-page,
+  .marketing {
+    inset: 60px 0 0 0;
+    border: 0;
+    border-radius: 0;
+    padding: 16px 12px 24px;
+  }
+
+  .simple-page.reimbursement-screen {
+    background: #f7f8f5;
+  }
+}

@@ -19,7 +19,7 @@ from app.invoices.routes import _query
 from app.tests.invoice_fixture import InvoiceFixture
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SAMPLE_DIR = Path(__file__).resolve().parents[1] / "发票示例"
 
 
 class InvoiceOCRTests(unittest.TestCase):
@@ -94,7 +94,7 @@ class InvoiceOCRTests(unittest.TestCase):
 
         for filename, expected_fields in expected.items():
             with self.subTest(filename=filename):
-                result = recognize_invoice_fields((PROJECT_ROOT / filename).read_bytes())
+                result = recognize_invoice_fields((SAMPLE_DIR / filename).read_bytes())
                 for field, value in expected_fields.items():
                     self.assertEqual(result["fields"][field], value)
                 self.assertTrue(result["raw_text"])
@@ -102,7 +102,7 @@ class InvoiceOCRTests(unittest.TestCase):
     def test_legacy_invoice_preview_uses_original_without_changing_saved_fields(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "legacy.jpg"
-            path.write_bytes((PROJECT_ROOT / "发票案例3.jpg").read_bytes())
+            path.write_bytes((SAMPLE_DIR / "发票案例3.jpg").read_bytes())
             app = create_app({"TESTING": True, "INVOICE_UPLOAD_FOLDER": folder})
             client = app.test_client()
             with client.session_transaction() as user:
@@ -159,7 +159,7 @@ class InvoiceOCRTests(unittest.TestCase):
             with alice.session_transaction() as user_session:
                 user_session["username"] = "alice"
 
-            sample_path = PROJECT_ROOT / "发票案例1.jpg"
+            sample_path = SAMPLE_DIR / "发票案例1.jpg"
             response = alice.post(
                 "/api/invoices/recognize",
                 data={

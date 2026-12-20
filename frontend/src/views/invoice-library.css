@@ -175,8 +175,8 @@
 .il-row .il-columns > span:nth-child(3) { font-size: 13px; color: #7a7f89; }
 .il-tag { display: inline-block; border-radius: 4px; border: 1px solid #ffcf9f; color: #df6900; background: #fff7e8; font-size: 13px; padding: 3px 10px; }
 .il-row-category { grid-area: 1 / 2; justify-self: end; width: var(--category-column, 13%); padding-right: 6px; pointer-events: none; }
-.il .il-category-trigger { background: #fff7e8; color: #a75018; border: 1px solid #ffcf9f; max-width: 100%; overflow-wrap: anywhere; pointer-events: auto; }
-.il .il-category-trigger:is(:hover, [aria-expanded=true]) { background: #ffedcf; }
+.il .il-category-trigger { padding: 0 6px; border-radius: 4px; background: #fff7e8; color: #df6900; border: 1px solid #ffcf9f; max-width: 100%; overflow-wrap: anywhere; pointer-events: auto; transition: background-color .15s, border-color .15s; }
+.il .il-category-trigger:is(:hover, [aria-expanded=true]) { background: #ffedcf; border-color: #ffbe7a; }
 .il-category-picker {
   position: fixed; inset: auto; margin: 0; padding: 0; color: #263142;
   border: 1px solid #d9dee6; border-radius: 10px; background: white; box-shadow: 0 12px 28px #25354a28;

@@ -1,0 +1,528 @@
+/* 样式模块：旧版报销单卡片与响应式 */
+
+.reimbursement-claim-card {
+  border: 1px solid #e8ece6;
+  border-radius: 6px;
+  margin: 0 0 8px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.claim-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px 7px;
+}
+
+.claim-mark {
+  width: 25px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: #eaf2ea;
+  color: #39734a;
+  font-size: 13px;
+}
+
+.claim-title {
+  min-width: 0;
+  flex: 1;
+}
+
+.claim-title h3 {
+  font-size: 10px;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.claim-title small {
+  display: block;
+  font-size: 7px;
+  color: #929a91;
+  margin-top: 2px;
+}
+
+.claim-state {
+  color: #347751;
+  background: #eaf5ed;
+  border-radius: 3px;
+  font-size: 7px;
+  padding: 3px 5px;
+  white-space: nowrap;
+}
+
+.claim-export {
+  height: 25px;
+  border: 1px solid #e4e9e2;
+  background: #fff;
+  border-radius: 4px;
+  color: #657066;
+  font-size: 7px;
+  padding: 0 7px;
+}
+
+.claim-export:hover {
+  border-color: #aab9aa;
+  color: #35563b;
+}
+
+.claim-card-total {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  border-top: 1px solid #f0f1ed;
+  border-bottom: 1px solid #f0f1ed;
+  padding: 8px 10px;
+}
+
+.claim-card-total>div small,.claim-card-total>div b {
+  display: block;
+}
+
+.claim-card-total>div small {
+  font-size: 7px;
+  color: #929a91;
+}
+
+.claim-card-total>div b {
+  font-size: 12px;
+  margin-top: 1px;
+}
+
+.claim-card-total>div b i {
+  font-style: normal;
+  font-size: 7px;
+  color: #899289;
+  font-weight: 400;
+}
+
+.claim-expand {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: #68756a;
+  font-size: 7px;
+  white-space: nowrap;
+}
+
+.claim-items {
+  display: none;
+  padding: 0 10px;
+}
+
+.reimbursement-claim-card.expanded .claim-items {
+  display: block;
+}
+
+.claim-invoice-line {
+  display: grid;
+  grid-template-columns: 22px minmax(0,1.1fr) minmax(0,1fr) auto;
+  gap: 7px;
+  align-items: center;
+  border-bottom: 1px solid #f0f1ed;
+  padding: 7px 0;
+}
+
+.claim-invoice-line>i {
+  width: 21px;
+  height: 23px;
+  border-radius: 4px;
+  background: #fff1e9;
+  color: #dc784a;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 10px;
+}
+
+.claim-invoice-line>span b,.claim-invoice-line>span small {
+  display: block;
+}
+
+.claim-invoice-line>span b {
+  font-size: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.claim-invoice-line>span small {
+  font-size: 7px;
+  color: #969e96;
+  margin-top: 2px;
+}
+
+.claim-invoice-line .claim-goods {
+  font-size: 7px;
+  color: #7e887f;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.claim-invoice-line>strong {
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.claim-card-foot {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  color: #8f988f;
+  font-size: 7px;
+  background: #fbfcf9;
+}
+
+.claim-card-foot span:first-child {
+  color: #46805b;
+}
+
+.claim-empty {
+  min-height: 135px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  text-align: center;
+}
+
+.claim-empty-art {
+  position: relative;
+  width: 39px;
+  height: 39px;
+  border-radius: 11px;
+  background: #eef3ed;
+  color: #42624a;
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+  margin-bottom: 7px;
+}
+
+.claim-empty-art i {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  background: #f36d35;
+  color: #fff;
+  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+  font-style: normal;
+  border: 2px solid white;
+}
+
+.claim-empty>b {
+  font-size: 9px;
+}
+
+.claim-empty>small {
+  font-size: 8px;
+  color: #909990;
+  margin-top: 3px;
+}
+
+.claim-empty button {
+  border: 0;
+  background: #24352d;
+  color: white;
+  border-radius: 4px;
+  font-size: 8px;
+  padding: 7px 9px;
+  margin-top: 9px;
+}
+
+.reimburse-side {
+  display: grid;
+  gap: 8px;
+}
+
+.claim-guide {
+  background: #fff;
+  border: 1px solid #e9ebe5;
+  border-radius: 7px;
+  padding: 12px;
+}
+
+.guide-icon {
+  width: 23px;
+  height: 23px;
+  border-radius: 6px;
+  background: #eaf2ea;
+  color: #3f7048;
+  display: grid;
+  place-items: center;
+  margin-bottom: 7px;
+}
+
+.claim-guide>small {
+  font-size: 7px;
+  color: #939b93;
+}
+
+.claim-guide h2 {
+  font-size: 12px;
+  margin: 2px 0 10px;
+}
+
+.guide-step {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 0;
+}
+
+.guide-step>i {
+  width: 19px;
+  height: 19px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #dce7dc;
+  color: #39724a;
+  font-size: 7px;
+  font-style: normal;
+}
+
+.guide-step span b,.guide-step span small {
+  display: block;
+}
+
+.guide-step span b {
+  font-size: 8px;
+}
+
+.guide-step span small {
+  font-size: 7px;
+  color: #8e978e;
+}
+
+.claim-guide>p {
+  border-top: 1px solid #eff1ed;
+  margin: 9px 0 0;
+  padding-top: 7px;
+  font-size: 7px;
+  color: #929a91;
+}
+
+.claim-demo-note {
+  display: flex;
+  gap: 7px;
+  background: #edf2eb;
+  border-radius: 6px;
+  padding: 9px;
+  color: #6e796f;
+}
+
+.claim-demo-note>span {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 1px solid #899789;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 8px;
+}
+
+.claim-demo-note p {
+  margin: 0;
+  font-size: 7px;
+  line-height: 1.5;
+}
+
+.claim-demo-note b {
+  color: #455648;
+}
+
+.reimbursement-screen .back-btn {
+  margin-top: 10px;
+  padding: 7px 10px;
+  font-size: 8px;
+  border-radius: 5px;
+}
+
+@media (max-width:1100px) {
+  .reimbursement-screen {
+    padding: 19px;
+  }
+
+  .reimburse-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .reimburse-side {
+    grid-template-columns: 1.2fr .8fr;
+  }
+
+  .reimburse-hero {
+    min-height: 195px;
+  }
+}
+
+@media (max-width:760px) {
+  .reimbursement-screen {
+    inset: 72px 10px 10px;
+    padding: 14px 12px 28px;
+    border-radius: 10px;
+  }
+
+  .reimburse-heading {
+    align-items: flex-start;
+    margin-bottom: 11px;
+  }
+
+  .reimburse-heading h1 {
+    font-size: 20px;
+  }
+
+  .reimburse-heading p {
+    max-width: 290px;
+    font-size: 9px;
+  }
+
+  .reimburse-local-badge {
+    font-size: 7px;
+    white-space: nowrap;
+  }
+
+  .reimburse-hero {
+    grid-template-columns: 1fr;
+    min-height: 287px;
+    padding: 16px 14px 0;
+  }
+
+  .reimburse-hero-copy h2 {
+    font-size: 25px;
+    margin-top: 11px;
+  }
+
+  .reimburse-visual {
+    min-height: 115px;
+    margin-top: -3px;
+  }
+
+  .claim-archive {
+    width: 58px;
+    height: 62px;
+  }
+
+  .claim-doc {
+    width: 76px;
+    height: 52px;
+  }
+
+  .doc-one {
+    left: 8%;
+    top: 13%;
+  }
+
+  .doc-two {
+    right: 5%;
+    bottom: 6%;
+  }
+
+  .claim-check {
+    right: 4%;
+    top: 4%;
+  }
+
+  .reimburse-hero-foot {
+    height: 30px;
+    font-size: 7px;
+    gap: 6px;
+  }
+
+  .reimburse-hero-foot span:last-child {
+    display: none;
+  }
+
+  .reimburse-stats {
+    grid-template-columns: repeat(2,1fr);
+    gap: 6px;
+    margin: 8px 0;
+  }
+
+  .reimburse-stats article {
+    min-height: 61px;
+    padding: 7px 9px;
+  }
+
+  .reimburse-layout {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .reimburse-main-panel {
+    padding: 9px;
+  }
+
+  .reimburse-create {
+    gap: 6px;
+    padding: 7px;
+  }
+
+  .create-fields small {
+    display: none;
+  }
+
+  .create-fields input {
+    font-size: 8px;
+  }
+
+  .reimburse-create .primary {
+    padding: 0 7px;
+    font-size: 7px;
+  }
+
+  .reimburse-side {
+    grid-template-columns: 1fr;
+  }
+
+  .claim-guide {
+    padding: 10px;
+  }
+
+  .claim-invoice-line {
+    grid-template-columns: 21px minmax(0,1fr) auto;
+    gap: 6px;
+  }
+
+  .claim-invoice-line .claim-goods {
+    display: none;
+  }
+
+  .claim-export {
+    padding: 0 5px;
+  }
+
+  .claim-header {
+    gap: 6px;
+    padding: 8px 7px;
+  }
+
+  .claim-card-total {
+    gap: 10px;
+    padding: 7px;
+  }
+
+  .claim-demo-note {
+    padding: 8px;
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .reimburse-hero .claim-archive,.reimburse-hero .claim-doc,.reimburse-hero .claim-check,.reimburse-hero .claim-spark,.reimburse-kicker i {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
