@@ -1,0 +1,13 @@
+{
+  "pythonVersion": "3.10",
+  "extraPaths": [".."],
+  "exclude": [
+    "**/__pycache__",
+    "frontend/node_modules",
+    "static",
+    "instance",
+    ".serena",
+    ".agents",
+    ".codex"
+  ]
+}

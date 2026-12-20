@@ -53,6 +53,7 @@ E:\app/
 ├─ __init__.py                 # Flask 应用工厂及上传目录设置
 ├─ run.py                      # Flask 启动入口
 ├─ requirements.txt            # Python 依赖
+├─ pyrightconfig.json          # Pylance/Pyright 路径配置（将上一级目录加入搜索路径以解析 app.* 导入）
 ├─ 发票案例1.jpg               # OCR 示例图片
 ├─ 发票案例2.jpg
 └─ 发票案例3.jpg
