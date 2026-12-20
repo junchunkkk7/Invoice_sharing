@@ -25,15 +25,17 @@ E:\app/
 │  ├─ routes.py                # 页面路由、账号安全接口与 JSON 认证接口
 │  └─ service.py               # 注册审批、登录认证和管理员审批的数据库逻辑
 ├─ common/
-│  └─ database.py              # PyMySQL 数据库连接
+│  ├─ database.py              # PyMySQL 数据库连接
+│  └─ app_loader.py            # 按路径加载项目根目录为 app 包
 ├─ invoices/
 │  ├─ library.py               # 发票字段校验、列表查询与一致性检查
 │  ├─ ocr.py                   # RapidOCR 初始化和字段提取
 │  ├─ settings.py              # 自定义分类与重复发票清理
 │  └─ routes.py                # OCR、个人发票、共享发票 API
+├─ docs/                       # 接口文档与数据库说明文档
 ├─ migrations/                 # 数据库增量 SQL（001–005）
-├─ manage.py                   # 数据库检查与认证字段迁移命令
-├─ app_loader.py               # 加载 Flask 应用，供 manage.py 使用
+├─ scripts/
+│  └─ manage.py                # 数据库检查与认证字段迁移命令
 ├─ 用例图/                     # 需求分析、UML 图和生产开发计划
 ├─ frontend/                   # Vue 3 + TypeScript + Vite 前端
 │  ├─ src/
@@ -118,7 +120,7 @@ CREATE TABLE IF NOT EXISTS login_user (
 python -m flask --app run shared_invoices init-library
 ```
 
-该命令使用 [个人发票库迁移](migrations/001_invoice_library.sql)、[共享迁移](migrations/002_invoice_sharing.sql)和[分类迁移](migrations/003_invoice_category.sql)，需要建表和修改表结构权限。命令可以重复执行，列表接口只检查表结构。以下 SQL 展示基础表结构，新增字段以迁移文件为准。账号与登录安全需要的 [账号安全迁移](migrations/004_account_security.sql)（密码列扩为 `VARCHAR(255)`、新增 `login_attempt` 表）需在该数据库中手动执行一次，详细说明见 [安全.md](安全.md)。注册审批需要的 [审批认证迁移](migrations/005_auth_tables.sql) 为 `login_user` 增加 `display_name`、`role`、`account_status`、`created_at` 并新建 `account_application`、`notification` 表，也需手动执行一次；执行后可用 `python manage.py db-check` 检查。
+该命令使用 [个人发票库迁移](migrations/001_invoice_library.sql)、[共享迁移](migrations/002_invoice_sharing.sql)和[分类迁移](migrations/003_invoice_category.sql)，需要建表和修改表结构权限。命令可以重复执行，列表接口只检查表结构。以下 SQL 展示基础表结构，新增字段以迁移文件为准。账号与登录安全需要的 [账号安全迁移](migrations/004_account_security.sql)（密码列扩为 `VARCHAR(255)`、新增 `login_attempt` 表）需在该数据库中手动执行一次，详细说明见 [安全.md](安全.md)。注册审批需要的 [审批认证迁移](migrations/005_auth_tables.sql) 为 `login_user` 增加 `display_name`、`role`、`account_status`、`created_at` 并新建 `account_application`、`notification` 表，也需手动执行一次；执行后可用 `python scripts/manage.py db-check` 检查。
 
 从顶部「个人中心」可管理自定义分类，发票列表的分类标签也提供「管理分类」入口。导入校对时，分类规则按关键词匹配销售方、货物或发票标题，用户可修改预选结果。「导入设置」的一键去重按发票号码、开票日期、金额和销售方匹配，将多余的未报销发票移入回收站。
 

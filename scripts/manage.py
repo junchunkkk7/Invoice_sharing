@@ -2,11 +2,11 @@
 
 示例（在项目根目录执行）：
 
-    python manage.py migrate-auth
-    python manage.py db-check
-    python manage.py create-admin admin
-    python manage.py list-pending
-    python manage.py approve-user zhangsan --reviewer admin
+    python scripts/manage.py migrate-auth
+    python scripts/manage.py db-check
+    python scripts/manage.py create-admin admin
+    python scripts/manage.py list-pending
+    python scripts/manage.py approve-user zhangsan --reviewer admin
 """
 
 import argparse
@@ -16,11 +16,11 @@ import sys
 from pathlib import Path
 
 
-PROJECT_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from app_loader import load_project_app
+from common.app_loader import load_project_app
 
 load_project_app()
 
@@ -52,7 +52,7 @@ def command_db_check(_args):
         print(f"login_user.account_status：{'已存在' if has_account_status else '缺失'}")
         print(f"用户数量：{user_count}")
         if not has_account_status:
-            print("请先执行：python manage.py migrate-auth")
+            print("请先执行：python scripts/manage.py migrate-auth")
             return 1
     finally:
         conn.close()
@@ -131,7 +131,7 @@ def command_list_pending(_args):
             f"{index}. {row['login_name']}（{row['display_name']}） "
             f"提交于 {submitted_text}；理由：{row['reason'] or '-'}"
         )
-    print("审批命令示例：python manage.py approve-user <登录名> --reviewer <管理员登录名>")
+    print("审批命令示例：python scripts/manage.py approve-user <登录名> --reviewer <管理员登录名>")
     return 0
 
 

@@ -6,7 +6,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from app_loader import load_project_app
+from common.app_loader import load_project_app
 
 create_app = load_project_app().create_app
 
