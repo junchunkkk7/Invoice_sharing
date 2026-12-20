@@ -7,9 +7,12 @@ import unittest
 from unittest.mock import patch
 
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
 
-from app import create_app
+from app_loader import load_project_app
+
+create_app = load_project_app().create_app
 
 
 class FakeInvoiceDatabase:
@@ -18,6 +21,10 @@ class FakeInvoiceDatabase:
 
     def query(self, sql, params=()):
         normalized = " ".join(sql.split())
+        if normalized.startswith(
+            "SELECT user_id FROM `user` WHERE user_id = %s AND account_status = 'ACTIVE'"
+        ):
+            return [{"user_id": params[0]}] if params[0] in (1, 2) else []
         if normalized.startswith("CREATE TABLE"):
             return 0
         if normalized.startswith("INSERT INTO shared_invoice"):
@@ -77,7 +84,9 @@ class SharedInvoiceApiTests(unittest.TestCase):
 
     def logged_in_client(self, username):
         client = self.app.test_client()
+        user_id = {"alice": 1, "bob": 2}[username]
         with client.session_transaction() as user_session:
+            user_session["user_id"] = user_id
             user_session["username"] = username
         return client
 
@@ -125,15 +134,23 @@ class SharedInvoiceApiTests(unittest.TestCase):
     def test_login_creates_a_session_for_shared_invoice_access(self):
         client = self.app.test_client()
         with patch(
-            "app.auth.routes.con_my_sql",
-            return_value=[{"username": "alice", "password": "secret"}],
+            "app.auth.routes.service.authenticate_user",
+            return_value={
+                "user_id": 1,
+                "login_name": "alice",
+                "display_name": "Alice",
+                "role": "USER",
+                "account_status": "ACTIVE",
+            },
         ):
             response = client.post(
                 "/login",
                 data={"username": "alice", "password": "secret"},
             )
         self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.headers["Location"].endswith("/index"))
         with client.session_transaction() as user_session:
+            self.assertEqual(user_session.get("user_id"), 1)
             self.assertEqual(user_session.get("username"), "alice")
 
     def test_upload_rejects_unsupported_extension(self):

@@ -1,0 +1,22 @@
+.env
+.env.local
+.env.*.local
+# .env.example 需要提交，不要忽略它
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+node_modules/
+frontend/node_modules/
+*.log
+
+# 运行期上传文件（应用启动时会自动重建目录）
+instance/
+
+# 离线安装包体积很大，需要时按 README 安装依赖
+demo/环境安装/wheelhouse/
+_test_schema.generated.sql
+
+.DS_Store
+Thumbs.db
