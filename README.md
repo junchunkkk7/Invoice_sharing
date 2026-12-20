@@ -11,10 +11,6 @@
 
 更详细的数据库接入位置、命令和排错说明见 [登录注册接入说明](AUTH_SETUP.md)。
 
-需要把本次改动上传到团队仓库，或管理员已经登录、想知道接下来检查什么和开发什么，见 [Git 上传与下一步操作指南](Git上传与下一步操作指南.md)。
-
-当前阶段转为验收测试：测试人员可直接按 [测试人员操作指南](测试人员操作指南.md) 执行用例、核对数据库并填写缺陷记录。
-
 ## 环境要求
 
 - Python 3.10（本机已有 Conda 环境 `invoice-demo`）。
@@ -162,29 +158,11 @@ Invoice_sharing-main/
 │  ├─ invoice_sharing_schema.sql        # 最终版完整建表脚本
 │  ├─ 002_add_user_password_hash.sql    # 旧库升级登录字段
 │  └─ 001_init_schema.sql               # 早期大写表名设计稿，当前应用不使用
-├─ tests/                       # unittest：认证单测、MySQL 集成测试、发票/OCR 测试
 ├─ instance/invoices/           # 发票原图存储目录（非数据库内容）
 └─ 用例图/、API.md 等           # 需求与接口设计文档
 ```
 
 项目根目录带有 `-main`，不是合法的 Python 包名，而且仓库里还残留一个早期的 `app/` 演示目录。因此入口通过 [app_loader.py](app_loader.py) 显式把根目录加载为 `app`；请使用 `python run.py`，不要直接运行旧的 `app/run.py` 或 `app/app.py`。
-
-## 测试
-
-普通单元测试不需要数据库：
-
-```powershell
-python -m unittest discover -s tests -v
-```
-
-启用真实 MySQL 认证集成测试（会创建临时管理员和测试用户并在结束时清理）：
-
-```powershell
-$env:RUN_MYSQL_TESTS='1'
-python -m unittest discover -s tests -v
-```
-
-OCR 样例测试需要先安装 `requirements.txt` 中的 `rapidocr`、`onnxruntime`（首次识别还可能下载模型）。
 
 ## 构建前端
 
