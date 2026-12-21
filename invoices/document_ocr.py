@@ -2,6 +2,7 @@
 
 from contextlib import closing
 from datetime import date
+from decimal import Decimal
 from io import BytesIO
 import posixpath
 import re
@@ -114,6 +115,47 @@ def _quality(result):
     return 2 * required + bool(fields.get("invoice_number"))
 
 
+def _pdf_row_text(spans, anchor):
+    # PDF content order can separate a currency sign from the digits beside it.
+    left, baseline = anchor["origin"]
+    row = sorted(
+        (span for span in spans if span["origin"][0] >= left
+         and abs(span["origin"][1] - baseline) <= anchor["size"] * .35),
+        key=lambda span: span["origin"][0],
+    )
+    return " ".join(span["text"].strip() for span in row)
+
+
+def _pdf_amounts(spans):
+    """Read money from the labelled PDF rows, including split text spans."""
+    number = r"(\d[\d,]*\.\d{1,2})"
+    for anchor in spans:
+        if "小写" not in anchor["text"]:
+            continue
+        value = _pdf_row_text(spans, anchor).split("小写", 1)[1]
+        total = re.fullmatch(rf"\s*[)）:：]*\s*[¥￥]?\s*{number}", value)
+        if total:
+            break
+    else:
+        return {}
+
+    amounts = {"amount": _money(total[1])}
+    for span in spans:
+        if (span["origin"][1] >= anchor["origin"][1]
+                or not re.fullmatch(r"\s*合\s*计?\s*", span["text"])):
+            continue
+        subtotal = re.fullmatch(
+            rf"合\s*计\s*[¥￥]\s*{number}\s*[¥￥]\s*{number}",
+            _pdf_row_text(spans, span),
+        )
+        if subtotal:
+            net, tax = (_money(value) for value in subtotal.groups())
+            if Decimal(net) + Decimal(tax) == Decimal(amounts["amount"]):
+                amounts.update(pre_tax_amount=net, tax_amount=tax)
+                break
+    return amounts
+
+
 def _pdf_pages(content):
     import pymupdf
 
@@ -126,13 +168,17 @@ def _pdf_pages(content):
             width, height = page.cropbox.width, page.cropbox.height
             flags = pymupdf.TEXTFLAGS_DICT & ~pymupdf.TEXT_PRESERVE_IMAGES
             blocks = page.get_text("dict", flags=flags, sort=True)["blocks"]
+            spans = [
+                span for block in blocks for line in block.get("lines", ())
+                for span in line["spans"] if span["text"].strip()
+            ]
             lines = [
                 OCRLine(span["text"].strip(), 1, span["bbox"][0], span["bbox"][1])
-                for block in blocks for line in block.get("lines", ())
-                for span in line["spans"] if span["text"].strip()
+                for span in spans
             ]
             native = parse_invoice_lines(lines, width, height) if lines else None
             if native:
+                native["fields"].update(_pdf_amounts(spans))
                 yield native
                 if _quality(native) >= 6:
                     return

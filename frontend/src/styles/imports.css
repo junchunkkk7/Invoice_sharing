@@ -237,6 +237,10 @@
   line-height: 18px;
 }
 
+.ih-amount {
+  color: var(--money);
+}
+
 .ih-empty {
   margin: 0;
   padding: 28px 16px;
@@ -327,7 +331,7 @@
 
 .ih-card-amount {
   flex: none;
-  color: #40444d;
+  color: var(--money);
   font-size: 14px;
   font-weight: 600;
   line-height: 21px;

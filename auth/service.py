@@ -134,11 +134,11 @@ def _validate_reason(raw_reason):
 
 
 def _public_user(row):
+    """普通用户的公开信息：不包含管理员概念，管理员账号保存在独立的 admin_user 表。"""
     return {
         "user_id": int(row["user_id"]),
         "login_name": row["login_name"],
         "display_name": row["display_name"],
-        "role": row["role"],
         "account_status": row["account_status"],
     }
 
@@ -176,8 +176,8 @@ def register_account(
 
             cursor.execute(
                 "INSERT INTO login_user "
-                "(username, password, display_name, role, account_status) "
-                "VALUES (%s, %s, %s, 'USER', 'PENDING')",
+                "(username, password, display_name, account_status) "
+                "VALUES (%s, %s, %s, 'PENDING')",
                 (login_name, password_hash, display_name),
             )
             user_id = cursor.lastrowid
@@ -188,22 +188,14 @@ def register_account(
             )
             application_id = cursor.lastrowid
 
-            # 需求要求管理员收到账号开通申请提醒；没有管理员时申请仍然保留。
+            # 管理员账号保存在独立的 admin_user 表，不能再往普通用户的 notification 表写提醒；
+            # 申请单本身会出现在管理后台「账号审批」列表，下面仍写入一条系统审计日志。
             cursor.execute(
-                "SELECT id AS user_id FROM login_user "
-                "WHERE role = 'ADMIN' AND account_status = 'ACTIVE'"
+                "INSERT INTO admin_audit_log "
+                "(operator_user_id, operator_name, action, target, detail) "
+                "VALUES (NULL, '系统', '账号申请', %s, '提交账号开通申请')",
+                (f"{display_name}（{login_name}）",),
             )
-            admin_ids = [row["user_id"] for row in cursor.fetchall()]
-            notification = (
-                f"用户 {display_name}（{login_name}）提交了账号开通申请，请及时审批。"
-            )
-            for admin_id in admin_ids:
-                cursor.execute(
-                    "INSERT INTO notification "
-                    "(recipient_user_id, message_type, content, account_application_id) "
-                    "VALUES (%s, 'ACCOUNT_REVIEW', %s, %s)",
-                    (admin_id, notification, application_id),
-                )
 
         conn.commit()
         return {
@@ -247,7 +239,7 @@ def authenticate_user(username, password):
             cursor.execute(
                 "SELECT id AS user_id, username AS login_name, "
                 "COALESCE(display_name, username) AS display_name, "
-                "password AS password_hash, role, account_status "
+                "password AS password_hash, account_status "
                 "FROM login_user WHERE username = %s",
                 (login_name,),
             )
@@ -292,7 +284,7 @@ def get_user_by_id(user_id):
         with conn.cursor() as cursor:
             cursor.execute(
                 "SELECT id AS user_id, username AS login_name, "
-                "COALESCE(display_name, username) AS display_name, role, account_status "
+                "COALESCE(display_name, username) AS display_name, account_status "
                 "FROM login_user WHERE id = %s",
                 (user_id,),
             )
@@ -302,55 +294,11 @@ def get_user_by_id(user_id):
     return _public_user(row) if row else None
 
 
-def create_admin(username, password, display_name=None):
-    """创建一个可直接登录的管理员账号（用于首次部署和账号审批）。"""
-
-    login_name = _validate_username(username)
-    _validate_password(password)
-    display_name = _validate_display_name(display_name, login_name)
-    password_hash = generate_password_hash(password)
-
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cursor:
-            cursor.execute(
-                "SELECT id AS user_id FROM login_user WHERE username = %s",
-                (login_name,),
-            )
-            if cursor.fetchone():
-                raise UsernameTaken()
-            cursor.execute(
-                "INSERT INTO login_user "
-                "(username, password, display_name, role, account_status) "
-                "VALUES (%s, %s, %s, 'ADMIN', 'ACTIVE')",
-                (login_name, password_hash, display_name),
-            )
-            user_id = cursor.lastrowid
-        conn.commit()
-        return {
-            "user_id": int(user_id),
-            "login_name": login_name,
-            "display_name": display_name,
-            "role": "ADMIN",
-            "account_status": "ACTIVE",
-        }
-    except UsernameTaken:
-        conn.rollback()
-        raise
-    except pymysql.IntegrityError as exc:
-        conn.rollback()
-        if exc.args and exc.args[0] == 1062:
-            raise UsernameTaken() from exc
-        raise
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
-
-
 def approve_account(applicant_login_name, reviewer_login_name):
-    """由有效管理员批准一条待审账号申请，并写入审批人与通知。"""
+    """由有效管理员批准一条待审账号申请，并写入审批人与通知。
+
+    审批人只从独立的 ``admin_user`` 表查询；普通用户账号不能作为审批人。
+    """
 
     applicant_name = str(applicant_login_name or "").strip()
     reviewer_name = str(reviewer_login_name or "").strip()
@@ -373,16 +321,12 @@ def approve_account(applicant_login_name, reviewer_login_name):
                 raise NotFound(f"没有找到用户：{applicant_name}")
 
             cursor.execute(
-                "SELECT id AS user_id, role, account_status "
-                "FROM login_user WHERE username = %s",
+                "SELECT id AS admin_id, account_status "
+                "FROM admin_user WHERE username = %s",
                 (reviewer_name,),
             )
             reviewer = cursor.fetchone()
-            if (
-                not reviewer
-                or reviewer["role"] != "ADMIN"
-                or reviewer["account_status"] != "ACTIVE"
-            ):
+            if not reviewer or reviewer["account_status"] != "ACTIVE":
                 raise Forbidden()
 
             if applicant["account_status"] == "ACTIVE":
@@ -417,7 +361,7 @@ def approve_account(applicant_login_name, reviewer_login_name):
                 "UPDATE account_application "
                 "SET status = 'APPROVED', reviewer_user_id = %s, reviewed_at = NOW(3) "
                 "WHERE application_id = %s AND status = 'PENDING'",
-                (reviewer["user_id"], application["application_id"]),
+                (reviewer["admin_id"], application["application_id"]),
             )
             if cursor.rowcount != 1:
                 raise InvalidState("申请状态已发生变化，请刷新后重试。")
@@ -468,7 +412,11 @@ def list_pending_applications():
 
 
 def upgrade_auth_schema():
-    """给已经建好的 login_user 表补充 display_name / role / account_status / created_at 列。"""
+    """给已经建好的 login_user 表补充 display_name / account_status / created_at 列。
+
+    管理员账号使用独立的 admin_user 表（见 migrations/011_admin_account_isolation.sql），
+    普通用户表不再增加 role 字段。
+    """
 
     conn = get_db_connection()
     try:
@@ -479,12 +427,14 @@ def upgrade_auth_schema():
                 "WHERE table_schema = DATABASE() AND table_name = 'login_user' "
                 "AND column_name = 'account_status'"
             )
-            if cursor.fetchone()["column_count"]:
+            row = cursor.fetchone()
+            if row is None:
+                raise RuntimeError("未能读取 login_user 的列检查结果")
+            if row["column_count"]:
                 return False
             cursor.execute(
                 "ALTER TABLE `login_user` "
                 "ADD COLUMN `display_name` VARCHAR(100) NULL COMMENT '显示姓名', "
-                "ADD COLUMN `role` ENUM('USER','ADMIN') NOT NULL DEFAULT 'USER' COMMENT '角色', "
                 "ADD COLUMN `account_status` ENUM('PENDING','ACTIVE','DISABLED','DELETED') "
                 "NOT NULL DEFAULT 'ACTIVE' COMMENT '账号状态', "
                 "ADD COLUMN `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) "

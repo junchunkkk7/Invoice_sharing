@@ -6,8 +6,14 @@ from urllib.parse import urlparse
 
 from flask import Flask, jsonify, request
 
+from app.admin import admin_bp
 from app.auth import auth_bp
 from app.invoices import invoices_bp
+try:
+    # 积分模块正在并行开发，可能导出 points_bp 或 bp，这里两种写法都兼容
+    from app.points import points_bp
+except ImportError:
+    from app.points import bp as points_bp
 
 
 def create_app(test_config=None):
@@ -71,4 +77,6 @@ def create_app(test_config=None):
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(invoices_bp)
+    app.register_blueprint(admin_bp)
+    app.register_blueprint(points_bp)
     return app

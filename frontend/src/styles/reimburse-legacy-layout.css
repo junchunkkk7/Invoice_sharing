@@ -370,6 +370,7 @@
 }
 
 .reimburse-stats .reimburse-total-stat>strong {
+  color: var(--money);
   font-size: 17px;
 }
 

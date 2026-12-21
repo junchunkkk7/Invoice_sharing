@@ -147,6 +147,29 @@
   color: #1677ff;
 }
 
+.vv-action-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.vv-action-btn svg.ico-scan {
+  color: #f06f70;
+}
+
+.vv-action-btn svg.ico-guide {
+  color: #4e9deb;
+}
+
+.vv-action-btn svg.ico-result {
+  color: #ed873e;
+}
+
 .vv-action-btn:focus-visible,
 .vv-demo-pill:focus-visible,
 .vv-more:focus-visible,
@@ -311,6 +334,11 @@
   background: #1f1f1f;
 }
 
+.vv-submit:disabled {
+  background: #7a7a7a;
+  cursor: not-allowed;
+}
+
 .vv-reset {
   height: 38px;
   padding: 0 15px;
@@ -386,6 +414,87 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+}
+
+.vv-right-body.has-records {
+  align-items: stretch;
+  justify-content: flex-start;
+  overflow-y: auto;
+}
+
+.vv-records {
+  margin: 0;
+  padding: 0 4px 12px 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vv-record {
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  background: #fafafa;
+}
+
+.vv-record-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vv-record-number {
+  color: rgba(0, 0, 0, 0.88);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+  word-break: break-all;
+}
+
+.vv-record-tag {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid #ffcf9f;
+  border-radius: 4px;
+  background: #fff7e8;
+  color: #df6900;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.vv-record-tag.is-matched {
+  border-color: #b7eb8f;
+  background: #f6ffed;
+  color: #389e0d;
+}
+
+.vv-record-meta,
+.vv-record-issues,
+.vv-record-time {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.vv-record-meta {
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.vv-record-amount {
+  color: var(--money);
+  font-weight: 600;
+}
+
+.vv-record-issues {
+  color: #a45c26;
+}
+
+.vv-record-time {
+  color: #8c8c8c;
 }
 
 .vv-empty {

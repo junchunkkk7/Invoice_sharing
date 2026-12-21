@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { invoiceApi, type Recipient, type ShareScope, type UserInvoice } from '@/api/invoices'
+import { pointsApi } from '@/api/points'
 
 const props = defineProps<{ initial: UserInvoice[] }>()
 const emit = defineEmits<{ close: []; published: [ids: string[]] }>()
@@ -21,11 +22,18 @@ const busy = ref(false)
 const error = ref('')
 const searchError = ref('')
 const controller = new AbortController()
+const balance = ref(0)
+const shareCost = ref(10)
+const needed = computed(() => shareCost.value * ids.value.length)
 const ready = computed(() => ids.value.length > 0 && ids.value.length <= 50 &&
   (scope.value === 'all' || selected.value.length > 0))
 
 onMounted(async () => {
   dialog.value?.showModal()
+  pointsApi.balance().then(data => {
+    balance.value = data.balance
+    shareCost.value = data.share_cost
+  }).catch(() => {})
   if (props.initial.length) return
   loading.value = true
   try {
@@ -72,6 +80,10 @@ async function submit() {
   busy.value = true
   error.value = ''
   try {
+    if (balance.value < needed.value) {
+      error.value = `积分不足，共享 ${ids.value.length} 张发票需要 ${needed.value} 积分，请先充值`
+      return
+    }
     const recipients = scope.value === 'selected' ? selected.value.map(user => user.id) : []
     const result = await invoiceApi.share(ids.value, scope.value, recipients)
     dialog.value?.close()
@@ -88,7 +100,9 @@ async function submit() {
   <dialog ref="dialog" class="si-dialog" aria-labelledby="shareTitle" @cancel.prevent="close">
     <header class="si-line">
       <h2 id="shareTitle">共享发票</h2>
-      <button class="si-icon" aria-label="关闭共享窗口" :disabled="busy" @click="close">×</button>
+      <button type="button" class="si-icon" aria-label="关闭共享窗口" :disabled="busy" @click="close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
     </header>
     <fieldset :disabled="busy">
       <div class="si-line"><b>选择发票</b><span>已选 {{ ids.length }} 张</span></div>
@@ -111,8 +125,10 @@ async function submit() {
       </div>
       <template v-if="scope === 'selected'">
         <div v-if="selected.length" class="si-people">
-          <button v-for="user in selected" :key="user.id" :aria-label="'移除 ' + user.username"
-            @click="selected = selected.filter(person => person.id !== user.id)">{{ user.username }} ×</button>
+          <button v-for="user in selected" :key="user.id" type="button" :aria-label="'移除 ' + user.username"
+            @click="selected = selected.filter(person => person.id !== user.id)">
+            <span>{{ user.username }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
+          </button>
         </div>
         <input v-model="query" type="search" maxlength="50" aria-label="搜索接收人" placeholder="输入接收人的用户名，可添加多人">
         <div v-if="query.trim()" class="si-results" aria-live="polite">
@@ -125,6 +141,7 @@ async function submit() {
       </template>
       <p v-else class="si-warning">所有登录用户都能查看、下载并保存这些发票，包括票面上的个人信息。</p>
       <p>仅共享原件和票面信息，个人备注与附件保留在你的票夹。撤回后，已保存或下载的副本会保留。</p>
+      <p class="si-cost" v-if="ids.length">本次共享需消耗 <b>{{ needed }}</b> 积分（每张 {{ shareCost }} 积分，当前余额 {{ balance }}）。</p>
     </fieldset>
     <p v-if="error" class="si-error" role="alert">{{ error }}</p>
     <footer>

@@ -23,10 +23,14 @@ class OCRLine:
 
 @lru_cache(maxsize=1)
 def _engine():
-    """Load the local OCR models once per Flask worker."""
+    """Load the local OCR models once per process."""
     from rapidocr import RapidOCR
 
-    return RapidOCR()
+    # Avoid giving every model its own full-size CPU thread pool during batch OCR.
+    return RapidOCR(params={
+        "EngineConfig.onnxruntime.intra_op_num_threads": 2,
+        "EngineConfig.onnxruntime.inter_op_num_threads": 1,
+    })
 
 
 def _with_adjacent_values(lines, height):

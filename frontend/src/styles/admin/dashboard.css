@@ -1,0 +1,308 @@
+/* 管理后台工作台样式：定义待办指标条、两栏工作面板、待办与最近操作列表以及系统概览条。 */
+
+/* ===== 待办指标条：单一容器内以细线分栏，避免四张等大卡片堆叠 ===== */
+
+.ad-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin-bottom: 16px;
+  border: 1px solid #eef0f2;
+  border-radius: 10px;
+  background: #eef0f2;
+  overflow: hidden;
+}
+
+.ad-stat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 0;
+  background: #fff;
+  text-align: left;
+  transition: background-color 0.15s;
+}
+
+.ad-stat:hover {
+  background: #fffaf4;
+}
+
+.ad-stat:focus-visible {
+  outline-offset: -2px;
+}
+
+.ad-stat-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+}
+
+.ad-stat-icon .ad-ico {
+  width: 20px;
+  height: 20px;
+}
+
+.ad-stat-icon.is-orange {
+  background: #fff3e6;
+  color: #c25a00;
+}
+
+.ad-stat-icon.is-blue {
+  background: #eaf4ff;
+  color: #2f7cd6;
+}
+
+.ad-stat-icon.is-green {
+  background: #e9f8f0;
+  color: #1e8e5a;
+}
+
+.ad-stat-icon.is-violet {
+  background: #f1efff;
+  color: #6246d6;
+}
+
+.ad-stat-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ad-stat-body small {
+  color: var(--ad-soft);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.ad-stat-body b {
+  margin-top: 2px;
+  color: var(--ad-ink);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.ad-stat-body em {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+  color: var(--ad-accent-ink);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.4;
+  transition: color 0.15s;
+}
+
+.ad-stat-arrow {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s;
+}
+
+.ad-stat:hover .ad-stat-body em {
+  color: var(--ad-accent-hover);
+}
+
+.ad-stat:hover .ad-stat-arrow {
+  transform: translateX(2px);
+}
+
+/* ===== 两栏工作面板：待处理事项为主、最近操作为辅，共用一层外框 ===== */
+
+.ad-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  margin-bottom: 16px;
+  border: 1px solid #eef0f2;
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.ad-panel {
+  min-width: 0;
+  padding: 16px 20px 10px;
+}
+
+.ad-panel + .ad-panel {
+  border-left: 1px solid var(--ad-rule);
+}
+
+.ad-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 24px;
+  margin-bottom: 10px;
+}
+
+.ad-panel-head h2 {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.ad-panel-head > span {
+  color: var(--ad-subtle);
+  font-size: 12px;
+}
+
+.ad-link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--ad-accent-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.ad-link:hover {
+  color: var(--ad-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ad-todo,
+.ad-recent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ad-todo li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #f2f3f5;
+}
+
+.ad-todo li:first-child,
+.ad-recent li:first-child {
+  border-top: 0;
+}
+
+.ad-todo .ad-badge {
+  flex: none;
+}
+
+.ad-todo-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ad-todo-main b {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.ad-todo-main small {
+  color: var(--ad-subtle);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.ad-recent li {
+  display: flex;
+  gap: 10px;
+  padding: 11px 0;
+  border-top: 1px solid #f2f3f5;
+}
+
+.ad-recent-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--ad-accent);
+}
+
+.ad-recent b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.ad-recent small {
+  display: block;
+  margin-top: 1px;
+  color: var(--ad-subtle);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* ===== 系统概览条：一条横向参考信息，不再套娃小卡片 ===== */
+
+.ad-overview-band {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 14px 20px;
+  border: 1px solid #eef0f2;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.ad-overview-band h2 {
+  flex: none;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.ad-overview {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+}
+
+.ad-overview > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 18px;
+  border-left: 1px solid #f0f1f3;
+}
+
+.ad-overview > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.ad-overview dt {
+  color: var(--ad-subtle);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.ad-overview dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}

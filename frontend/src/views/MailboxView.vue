@@ -1,113 +1,128 @@
+<!-- 收票邮箱页：连接已有邮箱、手动同步收件箱并把附件交给发票上传流程。 -->
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import emptyMailIllustration from '../assets/empty-mail.svg'
 
-const props = defineProps<{ username?: string | null }>()
+interface Credentials { email: string; code: string }
+interface MailMessage { uid: string; subject: string; sender: string; date: string }
+interface MailAttachment { id: number; name: string; size: number; canImport: boolean }
+interface Inbox { uidValidity: string; messages: MailMessage[] }
+type Action = 'connect' | 'sync' | 'message' | 'attachment'
 
-const DEFAULT_DOMAIN = '@piaojia.local'
-const storedAddress = ref('')
-const copyLabel = ref('复制')
-const editDialog = ref<HTMLDialogElement>()
-const addressInput = ref<HTMLInputElement>()
-const draft = ref('')
-const editError = ref('')
-let copyTimer: ReturnType<typeof setTimeout> | undefined
+const emit = defineEmits<{ importAttachment: [file: File] }>()
+const credentials = shallowRef<Credentials>()
+const inbox = shallowRef<Inbox>()
+const selected = shallowRef<MailMessage>()
+const attachments = shallowRef<MailAttachment[]>()
+const dialog = ref<HTMLDialogElement>()
+const email = ref('')
+const code = ref('')
+const operation = ref<Action>()
+const error = ref('')
+const connectError = ref('')
+const busy = computed(() => Boolean(operation.value))
+let controller: AbortController | undefined
 
-const storageKey = computed(() => `piaojia.mailbox.${props.username || 'demo'}`)
+function run(action: Action, account: Credentials, handle: (response: Response) => Promise<void>,
+  details: Record<string, string | number> = {}) {
+  if (busy.value) return
+  operation.value = action
+  const targetError = action === 'connect' ? connectError : error
+  targetError.value = ''
+  controller = new AbortController()
+  const { signal } = controller
 
-function defaultAddress() {
-  const name = (props.username || 'demo').trim().replace(/[^a-zA-Z0-9._-]/g, '')
-  return `${name || 'demo'}${DEFAULT_DOMAIN}`
-}
-
-const address = computed(() => storedAddress.value || defaultAddress())
-
-watch(
-  storageKey,
-  (key) => {
+  void (async () => {
     try {
-      storedAddress.value = localStorage.getItem(key) || ''
-    } catch {
-      storedAddress.value = ''
+      const response = await fetch(`/api/user/mailbox/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({ ...account, ...details }),
+        signal,
+      })
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null)
+        if (payload?.error) throw new Error(payload.error)
+        if (response.status === 404) throw new Error('当前票夹后端没有邮箱接口，请重启 Flask 后重试')
+        throw new Error(`票夹邮箱接口请求失败（HTTP ${response.status}），请检查 Flask 是否正常运行`)
+      }
+      await handle(response)
+    } catch (cause) {
+      if (!signal.aborted) {
+        targetError.value = cause instanceof Error && !(cause instanceof TypeError)
+          ? cause.message : '连接票夹服务失败，请检查网络后重试'
+      }
+    } finally {
+      operation.value = undefined
+      controller = undefined
     }
-  },
-  { immediate: true },
-)
-
-function fallbackCopy(text: string) {
-  const area = document.createElement('textarea')
-  area.value = text
-  area.setAttribute('readonly', '')
-  area.style.position = 'fixed'
-  area.style.opacity = '0'
-  document.body.appendChild(area)
-  area.select()
-  let copied = false
-  try {
-    copied = document.execCommand('copy')
-  } catch {
-    copied = false
-  }
-  area.remove()
-  return copied
+  })()
 }
 
-async function copyAddress() {
-  if (copyTimer) clearTimeout(copyTimer)
-  let copied = false
-  if (navigator.clipboard?.writeText && window.isSecureContext) {
-    try {
-      await navigator.clipboard.writeText(address.value)
-      copied = true
-    } catch {
-      copied = false
-    }
-  }
-  if (!copied) copied = fallbackCopy(address.value)
-  copyLabel.value = copied ? '已复制' : '复制失败'
-  copyTimer = setTimeout(() => {
-    copyLabel.value = '复制'
-  }, 1600)
+function openConnection() {
+  email.value = credentials.value?.email ?? ''
+  connectError.value = ''
+  dialog.value?.showModal()
 }
 
-function openEdit() {
-  draft.value = address.value
-  editError.value = ''
-  editDialog.value?.showModal()
-  void nextTick(() => {
-    addressInput.value?.focus()
-    addressInput.value?.select()
+function connect() {
+  const account = { email: email.value.trim(), code: code.value.trim() }
+  run('connect', account, async () => {
+    credentials.value = account
+    inbox.value = undefined
+    selected.value = undefined
+    attachments.value = undefined
+    error.value = ''
+    dialog.value?.close()
   })
 }
 
-function closeEdit() {
-  editDialog.value?.close()
+function disconnect() {
+  credentials.value = undefined
+  inbox.value = undefined
+  selected.value = undefined
+  attachments.value = undefined
+  error.value = ''
 }
 
-function resetAddress() {
-  draft.value = defaultAddress()
-  editError.value = ''
+function sync() {
+  if (!credentials.value) return
+  run('sync', credentials.value, async (response) => {
+    inbox.value = await response.json() as Inbox
+    selected.value = undefined
+    attachments.value = undefined
+  })
 }
 
-function saveAddress() {
-  const value = draft.value.trim()
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-    editError.value = '请输入有效的邮箱地址'
-    return
-  }
-  storedAddress.value = value === defaultAddress() ? '' : value
-  try {
-    if (storedAddress.value) localStorage.setItem(storageKey.value, storedAddress.value)
-    else localStorage.removeItem(storageKey.value)
-  } catch {
-    // 本机浏览器禁用存储时仍保留当前会话内的展示地址
-  }
-  editDialog.value?.close()
+function openMessage(message: MailMessage) {
+  if (!credentials.value || !inbox.value || busy.value) return
+  selected.value = message
+  attachments.value = undefined
+  run('message', credentials.value, async (response) => {
+    attachments.value = (await response.json()).attachments
+  }, { uid: message.uid, uidValidity: inbox.value.uidValidity })
 }
 
-onBeforeUnmount(() => {
-  if (copyTimer) clearTimeout(copyTimer)
-})
+function importAttachment(attachment: MailAttachment) {
+  if (!credentials.value || !inbox.value || !selected.value || !attachment.canImport) return
+  run('attachment', credentials.value, async (response) => {
+    const blob = await response.blob()
+    if (blob.size !== attachment.size) throw new Error('附件大小发生变化，请重新打开邮件')
+    emit('importAttachment', new File([blob], attachment.name))
+  }, {
+    uid: selected.value.uid,
+    uidValidity: inbox.value.uidValidity,
+    attachmentId: attachment.id,
+  })
+}
+
+function formatDate(date: string) {
+  const timestamp = Date.parse(date)
+  return Number.isNaN(timestamp) ? date : new Date(timestamp).toLocaleString('zh-CN')
+}
+
+onBeforeUnmount(() => controller?.abort())
 </script>
 
 <template>
@@ -124,45 +139,90 @@ onBeforeUnmount(() => {
           </span>
           <h1>收票邮箱</h1>
         </div>
-        <div class="mail-address-row">
-          <span class="mail-address" :title="address">{{ address }}</span>
-          <div class="mail-address-actions">
-            <button type="button" class="mail-link mail-copy" :aria-label="`复制收票邮箱地址 ${address}`" @click="copyAddress">{{ copyLabel }}</button>
-            <button type="button" class="mail-link mail-edit" aria-label="修改收票邮箱地址" @click="openEdit">修改</button>
-          </div>
+        <div v-if="credentials" class="mail-address-row">
+          <span class="mail-address" :title="credentials.email">{{ credentials.email }}</span>
+          <button type="button" class="mail-link mail-edit" :disabled="busy" @click="openConnection">更换</button>
+        </div>
+        <div class="mail-toolbar">
+          <button v-if="!credentials" type="button" class="mail-dialog-btn mail-dialog-primary" @click="openConnection">
+            连接邮箱
+          </button>
+          <template v-else>
+            <button type="button" class="mail-dialog-btn mail-dialog-primary" :disabled="busy" @click="sync">
+              {{ operation === 'sync' ? '同步中…' : '同步邮件' }}
+            </button>
+            <button type="button" class="mail-link" :disabled="busy" @click="disconnect">断开连接</button>
+          </template>
         </div>
       </header>
-      <div class="mail-list" role="status">
-        <p>暂无邮件</p>
+      <p v-if="error" class="mail-alert" role="alert">{{ error }}</p>
+      <ul v-if="inbox?.messages.length" class="mail-list mail-messages" aria-label="最近邮件">
+        <li v-for="message in inbox.messages" :key="message.uid">
+          <button
+            type="button" class="mail-message" :disabled="busy"
+            :aria-pressed="selected?.uid === message.uid" @click="openMessage(message)"
+          >
+            <strong>{{ message.subject }}</strong>
+            <span>{{ message.sender }}</span>
+            <time>{{ formatDate(message.date) }}</time>
+          </button>
+        </li>
+      </ul>
+      <div v-else class="mail-list" role="status">
+        <p>{{ !credentials ? '尚未连接邮箱' : inbox ? '收件箱暂无邮件' : '点击「同步邮件」读取收件箱' }}</p>
       </div>
     </section>
 
-    <section class="mail-panel mail-main" aria-label="收票邮箱说明">
-      <img class="mail-illustration" :src="emptyMailIllustration" alt="" width="240" height="210">
-      <p class="mail-caption"><span>用票夹收票邮箱，</span><strong>智能解析邮件发票</strong></p>
+    <section class="mail-panel mail-main" :class="{ 'mail-detail': selected }" aria-label="邮件附件">
+      <template v-if="selected">
+        <header class="mail-detail-head">
+          <h2>{{ selected.subject }}</h2>
+          <p>{{ selected.sender }} <span>{{ formatDate(selected.date) }}</span></p>
+        </header>
+        <h3>发票附件</h3>
+        <p v-if="operation === 'message'" role="status">正在读取附件…</p>
+        <p v-else-if="attachments?.length === 0">邮件中没有支持导入的附件</p>
+        <ul v-else-if="attachments" class="mail-attachments">
+          <li v-for="attachment in attachments" :key="attachment.id">
+            <div>
+              <strong>{{ attachment.name }}</strong>
+              <small>{{ (attachment.size / 1024).toFixed(1) }} KB</small>
+            </div>
+            <button
+              v-if="attachment.canImport" type="button" class="mail-dialog-btn"
+              :disabled="busy" @click="importAttachment(attachment)"
+            >导入发票</button>
+            <span v-else>超过 10 MB</span>
+          </li>
+        </ul>
+        <p v-if="operation === 'attachment'" role="status">正在读取待导入附件…</p>
+      </template>
+      <template v-else>
+        <img class="mail-illustration" :src="emptyMailIllustration" alt="" width="240" height="210">
+        <p class="mail-caption">{{ credentials ? '选择邮件查看发票附件' : '连接已有邮箱，将邮件附件导入票夹' }}</p>
+      </template>
     </section>
 
-    <dialog ref="editDialog" class="mail-dialog" aria-labelledby="mailEditTitle">
-      <form class="mail-dialog-body" novalidate @submit.prevent="saveAddress">
-        <h2 id="mailEditTitle">修改收票邮箱</h2>
-        <p class="mail-dialog-tip">演示环境仅修改本机展示地址，不会连接真实邮箱。</p>
-        <label for="mailAddressInput">收票邮箱地址</label>
+    <dialog
+      ref="dialog" class="mail-dialog" aria-labelledby="mailConnectTitle"
+      @close="code = ''" @cancel="busy && $event.preventDefault()"
+    >
+      <form class="mail-dialog-body" @submit.prevent="connect">
+        <h2 id="mailConnectTitle">连接邮箱</h2>
+        <p class="mail-dialog-tip">支持 QQ 邮箱和网易 163 邮箱。请在邮箱网页版开启 IMAP 后生成客户端授权码。刷新页面后需重新连接。</p>
+        <label for="mailAccount">邮箱地址</label>
+        <input id="mailAccount" v-model="email" type="email" maxlength="257" required :disabled="busy" autofocus>
+        <label for="mailCode">客户端授权码</label>
         <input
-          id="mailAddressInput"
-          ref="addressInput"
-          v-model="draft"
-          type="email"
-          name="mailAddress"
-          maxlength="80"
-          autocomplete="off"
-          spellcheck="false"
-          placeholder="name@piaojia.local"
+          id="mailCode" v-model="code" type="password" maxlength="128" autocomplete="off"
+          spellcheck="false" required :disabled="busy"
         >
-        <p v-if="editError" class="mail-dialog-error" role="alert">{{ editError }}</p>
-        <button v-if="storedAddress" type="button" class="mail-reset" @click="resetAddress">恢复默认地址</button>
+        <p v-if="connectError" class="mail-dialog-error" role="alert">{{ connectError }}</p>
         <footer>
-          <button type="button" class="mail-dialog-btn" @click="closeEdit">取消</button>
-          <button type="submit" class="mail-dialog-btn mail-dialog-primary">保存</button>
+          <button type="button" class="mail-dialog-btn" :disabled="busy" @click="dialog?.close()">取消</button>
+          <button type="submit" class="mail-dialog-btn mail-dialog-primary" :disabled="busy">
+            {{ operation === 'connect' ? '连接中…' : '测试并连接' }}
+          </button>
         </footer>
       </form>
     </dialog>

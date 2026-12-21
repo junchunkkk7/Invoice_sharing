@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { invoiceApi, type InvoiceCategory } from '@/api/invoices'
 
 const props = defineProps<{ categories: InvoiceCategory[]; categoryError: string }>()
@@ -68,17 +69,17 @@ async function deduplicate() {
 <template>
   <div class="pc-heading">
     <h1>个人中心</h1>
-    <a href="/index/all">返回发票库</a>
+    <RouterLink to="/index/all">返回发票库</RouterLink>
   </div>
   <nav class="pc-nav" aria-label="个人中心设置">
     <button type="button" :aria-current="tab === 'import' ? 'page' : undefined" @click="tab = 'import'">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>导入设置
+      <svg class="ico-import" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.4h4.15a1.35 1.35 0 0 1 1.2.72l.55 1.1a1.35 1.35 0 0 0 1.2.72h1.8a1.35 1.35 0 0 0 1.2-.72l.55-1.1a1.35 1.35 0 0 1 1.2-.72H20"/><path d="M4 13.4v3.35A2.65 2.65 0 0 0 6.65 19.4h10.7A2.65 2.65 0 0 0 20 16.75V13.4"/><path d="M12 3.5v8.6m-3.15-3.15L12 12.1l3.15-3.15"/></svg>导入设置
     </button>
     <button type="button" :aria-current="tab === 'categories' ? 'page' : undefined" @click="tab = 'categories'">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h8l10 10-7 7L3 10z"/><circle cx="7.5" cy="8" r=".8"/></svg>分类管理
+      <svg class="ico-category" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.9 5.6 21 10.7a2.4 2.4 0 0 1 0 3.4l-3.3 3.3" opacity=".6"/><path d="M10.9 6.25A2 2 0 0 0 9.5 5.65H4.9a1.45 1.45 0 0 0-1.45 1.45v4.6a2 2 0 0 0 .59 1.41l5.76 5.76a2.4 2.4 0 0 0 3.4 0l5.4-5.4a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.9" cy="10" r="1.15" fill="currentColor" stroke="none"/></svg>分类管理
     </button>
     <button type="button" :aria-current="tab === 'security' ? 'page' : undefined" @click="tab = 'security'">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>账号安全
+      <svg class="ico-security" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.9c2.15 1.35 4.35 2.1 6.4 2.3.6.06 1.05.57 1.05 1.17v5.26c0 4.68-3.05 7.9-7.1 9.2a1.1 1.1 0 0 1-.7 0c-4.05-1.3-7.1-4.52-7.1-9.2V6.37c0-.6.45-1.11 1.05-1.17 2.05-.2 4.25-.95 6.4-2.3z"/><circle cx="12" cy="10.7" r="1.7" fill="currentColor" stroke="none"/><path d="M11.3 12h1.4l.55 2.35a.55.55 0 0 1-.54.68h-1.42a.55.55 0 0 1-.54-.68z" fill="currentColor" stroke="none"/></svg>账号安全
     </button>
   </nav>
 
@@ -180,7 +181,10 @@ async function deduplicate() {
   background: transparent; border: 0; border-bottom: 3px solid transparent; color: #576477;
 }
 .pc-nav button[aria-current] { border-bottom-color: var(--orange); color: #263142; font-weight: 650; }
-.pc-nav svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linejoin: round; stroke-linecap: round; }
+.pc-nav svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.pc-nav svg.ico-import { color: #f0761d; }
+.pc-nav svg.ico-category { color: #4e9deb; }
+.pc-nav svg.ico-security { color: #1fb26f; }
 .pc-card { background: #fff; border: 1px solid #e2e6ec; border-radius: 12px; }
 .pc-section-heading, .pc-import { padding: 22px clamp(14px, 3vw, 30px); }
 .pc-card h2, .pc-dialog h2 { font-size: 19px; }

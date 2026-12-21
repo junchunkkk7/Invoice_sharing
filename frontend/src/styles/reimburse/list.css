@@ -1,0 +1,447 @@
+/* 报销单列表样式：定义标题栏、分页、归档表格、空状态和旧版展开明细样式。 */
+/* 样式模块：新版报销单表格页 */
+
+/* Reimbursement page: archived claims table matching the reference expense page. */
+
+#reimburse.simple-page.reimbursement-screen {
+  padding: 0;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  color: rgba(0, 0, 0, 0.88);
+  font: 14px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+#reimburse.simple-page.reimbursement-screen.visible {
+  display: flex;
+  flex-direction: column;
+}
+
+#reimburse *,
+#reimburse *::before,
+#reimburse *::after {
+  box-sizing: border-box;
+}
+
+/* Top bar: title left + pagination right */
+
+#reimburse .rb-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 70px;
+  padding: 0 16px;
+}
+
+#reimburse .rb-title {
+  margin: 0;
+  color: #000;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 28px;
+  letter-spacing: 0;
+}
+
+#reimburse .rb-pagination {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#reimburse .rb-page-item {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: 0 8px 0 0;
+  border-radius: 6px;
+  color: rgba(0, 0, 0, 0.88);
+  font-size: 14px;
+  line-height: 30px;
+  text-align: center;
+}
+
+#reimburse .rb-page-item:last-child {
+  margin-right: 0;
+}
+
+#reimburse .rb-page-item > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+#reimburse .rb-page-item.is-active {
+  border: 1px solid #000;
+  background: #fff;
+  color: #000;
+  font-weight: 600;
+  line-height: 30px;
+}
+
+#reimburse .rb-page-item.is-disabled {
+  color: rgba(0, 0, 0, 0.25);
+  cursor: not-allowed;
+}
+
+#reimburse .rb-page-item.is-disabled > button {
+  cursor: not-allowed;
+}
+
+#reimburse .rb-page-item:not(.is-active):not(.is-disabled) > button:hover {
+  background: #f5f5f5;
+}
+
+#reimburse .rb-page-link svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+/* Table header + rows */
+
+#reimburse .rb-table {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: 1px;
+  overflow: hidden;
+}
+
+#reimburse .rb-table-head,
+#reimburse .claim-card {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 279fr)
+    minmax(0, 369fr)
+    minmax(0, 369fr)
+    clamp(96px, 11vw, 158px);
+}
+
+#reimburse .rb-table-head {
+  flex: none;
+  align-items: center;
+  height: 50px;
+  grid-template-columns:
+    minmax(0, 270.39fr)
+    minmax(0, 357.14fr)
+    minmax(0, 357.14fr)
+    minmax(0, 153.03fr)
+    minmax(0, 38.3fr);
+  border-bottom: 1px solid #f0f0f0;
+  background: #fff;
+  color: rgba(0, 0, 0, 0.88);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 17px;
+}
+
+#reimburse.is-empty .rb-table-head {
+  grid-template-columns: 106px 140px 140px 60px;
+}
+
+#reimburse .rb-th {
+  min-width: 0;
+  padding: 16px 12px 16px 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#reimburse .rb-th:first-child {
+  padding: 16px;
+}
+
+#reimburse .rb-table-body {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: #fff;
+}
+
+#reimburse .rb-table-body[hidden] {
+  display: none;
+}
+
+#reimburse .claim-group {
+  display: flex;
+  align-items: center;
+  height: 49px;
+  padding: 0 16px;
+  border-bottom: 1px solid #f0f0f0;
+  color: #7a7a7a;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+#reimburse .claim-group-label,
+#reimburse .claim-group-label span {
+  font-weight: 600;
+}
+
+#reimburse .claim-card {
+  min-height: 73px;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid #f0f0f0;
+  border-radius: 0;
+  background: #fff;
+  overflow: visible;
+  align-items: center;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+#reimburse .claim-card:hover,
+#reimburse .claim-card:focus-visible {
+  background: #fafafa;
+  outline: none;
+}
+
+#reimburse .claim-card:focus-visible {
+  box-shadow: inset 0 0 0 1px #d9d9d9;
+}
+
+#reimburse .claim-card > .rb-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 8px 12px 8px 0;
+}
+
+#reimburse .claim-card > .rb-cell:first-child {
+  align-items: flex-start;
+  padding: 16px;
+}
+
+#reimburse .claim-amount {
+  color: var(--money);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+#reimburse .claim-date {
+  color: #a2a2a2;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+#reimburse .claim-name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: rgba(0, 0, 0, 0.88);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#reimburse .claim-meta,
+#reimburse .claim-projects {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  color: #a2a2a2;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#reimburse .claim-card > .claim-cell-download {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 8px 0;
+}
+
+#reimburse .claim-downloads {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+#reimburse .claim-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.12s ease, opacity 0.12s ease;
+}
+
+#reimburse .claim-download:hover {
+  background: #f0f0f0;
+}
+
+#reimburse .claim-download:focus-visible {
+  outline: 2px solid #7a7a7a;
+  outline-offset: 2px;
+}
+
+#reimburse .claim-download:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+
+#reimburse .claim-dl-icon {
+  display: block;
+  width: 30px;
+  height: 30px;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 30px 30px;
+}
+
+#reimburse .claim-dl-excel {
+  background-image: url('../../assets/claim-excel.svg');
+}
+
+#reimburse .claim-dl-pdf {
+  background-image: url('../../assets/claim-pdf.svg');
+}
+
+/* Empty state illustration (212 x 220, centered in the table body) */
+
+#reimburse .rb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(280px, calc(100vh - 356px), 544px);
+}
+
+#reimburse .rb-empty[hidden] {
+  display: none;
+}
+
+#reimburse .rb-empty-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 212px;
+  height: 220px;
+}
+
+#reimburse .rb-empty-art svg {
+  display: block;
+  width: 212px;
+  height: 220px;
+}
+
+/* Expanded invoice details */
+
+#reimburse .claim-items {
+  display: block;
+  padding: 10px 16px 14px 32px;
+  border-bottom: 1px solid #f0f0f0;
+  background: #fafafa;
+}
+
+#reimburse .claim-items[hidden] {
+  display: none;
+}
+
+#reimburse .claim-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0 8px;
+  color: #7a7a7a;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+#reimburse .claim-detail-head span {
+  font-weight: 400;
+}
+
+#reimburse .claim-invoice-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 100px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid #f0f0f0;
+}
+
+#reimburse .claim-invoice-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+#reimburse .claim-invoice-main b {
+  overflow: hidden;
+  color: rgba(0, 0, 0, 0.88);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 19px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#reimburse .claim-invoice-main small {
+  overflow: hidden;
+  color: #a2a2a2;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 17px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#reimburse .claim-goods {
+  min-width: 0;
+  overflow: hidden;
+  color: #7a7a7a;
+  font-size: 12px;
+  line-height: 17px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#reimburse .claim-invoice-line > strong {
+  color: rgba(0, 0, 0, 0.88);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 19px;
+  text-align: right;
+  white-space: nowrap;
+}
+

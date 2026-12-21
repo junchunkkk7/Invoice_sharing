@@ -159,7 +159,7 @@
 
 .invoice-row-details .money strong {
   font-size: 18px;
-  color: var(--ink);
+  color: var(--money);
 }
 
 .invoice-row-details .money small,.invoice-row-details .seller small {

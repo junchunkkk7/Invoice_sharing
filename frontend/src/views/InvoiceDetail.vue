@@ -256,7 +256,7 @@ onMounted(async () => {
                     <input v-else v-model="edit[key]" :name="key" :type="kind" :maxlength="limit"
                       :required="key === 'seller' || key === 'amount'" :min="key === 'amount' ? 0.01 : 0" step="0.01">
                   </template>
-                  <span v-else :class="{ 'il-tag': key === 'category' }">{{ display(key) }}</span>
+                  <span v-else :class="{ 'il-tag': key === 'category', 'il-money-field': ['amount', 'pre_tax_amount', 'tax_amount'].includes(key) }">{{ display(key) }}</span>
                 </label>
                 <template v-if="!edit">
                   <div class="il-field"><span>所在文件夹</span>{{ folders.find(f => f.id === entry.folder)?.name || '未归档' }}</div>
@@ -273,7 +273,7 @@ onMounted(async () => {
                   <label v-for="[key,label] in itemFields" :key="key" class="il-field">
                     <span>{{ label }}</span>
                     <input v-if="edit" v-model="item[key]" :maxlength="key === 'name' ? 160 : key === 'spec' ? 80 : ['unit','tax_rate'].includes(key) ? 20 : 32">
-                    <span v-else>{{ item[key] || '—' }}</span>
+                    <span v-else :class="{ 'il-money-field': ['unit_price', 'amount', 'tax_amount'].includes(key) }">{{ item[key] || '—' }}</span>
                   </label>
                 </section>
                 <button v-if="edit" type="button" class="il-add-item" @click="edit.items.push({ name: '' } as InvoiceItem)">＋ 添加项目</button>

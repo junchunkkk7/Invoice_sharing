@@ -1,3 +1,5 @@
+"""发票 OCR 与个人发票流程测试：覆盖字段提取、登录校验、保存、列表、下载与拆分后的路由导入。"""
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 import io
 from pathlib import Path
@@ -11,6 +13,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app import create_app
+from app.invoices.document_ocr import recognize_document
 from app.invoices.ocr import (
     OCRLine, _extract_date, _extract_details, _extract_parties,
     _title, _with_adjacent_values, recognize_invoice_fields,
@@ -19,7 +22,7 @@ from app.invoices.routes import _query
 from app.tests.invoice_fixture import InvoiceFixture
 
 
-SAMPLE_DIR = Path(__file__).resolve().parents[1] / "发票示例"
+SAMPLE_DIR = Path(__file__).resolve().parents[1] / "Invoice_test_example"
 
 
 class InvoiceOCRTests(unittest.TestCase):
@@ -53,10 +56,10 @@ class InvoiceOCRTests(unittest.TestCase):
         self.assertEqual(_title("电子发"), "")
 
     def test_database_query_normalizes_empty_and_nonempty_tuple_results(self):
-        with patch("app.invoices.routes.con_my_sql", return_value=()):
+        with patch("app.invoices.routes._shared.con_my_sql", return_value=()):
             self.assertEqual(_query("SELECT id FROM any_table"), [])
         with patch(
-            "app.invoices.routes.con_my_sql",
+            "app.invoices.routes._shared.con_my_sql",
             return_value=({"id": 1}, {"id": 2}),
         ):
             self.assertEqual(_query("SELECT id FROM any_table"), [{"id": 1}, {"id": 2}])
@@ -101,7 +104,8 @@ class InvoiceOCRTests(unittest.TestCase):
 
     def test_legacy_invoice_preview_uses_original_without_changing_saved_fields(self):
         with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "legacy.jpg"
+            path = Path(folder) / "user_1" / "legacy.jpg"
+            path.parent.mkdir(parents=True)
             path.write_bytes((SAMPLE_DIR / "发票案例3.jpg").read_bytes())
             app = create_app({"TESTING": True, "INVOICE_UPLOAD_FOLDER": folder})
             client = app.test_client()
@@ -118,11 +122,11 @@ class InvoiceOCRTests(unittest.TestCase):
                 return [] if "invoice_attachment" in sql else [row]
 
             with (
-                patch("app.invoices.routes._current_user_id", return_value=1),
-                patch("app.invoices.routes._ensure_user_invoice_table"),
-                patch("app.invoices.routes._ensure_table"),
-                patch("app.invoices.routes._query", side_effect=select) as query,
-                patch("app.invoices.routes.recognize_invoice_fields", wraps=recognize_invoice_fields) as read,
+                patch("app.invoices.routes._shared._current_user_id", return_value=1),
+                patch("app.invoices.routes._shared._ensure_user_invoice_table"),
+                patch("app.invoices.routes._shared._ensure_table"),
+                patch("app.invoices.routes._shared._query", side_effect=select) as query,
+                patch("app.invoices.routes.recognition.recognize_invoice_fields", wraps=recognize_invoice_fields) as read,
             ):
                 invoice = client.get(url).json["invoice"]
                 self.assertEqual(invoice["seller"], "已校对的销售方")
@@ -198,7 +202,9 @@ class InvoiceOCRTests(unittest.TestCase):
             self.assertEqual(response.status_code, 201)
             invoice = response.json["invoice"]
             self.assertEqual(invoice["name"], sample_path.name)
-            self.assertTrue((Path(upload_folder) / database.query("SELECT stored_name FROM user_invoice")[0]["stored_name"]).is_file())
+            saved_row = database.query("SELECT owner_user_id, stored_name FROM user_invoice")[0]
+            self.assertTrue((Path(upload_folder) / f"user_{saved_row['owner_user_id']}"
+                             / saved_row["stored_name"]).is_file())
 
             listing = alice.get("/api/user/invoices")
             self.assertEqual(listing.status_code, 200)
@@ -236,6 +242,65 @@ class InvoiceOCRTests(unittest.TestCase):
                 self.assertEqual(shared_file.data, sample_path.read_bytes())
             finally:
                 shared_file.close()
+
+    def test_pdf_amounts_from_split_text_without_ocr(self):
+        expected = {
+            "12.30": ("11.94", "0.36"), "13.48": ("13.09", "0.39"),
+            "15.60": ("15.15", "0.45"), "16.06": ("15.59", "0.47"),
+            "41.90": ("40.68", "1.22"), "42.09": ("40.86", "1.23"),
+            "50.48": ("49.01", "1.47"),
+        }
+        pdfs = list(SAMPLE_DIR.rglob("*.pdf"))
+        with patch("app.invoices.document_ocr.recognize_invoice_fields") as scan:
+            for amount, (net, tax) in expected.items():
+                pdf = next(pdf for pdf in pdfs if f"-{amount}元" in pdf.name)
+                with self.subTest(pdf=pdf.name):
+                    result = recognize_document(pdf.read_bytes(), ".pdf")
+                    fields = result["fields"]
+                    self.assertEqual((fields["amount"], fields["pre_tax_amount"], fields["tax_amount"]),
+                                     (amount, net, tax))
+                    self.assertTrue(fields["invoice_date"] and fields["seller"] and fields["invoice_number"])
+                    self.assertIsNone(result["average_confidence"])
+            scan.assert_not_called()
+
+    def test_scanned_pdf_still_falls_back_to_ocr(self):
+        import pymupdf
+
+        sample = (SAMPLE_DIR / "发票案例1.jpg").read_bytes()
+        with pymupdf.open() as document:
+            page = document.new_page()
+            page.insert_image(page.rect, stream=sample)
+            content = document.tobytes()
+        with patch("app.invoices.document_ocr.recognize_invoice_fields") as scan:
+            scanned = {"fields": {"invoice_date": "2026-05-05", "seller": "销售方", "amount": "295.00"}}
+            scan.return_value = scanned
+            self.assertEqual(recognize_document(content, ".pdf"), scanned)
+            scan.assert_called_once()
+
+    def test_batch_recognition_keeps_each_files_result(self):
+        with tempfile.TemporaryDirectory() as upload_folder:
+            app = create_app({"TESTING": True, "INVOICE_UPLOAD_FOLDER": upload_folder})
+            pdfs = list(SAMPLE_DIR.rglob("*.pdf"))
+            amounts = ["16.06", "15.60", "13.48"]
+            files = [next(pdf for pdf in pdfs if f"-{amount}元" in pdf.name) for amount in amounts]
+            batch = [(pdf.name, pdf.read_bytes()) for pdf in files]
+            batch.insert(1, ("损坏的发票.pdf", b"not a PDF"))
+
+            def recognize(source):
+                filename, content = source
+                with app.test_client() as client:
+                    with client.session_transaction() as user_session:
+                        user_session["username"] = "alice"
+                    response = client.post(
+                        "/api/invoices/recognize",
+                        data={"file": (io.BytesIO(content), filename)},
+                    )
+                    return response.status_code, response.json.get("fields", {}).get("amount")
+
+            with ThreadPoolExecutor(max_workers=len(batch)) as requests:
+                results = list(requests.map(recognize, batch))
+
+            self.assertEqual(results, [(200, "16.06"), (422, None), (200, "15.60"), (200, "13.48")])
 
     def test_ocr_requires_login(self):
         with tempfile.TemporaryDirectory() as upload_folder:

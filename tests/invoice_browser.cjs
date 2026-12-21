@@ -22,6 +22,8 @@ async function test(page) {
   await click('[data-action=upload]')
   await el('#fileInput').setInputFiles('发票案例1.jpg')
   await click('#startReview')
+  await el('#uploadModal[data-phase=done]').waitFor({ timeout: 30000 })
+  await click('#startReview')
   await el('#reviewForm').waitFor({ timeout: 30000 })
   assert.equal(await el('#reviewForm [name=invoice_type]').inputValue(), '普票')
   await click('#saveReview')

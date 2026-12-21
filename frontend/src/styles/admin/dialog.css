@@ -1,0 +1,113 @@
+/* 管理后台弹窗样式：定义确认弹窗、原因输入框、错误提示和底部按钮布局。 */
+
+/* ===== 确认弹窗 ===== */
+
+.admin-shell .ad-dialog {
+  width: min(470px, calc(100vw - 24px));
+  max-height: 90dvh;
+  padding: 22px 24px;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--ad-ink);
+  box-shadow: 0 24px 80px rgba(16, 24, 40, 0.2);
+  font: 14px/1.5 "DM Sans", "Noto Sans SC", sans-serif;
+  overflow: auto;
+  animation: ad-dialog-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes ad-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.admin-shell .ad-dialog::backdrop {
+  background: rgba(16, 24, 40, 0.4);
+}
+
+.ad-dialog h2 {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.ad-dialog-lead {
+  margin: 14px 0 6px;
+  padding: 10px 12px;
+  border: 1px solid #f0f1f3;
+  border-radius: 8px;
+  background: #fafbfc;
+  color: var(--ad-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.ad-dialog-msg {
+  margin-top: 10px;
+  color: var(--ad-subtle);
+  font-size: 13.5px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.ad-reason-field {
+  display: block;
+  margin-top: 14px;
+}
+
+.ad-reason-field > span {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ad-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.ad-reason-field textarea {
+  width: 100%;
+  min-height: 88px;
+  padding: 9px 11px;
+  border: 1px solid #d9d9d9;
+  border-radius: 7px;
+  outline: 0;
+  color: var(--ad-ink);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.55;
+  resize: vertical;
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+
+.ad-reason-field textarea::placeholder {
+  color: #6b7280;
+  opacity: 1;
+}
+
+.ad-reason-field textarea:focus {
+  border-color: var(--ad-accent-strong);
+  box-shadow: 0 0 0 3px rgba(184, 84, 0, 0.14);
+}
+
+.ad-field-error {
+  display: block;
+  margin-top: 5px;
+  color: #b42318;
+  font-size: 12px;
+}
+
+.ad-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ad-rule);
+}

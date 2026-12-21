@@ -47,6 +47,8 @@ export interface UserInvoice extends InvoiceMetadata {
   claimId: string | null
   claim_name: string | null
   claimed_at: string
+  linked_at?: string
+  claim_seq?: number
   id: string
   name: string
   date: string
@@ -66,8 +68,33 @@ export interface UserInvoice extends InvoiceMetadata {
 }
 
 export type ShareScope = 'selected' | 'all'
+export type VerificationResult = 'matched' | 'mismatch' | 'not_found'
+export interface VerificationForm {
+  invoice_number: string
+  invoice_code?: string
+  invoice_date: string
+  amount?: string
+  check_code?: string
+}
+export interface VerificationRecord {
+  id: string
+  invoice_number: string
+  invoice_code: string
+  invoice_date: string
+  amount: number | null
+  result: VerificationResult
+  issues: string[]
+  created_at: string
+}
+export interface VerificationResponse {
+  mode: 'local'
+  id: string
+  result: VerificationResult
+  issues: string[]
+}
 export type RenameTemplate = 'date_seller_amount' | 'seller_date_amount' | 'number_seller' | 'category_date_amount'
 export interface Recipient { id: number; username: string }
+export interface ClaimDetail { id: string; name: string; created_at: string; updated_at?: string }
 export interface SharedInvoice extends Pick<UserInvoice, 'id' | 'name' | 'file_url' | 'mime_type' | 'date'
   | 'amount' | 'seller' | 'buyer' | 'category' | 'goods' | 'invoice_number' | 'uploaded_at'> {
   scope: ShareScope
@@ -112,11 +139,11 @@ function filenameFromDisposition(disposition: string, fallback: string) {
   return plain ? (plain[1] ?? fallback).trim() : fallback
 }
 
-async function downloadFromPost(url: string, ids: string[], fallback: string) {
+async function downloadFromPost(url: string, ids: string[], fallback: string, extra: Record<string, unknown> = {}) {
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, ...extra }),
   })
   if (!response.ok) await readResponse<never>(response)
   const blob = await response.blob()
@@ -141,13 +168,14 @@ async function send<T>(url: string, method: string, data?: unknown) {
 }
 
 export const invoiceApi = {
-  async recognize(file: File): Promise<RecognizedInvoice> {
+  async recognize(file: File, signal?: AbortSignal): Promise<RecognizedInvoice> {
     const body = new FormData()
     body.append('file', file, file.name)
 
     const response = await fetch('/api/invoices/recognize', {
       method: 'POST',
       body,
+      signal,
       credentials: 'same-origin',
     })
     return readResponse<RecognizedInvoice>(response)
@@ -174,6 +202,8 @@ export const invoiceApi = {
   update: (id: string, data: Partial<InvoiceFields>) =>
     send<{ invoice: UserInvoice }>(`${base}/${id}`, 'PATCH', data),
   verify: (id: string) => send<{ issues: string[] }>(`${base}/${id}/verify`, 'POST'),
+  verifyLookup: (data: VerificationForm) => send<VerificationResponse>(base + '/verifications', 'POST', data),
+  verifyRecords: () => send<{ records: VerificationRecord[] }>(base + '/verifications', 'GET'),
   remove: (id: string) => send(`${base}/${id}`, 'DELETE'),
   restore: (id: string) => send(`${base}/${id}/restore`, 'POST'),
   restoreMany: (ids: string[]) => send<{ restored: number; ids: string[] }>(base + '/restore', 'POST', { ids }),
@@ -181,6 +211,20 @@ export const invoiceApi = {
   emptyTrash: () => send<{ purged: number }>(base + '/trash/empty', 'POST'),
   move: (ids: string[], folder_id: string) => send(base + '/move', 'POST', { ids, folder_id }),
   claim: (ids: string[], name: string) => send('/api/user/claims', 'POST', { ids, name }),
+  claimDetail: (id: string) =>
+    send<{ claim: ClaimDetail & { invoices: UserInvoice[] } }>(`/api/user/claims/${id}`, 'GET'),
+  renameClaim: (id: string, name: string) =>
+    send<{ claim: ClaimDetail }>(`/api/user/claims/${id}`, 'PATCH', { name }),
+  deleteClaim: (id: string) =>
+    send<{ deleted: boolean; id: string; name: string; unlinked: number }>(`/api/user/claims/${id}`, 'DELETE'),
+  appendClaim: (id: string, ids: string[]) =>
+    send<{ added: number }>(`/api/user/claims/${id}/invoices`, 'POST', { ids }),
+  removeClaimInvoice: (id: string, invoiceId: string) =>
+    send<{ removed: string }>(`/api/user/claims/${id}/invoices/${invoiceId}`, 'DELETE'),
+  exportClaimStats: (id: string, order: 'asc' | 'desc', fallback: string) =>
+    downloadFromPost(`/api/user/claims/${id}/export`, [], fallback, { order }),
+  mergeClaimPrint: (id: string, order: 'asc' | 'desc', fallback: string) =>
+    downloadFromPost(`/api/user/claims/${id}/merge`, [], fallback, { order }),
   batchCategory: (ids: string[], category: string) =>
     send<{ updated: number }>(base + '/category', 'POST', { ids, category }),
   batchDelete: (ids: string[]) => send<{ deleted: number }>(base + '/delete', 'POST', { ids }),

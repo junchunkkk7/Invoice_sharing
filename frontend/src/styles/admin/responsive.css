@@ -1,0 +1,232 @@
+/* 管理后台响应式样式：按 1100px、900px、760px 和 560px 断点调整导航、面板、表格与弹窗，移动端断点与工作台一致。 */
+
+/* ===== 响应式 ===== */
+
+@media (max-width: 1100px) {
+  .ad-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ad-overview-band {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 900px) {
+  .ad-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ad-panel + .ad-panel {
+    border-top: 1px solid var(--ad-rule);
+    border-left: 0;
+  }
+
+  .ad-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 10px;
+  }
+
+  .ad-overview > div {
+    padding: 0 16px;
+  }
+
+  .ad-overview > div:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .admin-shell .ad-topbar {
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  .ad-menu-btn {
+    display: grid;
+  }
+
+  .ad-brand {
+    gap: 8px;
+  }
+
+  .ad-brand-logo {
+    height: 40px;
+  }
+
+  .ad-brand-tag {
+    height: 22px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
+
+  .ad-top-actions {
+    gap: 4px;
+  }
+
+  .ad-top-link,
+  .ad-brand-divider {
+    display: none;
+  }
+
+  .ad-account {
+    height: 40px;
+    padding: 4px 9px 4px 5px;
+    gap: 8px;
+  }
+
+  .ad-avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+  }
+
+  .ad-account-name {
+    font-size: 12.5px;
+  }
+
+  .ad-account-name small {
+    margin-top: 2px;
+    font-size: 10px;
+  }
+
+  .ad-logout {
+    height: 40px;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+
+  .ad-sidebar {
+    top: 60px;
+    left: 0;
+    bottom: 0;
+    z-index: 12;
+    width: 238px;
+    padding: 10px 8px 16px;
+    background: #fcfcfd;
+    transform: translateX(-102%);
+    transition: transform 0.22s;
+  }
+
+  .ad-sidebar.open {
+    box-shadow: 12px 0 35px rgba(20, 34, 25, 0.2);
+    transform: none;
+  }
+
+  .ad-side-mask {
+    position: fixed;
+    inset: 60px 0 0 0;
+    z-index: 11;
+    display: block;
+    background: rgba(16, 24, 40, 0.28);
+  }
+
+  .ad-main {
+    top: 60px;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 16px 14px 24px;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .ad-head h1 {
+    font-size: 20px;
+  }
+
+  .ad-stats {
+    gap: 1px;
+  }
+
+  .ad-stat {
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .ad-stat-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .ad-stat-body b {
+    font-size: 24px;
+  }
+
+  .ad-panel {
+    padding: 14px 16px 8px;
+  }
+
+  .ad-overview-band {
+    padding: 14px 16px;
+  }
+
+  .ad-tabs {
+    width: 100%;
+    gap: 20px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .ad-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ad-toolbar-right {
+    width: 100%;
+  }
+
+  .ad-search {
+    flex: 1;
+    width: auto;
+  }
+
+  .ad-table {
+    min-width: 700px;
+  }
+
+  .ad-table td[colspan] {
+    padding: 0;
+  }
+
+  .ad-table td[colspan] .ad-empty {
+    position: sticky;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: calc(100vw - 28px);
+    padding: 36px 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .ad-account {
+    padding: 4px 5px;
+  }
+
+  .ad-account-name {
+    display: none;
+  }
+
+  .ad-empty {
+    padding: 36px 12px;
+  }
+}
+
+@media (pointer: coarse) {
+  .ad-btn,
+  .ad-btn.is-square {
+    min-height: 40px;
+  }
+
+  .ad-btn.is-sm {
+    min-height: 36px;
+  }
+
+  .admin-shell .ad-nav-item {
+    height: 36px;
+  }
+}

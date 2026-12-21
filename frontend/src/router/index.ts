@@ -2,6 +2,9 @@ import { createRouter, createWebHistory } from 'vue-router'
 import LoginView from '@/views/LoginView.vue'
 import RegisterView from '@/views/RegisterView.vue'
 import WorkspaceView from '@/views/WorkspaceView.vue'
+import AdminLoginView from '@/views/AdminLoginView.vue'
+import AdminView from '@/views/AdminView.vue'
+import PointsMallView from '@/views/PointsMallView.vue'
 
 // 工作台每个页面都有独立路径：/index/all、/index/reimburse、/index/unlinked 等。
 const workspacePages = [
@@ -33,6 +36,9 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'login', component: LoginView },
     { path: '/register', name: 'register', component: RegisterView },
+    // 管理员界面独立入口：登录页与后台页面分开，普通用户账号无法进入
+    { path: '/admin/login', name: 'admin-login', component: AdminLoginView, meta: { title: '票夹-管理员登录' } },
+    { path: '/admin', name: 'admin', component: AdminView, meta: { title: '票夹-管理平台' } },
     {
       path: '/index',
       // 兼容旧的 /index#personal 等 hash 地址，其余情况进入全部发票独立路径。
@@ -43,6 +49,7 @@ const router = createRouter({
     },
     { path: '/index/all', name: 'workspace', component: WorkspaceView, meta: { page: 'all_invoice' } },
     { path: '/index/all_invoice', redirect: '/index/all' },
+    { path: '/index/points', name: 'points-mall', component: PointsMallView },
     ...workspacePages.map((page) => ({
       path: `/index/${page}`,
       name: `workspace-${page}`,
@@ -60,6 +67,12 @@ router.beforeEach((to) => {
   const page = workspacePageByName.get(decodeURIComponent(to.hash.slice(1)).toLowerCase())
   if (!page) return true
   return { path: workspacePath(page), hash: '', replace: true }
+})
+
+// 浏览器标签页标题：管理后台使用独立标题，其余页面沿用默认标题。
+const DEFAULT_TITLE = '票夹-电子发票共享平台'
+router.afterEach((to) => {
+  document.title = (to.meta.title as string | undefined) ?? DEFAULT_TITLE
 })
 
 export default router

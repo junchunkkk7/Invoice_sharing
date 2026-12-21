@@ -20,7 +20,7 @@ async function test(browser) {
   const page = await login(browser, 'alice')
   const el = selector => page.locator(selector)
   const button = name => page.getByRole('button', { name, exact: true }).click()
-  await button('共享发票')
+  await el('.si-share-btn').click()
   await el('.si-picker input').first().check()
   assert.equal(await el('.si-picker label').count(), 2)
   assert(await el('.si-dialog[open] .si-primary').isDisabled())
@@ -30,7 +30,7 @@ async function test(browser) {
   await button('确认共享')
   await el('.si-audience').waitFor()
   assert.match(await el('.si-audience').innerText(), /bob/)
-  await button('共享发票')
+  await el('.si-share-btn').click()
   await el('.si-picker input').check()
   await el('[name=audience][value=all]').check()
   await button('确认全员共享')
@@ -58,7 +58,21 @@ async function test(browser) {
   for (const width of [360, 390, 760, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({width, height: 844})
     for (const selector of ['#projectShare', '.si-layout', '.si-detail', '.si-list']) {
-      assert(await el(selector).evaluate(e => e.scrollWidth <= e.clientWidth + 1), selector + ' overflow at ' + width)
+      const metrics = await el(selector).evaluate(e => {
+        const outer = e.getBoundingClientRect()
+        const offenders = [...e.querySelectorAll('*')].filter(child => {
+          const r = child.getBoundingClientRect()
+          return r.width > 0 && (r.right > outer.right + 1 || r.left < outer.left - 1)
+        }).slice(0, 5).map(child => ({
+          tag: child.tagName,
+          cls: child.className?.toString?.() || '',
+          left: Math.round(child.getBoundingClientRect().left),
+          right: Math.round(child.getBoundingClientRect().right),
+        }))
+        return { scrollWidth: e.scrollWidth, clientWidth: e.clientWidth, outer: [Math.round(outer.left), Math.round(outer.right)], offenders }
+      })
+      assert(metrics.scrollWidth <= metrics.clientWidth + 1,
+        `${selector} overflow at ${width}: ${JSON.stringify(metrics)}`)
     }
     if (width === 390 || width === 1024) await snap(page, 'width' + width)
   }
@@ -73,7 +87,8 @@ async function test(browser) {
   await button('确认取消共享')
   await el('.shared-invoice-card').nth(1).waitFor({state:'hidden'})
   await bob.locator('#projectShareNav').click()
-  await bob.getByText('还没有人指定与你共享发票').waitFor()
+  await bob.locator('#projectShare .si-empty').waitFor()
+  assert.equal((await bob.locator('#projectShare .si-empty').innerText()).trim(), '')
   await page.reload()
   await el('.shared-invoice-card').waitFor()
   assert.equal(await el('.shared-invoice-card').count(), 1)

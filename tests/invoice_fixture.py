@@ -17,17 +17,21 @@ class InvoiceFixture:
             CREATE TABLE user_invoice(id TEXT PRIMARY KEY, owner_user_id, original_name, stored_name,
               mime_type, file_size_bytes, invoice_date, amount, seller, buyer, goods, category,
               invoice_number, invoice_type, title, seller_tax_id, issuer, pre_tax_amount, tax_amount,
-              note, items, uploaded_at DEFAULT CURRENT_TIMESTAMP, folder_id, claim_id, deleted_at,
+              note, items, uploaded_at DEFAULT CURRENT_TIMESTAMP, folder_id, claim_id, claimed_at, claim_seq, deleted_at,
               source_share_id, source_shared_by);
-            CREATE TABLE invoice_claim(id, owner_user_id, name, created_at);
+            CREATE TABLE invoice_claim(id, owner_user_id, name, created_at, updated_at);
             CREATE TABLE shared_invoice(id TEXT PRIMARY KEY, owner_user_id, original_name, stored_name,
               mime_type, invoice_date, amount, seller, buyer, goods, category, invoice_number,
               uploaded_at DEFAULT CURRENT_TIMESTAMP, uploaded_by, scope, origin_id, details);
             CREATE TABLE shared_invoice_recipient(invoice_id, user_id);
+            CREATE TABLE point_account(user_id INTEGER PRIMARY KEY, balance INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE point_ledger(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id, delta, balance_after,
+              type, ref_id, note, created_at DEFAULT CURRENT_TIMESTAMP);
+            INSERT INTO point_account VALUES (1, 100000), (2, 100000);
         """)
         for target, value in [
-            ("app.invoices.routes.con_my_sql", self.query),
-            ("app.invoices.routes.transaction", self.transaction),
+            ("app.invoices.routes._shared.con_my_sql", self.query),
+            ("app.invoices.routes._shared.transaction", self.transaction),
             ("app.invoices.sharing.transaction", self.transaction),
         ]:
             stub = patch(target, value)

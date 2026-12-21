@@ -1,0 +1,132 @@
+/* 管理员登录页：沿用普通登录页布局，用深墨绿主视觉区分管理后台入口。 */
+.admin-login-page {
+  --login-green: #1e2b34;
+  --login-green-light: #2a3a45;
+  background: #f4f6f5;
+}
+
+.admin-login-page .login-brand-panel {
+  background: linear-gradient(160deg, #1e2b34 0%, #24343c 62%, #2c3e3a 100%);
+}
+
+.admin-login-page .login-brand-content {
+  padding-bottom: 140px;
+}
+
+.admin-login-page .login-brand-content h1 {
+  max-width: 560px;
+}
+
+.admin-login-receipt {
+  transform: rotate(-4deg);
+}
+
+.admin-login-receipt .login-receipt-status {
+  background: #2d4a3c;
+}
+
+.admin-login-card {
+  padding: clamp(34px, 4vw, 52px);
+}
+
+.admin-login-card h2 {
+  margin-bottom: 32px;
+}
+
+.admin-login-form .login-form-group {
+  margin-bottom: 20px;
+}
+
+.admin-login-form .login-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.login-input-wrap input.has-suffix {
+  padding-right: 50px;
+}
+
+.admin-login-eye {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  color: #8a968d;
+  background: transparent;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: color .18s, background .18s;
+}
+
+.admin-login-eye svg {
+  width: 19px;
+  height: 19px;
+}
+
+.admin-login-eye:hover {
+  color: #365b43;
+  background: #f0f4f0;
+}
+
+.admin-login-eye:focus-visible {
+  outline: 2px solid #486b54;
+  outline-offset: 1px;
+}
+
+.admin-login-error {
+  margin: -2px 0 16px;
+  padding: 10px 12px;
+  border: 1px solid #f3c7b5;
+  border-radius: 8px;
+  color: #a63b17;
+  background: #fdf2ec;
+  font-size: 13px;
+  line-height: 1.6;
+  animation: adminLoginErrorIn .2s ease-out;
+}
+
+.admin-login-card .login-submit:disabled {
+  opacity: .72;
+  cursor: wait;
+}
+
+.admin-login-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #ffffff55;
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: adminLoginSpin .7s linear infinite;
+}
+
+@keyframes adminLoginSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes adminLoginErrorIn {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 900px) {
+  .admin-login-receipt {
+    right: 10%;
+    bottom: 46px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-login-error,
+  .admin-login-spinner {
+    animation: none;
+  }
+}

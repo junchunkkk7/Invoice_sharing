@@ -25,6 +25,28 @@
   line-height: 1.5;
 }
 
+/* 注册申请提交成功后的提示卡片 */
+.register-success {
+  margin: 0 0 18px;
+  padding: 16px;
+  border: 1px solid #b7e4c7;
+  border-radius: 10px;
+  background: #f1fbf4;
+  color: #1f5f3a;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.register-success b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 15px;
+}
+
+.register-success p {
+  margin: 0;
+}
+
 .register-page .login-input-wrap.is-error input {
   border-color: #c94f3d;
   background: #fffafa;

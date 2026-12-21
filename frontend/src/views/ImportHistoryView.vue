@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 
 type NormalizedFile = {
   key: string
@@ -206,7 +207,7 @@ onBeforeUnmount(() => {
     <header class="ih-head ih-files-head">
       <div class="ih-files-top">
         <strong>文件 {{ selectedBatch?.fileCount || 0 }}</strong>
-        <a class="ih-all-link" href="/index/all">查看全部发票</a>
+        <RouterLink class="ih-all-link" to="/index/all">查看全部发票</RouterLink>
       </div>
       <div class="ih-summary">
         <span class="ih-success">成功 {{ selectedBatch?.successCount || 0 }}</span>
@@ -229,7 +230,7 @@ onBeforeUnmount(() => {
           <span v-if="file.status === 'failed'" class="ih-tag ih-tag-warn">导入失败</span>
           <span v-else class="ih-tag ih-tag-warn">已保存</span>
           <span class="ih-tag">发票 {{ file.status === 'failed' ? 0 : 1 }}</span>
-          <span v-if="file.amount !== null" class="ih-tag">金额 {{ formatAmount(file.amount) }}</span>
+          <span v-if="file.amount !== null" class="ih-tag">金额 <span class="ih-amount">{{ formatAmount(file.amount) }}</span></span>
         </span>
       </button>
       <p v-if="!selectedBatch?.files?.length" class="ih-empty">暂无文件记录</p>

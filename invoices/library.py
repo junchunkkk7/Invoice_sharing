@@ -1,6 +1,6 @@
 """Personal invoice fields, validation and list queries."""
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 import json
 import re
@@ -103,6 +103,8 @@ def extra_fields(row):
         "claimId": row.get("claim_id"),
         "claim_name": row.get("claim_name"),
         "claimed_at": str(row.get("claimed_at") or ""),
+        "linked_at": str(row.get("linked_at") or ""),
+        "claim_seq": int(row.get("claim_seq") or 0),
     }
 
 
@@ -143,7 +145,8 @@ def list_query(owner, args, *, deleted=False, invoice_id=None):
     order_by = ", ".join("user_invoice." + field for field in order.split(", "))
     sql = (
         "SELECT user_invoice.*, shared_invoice.id IS NOT NULL AS is_shared, "
-        "invoice_claim.name AS claim_name, invoice_claim.created_at AS claimed_at "
+        "invoice_claim.name AS claim_name, invoice_claim.created_at AS claimed_at, "
+        "user_invoice.claimed_at AS linked_at "
         "FROM user_invoice LEFT JOIN shared_invoice ON shared_invoice.id = user_invoice.id "
         "LEFT JOIN invoice_claim ON invoice_claim.id = user_invoice.claim_id "
         "AND invoice_claim.owner_user_id = user_invoice.owner_user_id "
@@ -165,3 +168,55 @@ def local_checks(row, duplicate):
     if duplicate:
         problems.append("个人发票库中存在相同票号，请核对是否重复导入")
     return problems
+
+
+NUMBER_PATTERN = re.compile(r"\d{8}|\d{20}")
+
+
+def verify_fields(data):
+    """校验独立查验页表单，返回清洗后的字段字典；不合法时抛 ValueError。"""
+    # 发票号码：必填，必须是 8 位或 20 位数字
+    number = clean_text(data.get("invoice_number", ""), 32)
+    if not NUMBER_PATTERN.fullmatch(number):
+        raise ValueError("请填写 8 位或 20 位数字的发票号码")
+    # 发票代码：选填，填了就必须是 10 位或 12 位数字
+    code = clean_text(data.get("invoice_code", ""), 20)
+    if code and not re.fullmatch(r"\d{10}|\d{12}", code):
+        raise ValueError("发票代码应为 10 位或 12 位数字，全电票可不填")
+    # 开票日期：按 YYYYMMDD 解析为 date 对象
+    try:
+        issued = datetime.strptime(str(data.get("invoice_date", "")).strip(), "%Y%m%d").date()
+    except ValueError:
+        raise ValueError("开票日期请按 YYYYMMDD 填写，例如 20241001") from None
+    # 日期范围：不能晚于今天，且只支持近 5 年内开具的发票
+    today = date.today()
+    if issued > today:
+        raise ValueError("开票日期不能晚于今天")
+    if issued < today.replace(year=today.year - 5):
+        raise ValueError("仅支持查验近 5 年内开具的发票")
+    # 开具金额：选填，复用 money() 校验金额格式与两位小数
+    amount = money(data.get("amount"))
+    # 校验码：选填，填了就必须是 5 位或 6 位数字
+    check_code = clean_text(str(data.get("check_code", "")), 6)
+    if check_code and not re.fullmatch(r"\d{5,6}", check_code):
+        raise ValueError("校验码请填写后 5 位或 6 位数字")
+    return {
+        "invoice_number": number, "invoice_code": code, "invoice_date": issued,
+        "amount": amount, "check_code": check_code,
+    }
+
+
+def compare_with_library(rows, fields):
+    """把查验表单与本人票夹中同票号发票比对，返回 (result, issues)。"""
+    # 票夹里没有该票号：只表示本人未录入，不能推断发票真伪
+    if not rows:
+        return "not_found", ["本人发票库中没有找到该发票号码，无法比对"]
+    row = rows[0]
+    issues = []
+    # 开票日期不一致
+    if row["invoice_date"] != fields["invoice_date"]:
+        issues.append("开票日期与票夹中的发票不一致")
+    # 用户填写了金额时，用 Decimal 精确比较，避免浮点误差
+    if fields["amount"] is not None and Decimal(row["amount"]) != fields["amount"]:
+        issues.append("开具金额与票夹中的发票不一致")
+    return ("mismatch", issues) if issues else ("matched", [])

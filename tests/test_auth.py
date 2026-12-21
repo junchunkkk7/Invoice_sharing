@@ -13,6 +13,7 @@ from common.app_loader import load_project_app
 
 create_app = load_project_app().create_app
 
+from app.admin import accounts as admin_accounts
 from app.auth import service
 from app.auth.service import (
     AccountDisabled,
@@ -29,7 +30,6 @@ ACTIVE_USER = {
     "user_id": 7,
     "login_name": "alice",
     "display_name": "张三",
-    "role": "USER",
     "account_status": "ACTIVE",
 }
 
@@ -157,8 +157,8 @@ class AuthRouteTests(unittest.TestCase):
 
 
 @unittest.skipUnless(
-    os.environ.get("RUN_MYSQL_TESTS") == "1",
-    "设置 RUN_MYSQL_TESTS=1 后运行真实 MySQL 集成测试",
+    os.environ.get("INVOICE_MYSQL_TEST") == "1",
+    "设置 INVOICE_MYSQL_TEST=1 后运行真实 MySQL 集成测试",
 )
 class AuthIntegrationTests(unittest.TestCase):
     def setUp(self):
@@ -167,35 +167,46 @@ class AuthIntegrationTests(unittest.TestCase):
         self.user_name = f"user_{suffix}"
         self.password = "SafePass123!"
         self.created_user_ids = []
+        self.created_admin_ids = []
         self.addCleanup(self._cleanup)
-        admin = service.create_admin(
+        # 管理员账号写入独立 admin_user 表，不再进入 login_user
+        admin = admin_accounts.create_admin(
             self.admin_name, self.password, display_name="集成测试管理员"
         )
-        self.created_user_ids.append(admin["user_id"])
+        self.created_admin_ids.append(admin["id"])
 
     def _cleanup(self):
-        if not self.created_user_ids:
-            return
-        ids = self.created_user_ids
-        marks = ", ".join(["%s"] * len(ids))
         conn = get_db_connection()
         try:
             with conn.cursor() as cursor:
-                cursor.execute(
-                    f"DELETE FROM notification WHERE recipient_user_id IN ({marks}) "
-                    f"OR account_application_id IN ("
-                    f"SELECT application_id FROM account_application "
-                    f"WHERE applicant_user_id IN ({marks}) OR reviewer_user_id IN ({marks}))",
-                    ids + ids + ids,
-                )
-                cursor.execute(
-                    f"DELETE FROM account_application "
-                    f"WHERE applicant_user_id IN ({marks}) OR reviewer_user_id IN ({marks})",
-                    ids + ids,
-                )
-                cursor.execute(
-                    f"DELETE FROM login_user WHERE id IN ({marks})", ids
-                )
+                if self.created_user_ids:
+                    ids = self.created_user_ids
+                    marks = ", ".join(["%s"] * len(ids))
+                    cursor.execute(
+                        f"DELETE FROM notification WHERE recipient_user_id IN ({marks}) "
+                        f"OR account_application_id IN ("
+                        f"SELECT application_id FROM account_application "
+                        f"WHERE applicant_user_id IN ({marks}))",
+                        ids + ids,
+                    )
+                    cursor.execute(
+                        f"DELETE FROM account_application WHERE applicant_user_id IN ({marks})",
+                        ids,
+                    )
+                    cursor.execute(
+                        f"DELETE FROM login_user WHERE id IN ({marks})", ids
+                    )
+                    # register_account 会写入「账号申请」系统日志，按用户名一并清理
+                    cursor.execute(
+                        "DELETE FROM admin_audit_log WHERE target LIKE %s",
+                        (f"%{self.user_name}%",),
+                    )
+                if self.created_admin_ids:
+                    admin_marks = ", ".join(["%s"] * len(self.created_admin_ids))
+                    cursor.execute(
+                        f"DELETE FROM admin_user WHERE id IN ({admin_marks})",
+                        self.created_admin_ids,
+                    )
             conn.commit()
         finally:
             conn.close()
@@ -217,21 +228,21 @@ class AuthIntegrationTests(unittest.TestCase):
         try:
             with conn.cursor() as cursor:
                 cursor.execute(
-                    "SELECT password AS password_hash, role, account_status "
+                    "SELECT password AS password_hash, account_status "
                     "FROM login_user WHERE id = %s",
                     (user_id,),
                 )
                 stored = cursor.fetchone()
                 self.assertEqual(stored["account_status"], "PENDING")
-                self.assertEqual(stored["role"], "USER")
                 self.assertNotEqual(stored["password_hash"], self.password)
                 self.assertTrue(
                     check_password_hash(stored["password_hash"], self.password)
                 )
+                # 普通用户的 notification 表不再写管理员审批提醒（管理员在独立表里）
                 cursor.execute(
-                    "SELECT COUNT(*) AS n FROM notification "
-                    "WHERE recipient_user_id = %s AND message_type = 'ACCOUNT_REVIEW'",
-                    (self.created_user_ids[0],),
+                    "SELECT COUNT(*) AS n FROM account_application "
+                    "WHERE applicant_user_id = %s AND status = 'PENDING'",
+                    (user_id,),
                 )
                 self.assertEqual(cursor.fetchone()["n"], 1)
         finally:
@@ -256,10 +267,13 @@ class AuthIntegrationTests(unittest.TestCase):
 
         user = service.authenticate_user(self.user_name, self.password)
         self.assertEqual(user["user_id"], user_id)
-        self.assertEqual(user["role"], "USER")
+        self.assertNotIn("role", user)
         self.assertNotIn("password_hash", user)
-        admin = service.authenticate_user(self.admin_name, self.password)
-        self.assertEqual(admin["role"], "ADMIN")
+        # 管理员账号只在 admin_user 表，普通用户登录逻辑查不到它
+        with self.assertRaises(InvalidCredentials):
+            service.authenticate_user(self.admin_name, self.password)
+        admin = admin_accounts.authenticate_admin(self.admin_name, self.password)
+        self.assertEqual(admin["username"], self.admin_name)
 
         conn = get_db_connection()
         try:
@@ -272,7 +286,7 @@ class AuthIntegrationTests(unittest.TestCase):
                 application = cursor.fetchone()
                 self.assertEqual(application["status"], "APPROVED")
                 self.assertEqual(
-                    application["reviewer_user_id"], self.created_user_ids[0]
+                    application["reviewer_user_id"], self.created_admin_ids[0]
                 )
                 self.assertIsNotNone(application["reviewed_at"])
                 cursor.execute(

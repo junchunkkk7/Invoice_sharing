@@ -1,0 +1,8 @@
+/* 管理后台样式入口：按外壳、工作台、控件、表格、弹窗、反馈和响应式顺序导入子模块。 */
+@import './admin/shell.css';
+@import './admin/dashboard.css';
+@import './admin/controls.css';
+@import './admin/tables.css';
+@import './admin/dialog.css';
+@import './admin/feedback.css';
+@import './admin/responsive.css';

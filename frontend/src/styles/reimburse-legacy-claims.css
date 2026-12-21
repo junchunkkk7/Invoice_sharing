@@ -89,6 +89,7 @@
 }
 
 .claim-card-total>div b {
+  color: var(--money);
   font-size: 12px;
   margin-top: 1px;
 }

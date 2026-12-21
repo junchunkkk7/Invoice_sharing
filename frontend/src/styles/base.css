@@ -7,6 +7,7 @@
   --paper: #fff;
   --canvas: #f8f9fb;
   --orange: #f36d35;
+  --money: #c1272d;
   --deep: #24352d;
   --green: #36a873;
   --blue: #4e9deb;
@@ -383,7 +384,7 @@ body {
 
 .money strong {
   display: block;
-  color: #202829;
+  color: var(--money);
   font-size: 16px;
 }
 

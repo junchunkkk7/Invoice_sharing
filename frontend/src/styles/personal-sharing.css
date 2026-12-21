@@ -63,6 +63,7 @@
 }
 
 .link-card-amount {
+  color: var(--money);
   font-size: 22px;
   font-weight: 700;
   letter-spacing: -.04em;

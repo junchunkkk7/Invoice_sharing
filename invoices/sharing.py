@@ -1,16 +1,17 @@
 """Invoice snapshots and the common visibility rule for all shared-file operations."""
 
 import json
-from pathlib import Path
 import re
 from tempfile import SpooledTemporaryFile
 import uuid
 from zipfile import ZipFile
 
-from flask import abort, current_app, send_file, session
+from flask import abort, send_file, session
 
 from app.common.database import transaction
 from app.invoices.library import extra_fields, invoice_date, invoice_fields, money
+from app.invoices.storage import ensure_user_invoice_folder, user_invoice_folder
+from app.points import service as points_service
 
 
 VISIBLE = """(s.owner_user_id = %s OR s.scope = 'all' OR
@@ -112,12 +113,15 @@ def share_personal(owner, ids, data):
         cursor.execute(f"SELECT id FROM shared_invoice WHERE id IN ({placeholders}) FOR UPDATE", tuple(ids))
         if cursor.fetchall():
             abort(409, "所选发票中已有共享记录，请刷新后重选，或先取消原共享")
+        # 每共享 1 张发票扣 10 积分；余额不足时整个共享操作回滚。
         for row in rows:
+            points_service.debit(cursor, owner, points_service.SHARE_COST, "SHARE",
+                                 "共享发票", ref_id=row["id"])
             publish(cursor, owner, row, scope, recipients)
 
 
 def file_path(row):
-    root = Path(current_app.config["INVOICE_UPLOAD_FOLDER"]).resolve()
+    root = user_invoice_folder(row["owner_user_id"])
     path = (root / row["stored_name"]).resolve()
     if path.parent != root or not path.is_file():
         abort(404, "找不到发票原件，请联系共享人")
@@ -141,6 +145,7 @@ def save_copy(owner, invoice_id):
             origin = row["origin_id"] or row["id"]
             path = file_path(row)
             content = path.read_bytes()
+            owner_folder = user_invoice_folder(owner)
             number = row["invoice_number"]
             cursor.execute(
                 "SELECT stored_name, deleted_at, (id = %s OR source_share_id = %s OR "
@@ -152,8 +157,9 @@ def save_copy(owner, invoice_id):
             )
             for item in cursor.fetchall():
                 if not item["same_invoice"]:
-                    other = path.with_name(item["stored_name"])
-                    if not other.is_file() or other.read_bytes() != content:
+                    other = (owner_folder / item["stored_name"]).resolve()
+                    if (other.parent != owner_folder or not other.is_file()
+                            or other.read_bytes() != content):
                         continue
                 if item["deleted_at"]:
                     abort(409, "相同发票已在回收站，请直接恢复")
@@ -165,7 +171,7 @@ def save_copy(owner, invoice_id):
                 "file_size_bytes": len(content), "stored_name": copy_id + path.suffix,
                 "source_share_id": origin, "source_shared_by": row["uploaded_by"],
             }
-            target = path.with_name(copy["stored_name"])
+            target = ensure_user_invoice_folder(owner) / copy["stored_name"]
             target.write_bytes(content)
             cursor.execute(f"INSERT INTO user_invoice ({', '.join(copy)}) "
                            f"VALUES ({', '.join(['%s'] * len(copy))})", tuple(copy.values()))

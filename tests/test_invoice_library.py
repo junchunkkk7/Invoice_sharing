@@ -19,11 +19,12 @@ from zipfile import ZipFile
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from app import create_app
 from app.common import database
-from app.invoices.library import invoice_fields, list_query, local_checks
+from app.invoices.library import compare_with_library, invoice_fields, list_query, local_checks, verify_fields
 from app.invoices.routes import CREATE_USER_INVOICE_TABLE, CREATE_TABLE
 
 BASE = "/api/user/invoices"
 ROOT = Path(__file__).resolve().parents[1]
+SAMPLE_DIR = ROOT / "Invoice_test_example"
 
 
 @contextmanager
@@ -56,7 +57,18 @@ def isolated_app(legacy_share=False):
                                    "invoice_date, amount, seller, category, uploaded_by) "
                                    "SELECT id, original_name, stored_name, mime_type, invoice_date, amount, "
                                    "seller, category, 'alice' FROM user_invoice")
-                (Path(uploads) / "legacy.jpg").write_bytes((ROOT / "发票案例2.jpg").read_bytes())
+                    db.execute("CREATE TABLE point_account (user_id INT PRIMARY KEY, balance INT NOT NULL DEFAULT 0) "
+                               "ENGINE=InnoDB")
+                    db.execute("CREATE TABLE point_ledger (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, "
+                               "user_id INT NOT NULL, delta INT NOT NULL, balance_after INT NOT NULL, "
+                               "type ENUM('RECHARGE','REDEEM','SHARE','SHARE_REFUND','ADJUST') NOT NULL, "
+                               "ref_id VARCHAR(64) NULL, note VARCHAR(255) NOT NULL DEFAULT '', "
+                               "created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), "
+                               "KEY idx_point_ledger_user (user_id, id)) ENGINE=InnoDB")
+                    db.execute("INSERT INTO point_account VALUES (1, 100000), (2, 100000)")
+                (Path(uploads) / "user_1").mkdir(parents=True, exist_ok=True)
+                (Path(uploads) / "user_1" / "legacy.jpg").write_bytes(
+                    (SAMPLE_DIR / "发票案例2.jpg").read_bytes())
                 app = create_app({"TESTING": True, "SECRET_KEY": "test", "INVOICE_UPLOAD_FOLDER": uploads})
                 runner = app.test_cli_runner()
                 result = runner.invoke(args=["shared_invoices", "init-library"])
@@ -73,7 +85,7 @@ class LibraryValidationTests(unittest.TestCase):
         client = app.test_client()
         with client.session_transaction() as user:
             user["username"] = "alice"
-        with patch("app.invoices.routes._query", side_effect=[[{"id": 1}], []]) as query:
+        with patch("app.invoices.routes._shared._query", side_effect=[[{"id": 1}], []]) as query:
             response = client.get(BASE)
             self.assertEqual(response.status_code, 503)
             self.assertIn("尚未初始化", response.json["error"])
@@ -101,13 +113,40 @@ class LibraryValidationTests(unittest.TestCase):
         row["amount"] += 1
         self.assertEqual(len(local_checks(row, True)), 2)
 
+    def test_verify_fields(self):
+        fields = verify_fields({"invoice_number": " 26442000004898123161 ", "invoice_date": "20260505",
+                                "invoice_code": "044002000000", "amount": "295", "check_code": "123456"})
+        self.assertEqual(fields["invoice_number"], "26442000004898123161")
+        self.assertEqual(fields["invoice_date"], date(2026, 5, 5))
+        self.assertEqual(fields["amount"], Decimal("295"))
+        self.assertEqual(verify_fields({"invoice_number": "12345678", "invoice_date": "20260505"})["amount"], None)
+        for bad in ({"invoice_number": "123", "invoice_date": "20260505"},
+                    {"invoice_number": "12345678", "invoice_date": "2026-05-05"},
+                    {"invoice_number": "12345678", "invoice_date": "20991231"},
+                    {"invoice_number": "12345678", "invoice_date": "20100101"},
+                    {"invoice_number": "12345678", "invoice_date": "20260505", "invoice_code": "123"},
+                    {"invoice_number": "12345678", "invoice_date": "20260505", "check_code": "12"},
+                    {"invoice_number": "12345678", "invoice_date": "20260505", "amount": "0.001"}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                verify_fields(bad)
+
+    def test_compare_with_library(self):
+        fields = {"invoice_number": "12345678", "invoice_date": date(2026, 5, 5), "amount": Decimal("295")}
+        rows = [{"invoice_date": date(2026, 5, 5), "amount": Decimal("295.00")}]
+        self.assertEqual(compare_with_library(rows, fields), ("matched", []))
+        self.assertEqual(compare_with_library(rows, {**fields, "amount": None}), ("matched", []))
+        result, issues = compare_with_library(rows, {**fields, "amount": Decimal("296")})
+        self.assertEqual(result, "mismatch")
+        self.assertEqual(issues, ["开具金额与票夹中的发票不一致"])
+        self.assertEqual(compare_with_library([], fields)[0], "not_found")
+
 
 class WorkspaceRouteTests(unittest.TestCase):
     def test_workspace_page_paths(self):
         app = create_app({"TESTING": True})
         client = app.test_client()
         with patch("app.auth.routes.vue_entry", side_effect=lambda path="": f"vue:{path}"):
-            for page in ("all", "unlinked", "linked", "reimburse", "projectShare", "personal", "verify", "mail", "trash", "imports", "home"):
+            for page in ("all", "unlinked", "linked", "reimburse", "projectShare", "personal", "verify", "mail", "trash", "imports", "home", "points"):
                 response = client.get(f"/index/{page}")
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.get_data(as_text=True), f"vue:index/{page}")
@@ -139,7 +178,7 @@ class LibraryMySQLTests(unittest.TestCase):
 
     def upload(self, client):
         result = client.post(BASE, data={
-            "file": (BytesIO((ROOT / "发票案例1.jpg").read_bytes()), "票据.jpg"),
+            "file": (BytesIO((SAMPLE_DIR / "发票案例1.jpg").read_bytes()), "票据.jpg"),
             "invoice_date": "2026-05-05", "amount": "295", "category": "餐饮费",
             "buyer": "购买方", "seller": "销售方A", "goods": "餐饮服务", "invoice_type": "普票",
             "invoice_number": "26442000004898123161", "pre_tax_amount": "278.30", "tax_amount": "16.70",
@@ -284,7 +323,7 @@ class LibraryMySQLTests(unittest.TestCase):
         with self.bob.post(shared + "/archive", json=ids) as resp:
             with ZipFile(BytesIO(resp.data)) as bundle:
                 self.assertEqual(len(bundle.namelist()), 2)
-                self.assertIn((ROOT / "发票案例1.jpg").read_bytes(), [bundle.read(f) for f in bundle.namelist()])
+                self.assertIn((SAMPLE_DIR / "发票案例1.jpg").read_bytes(), [bundle.read(f) for f in bundle.namelist()])
         result = self.bob.post(path + "/save")
         self.assertEqual(result.status_code, 201, result.data)
         saved = result.json["invoice_id"]
@@ -303,11 +342,47 @@ class LibraryMySQLTests(unittest.TestCase):
         self.assertEqual(copy["note"], "")
         self.assertEqual(copy["items"][0]["name"], "餐费")
         with self.bob.get(copy["file_url"]) as resp:
-            self.assertEqual(resp.data, (ROOT / "发票案例1.jpg").read_bytes())
+            self.assertEqual(resp.data, (SAMPLE_DIR / "发票案例1.jpg").read_bytes())
         self.assertEqual(self.bob.post("/api/user/claims", json={"ids": [saved], "name": "副本"}).status_code, 200)
         self.assertEqual(self.client.post("/api/user/claims", json={"ids": [item], "name": "原票"}).status_code, 409)
         self.assertEqual(self.client.post(post, json={**data, "recipient_ids": [3]}).status_code, 200)
         self.assertEqual(self.bob.get(path + "/file").status_code, 404)
+
+    def test_verification_lookup(self):
+        self.upload(self.client)
+        url = BASE + "/verifications"
+        self.assertEqual(self.app.test_client().post(url, json={}).status_code, 401)
+        self.assertEqual(self.app.test_client().get(url).status_code, 401)
+        data = {"invoice_number": "26442000004898123161", "invoice_date": "20260505", "amount": "295"}
+        first = self.client.post(url, json=data)
+        self.assertEqual(first.status_code, 201, first.data)
+        self.assertEqual((first.json["mode"], first.json["result"], first.json["issues"]), ("local", "matched", []))
+        mismatch = self.client.post(url, json={**data, "amount": "296", "check_code": "123456"})
+        self.assertEqual(mismatch.json["result"], "mismatch")
+        self.assertEqual(mismatch.json["issues"], ["开具金额与票夹中的发票不一致"])
+        self.assertEqual(self.client.post(url, json={**data, "invoice_date": "20260506"}).json["issues"],
+                         ["开票日期与票夹中的发票不一致"])
+        # 其他用户看不到 alice 的票，只能得到“票夹未找到”
+        self.assertEqual(self.bob.post(url, json=data).json["result"], "not_found")
+        self.assertEqual([row["result"] for row in self.bob.get(url).json["records"]], ["not_found"])
+        for bad in ({"invoice_number": "123", "invoice_date": "20260505"},
+                    {"invoice_number": "12345678", "invoice_date": "2026-05-05"},
+                    {"invoice_number": "12345678", "invoice_date": "20260505", "amount": "abc"},
+                    {"invoice_number": "12345678", "invoice_date": "20260505", "check_code": "12"}):
+            self.assertEqual(self.client.post(url, json=bad).status_code, 400, bad)
+        # 每日每票最多 5 次，按票号独立计数
+        fresh = {"invoice_number": "12345678", "invoice_date": "20260505"}
+        for _ in range(5):
+            self.assertEqual(self.client.post(url, json=fresh).status_code, 201)
+        self.assertEqual(self.client.post(url, json=fresh).status_code, 429)
+        records = self.client.get(url).json["records"]
+        self.assertEqual(len(records), 8)
+        self.assertEqual(sum(row["invoice_number"] == "12345678" for row in records), 5)
+        matched = [row for row in records if row["result"] == "matched"]
+        self.assertEqual(len(matched), 1)
+        self.assertEqual(matched[0]["invoice_date"], "2026-05-05")
+        self.assertEqual(matched[0]["amount"], 295.0)
+        self.assertEqual(matched[0]["issues"], [])
 
     def test_duplicate_number_or_file(self):
         item = self.upload(self.client)
@@ -319,7 +394,7 @@ class LibraryMySQLTests(unittest.TestCase):
         self.assertEqual(self.bob.post(path).status_code, 409)
         with database.transaction() as db:
             db.execute("UPDATE user_invoice SET file_size_bytes=%s, invoice_number='' WHERE id=%s",
-                       ((ROOT / "发票案例1.jpg").stat().st_size, other))
+                       ((SAMPLE_DIR / "发票案例1.jpg").stat().st_size, other))
         self.assertEqual(self.bob.post(path).status_code, 409)
         self.assertEqual(len(self.bob.get(BASE).json["invoices"]), 1)
 
@@ -340,9 +415,138 @@ class LibraryMySQLTests(unittest.TestCase):
         self.assertEqual(self.client.delete(BASE + "/" + alice).status_code, 409)
         self.assertEqual(self.client.get(BASE + "?status=linked").json["invoices"][0]["claim_name"], "报销")
 
+    def test_claim_detail_lifecycle(self):
+        first = self.upload(self.client)
+        second = self.upload(self.client)
+        third = self.upload(self.client)
+        created = self.client.post("/api/user/claims", json={"ids": [first, second], "name": "报销单 12月20日"})
+        self.assertEqual(created.status_code, 200, created.data)
+        listed = self.client.get(BASE + "?status=linked").json["invoices"]
+        claim_id = listed[0]["claimId"]
+        self.assertTrue(all(row["linked_at"] for row in listed))
+
+        detail = self.client.get(f"/api/user/claims/{claim_id}")
+        self.assertEqual(detail.status_code, 200, detail.data)
+        self.assertEqual(detail.json["claim"]["name"], "报销单 12月20日")
+        self.assertEqual([row["id"] for row in detail.json["claim"]["invoices"]], [first, second])
+        self.assertEqual(self.bob.get(f"/api/user/claims/{claim_id}").status_code, 404)
+        self.assertEqual(self.bob.patch(f"/api/user/claims/{claim_id}", json={"name": "x"}).status_code, 404)
+        self.assertEqual(self.bob.delete(f"/api/user/claims/{claim_id}").status_code, 404)
+
+        renamed = self.client.patch(f"/api/user/claims/{claim_id}", json={"name": " 十月出差 "})
+        self.assertEqual(renamed.status_code, 200, renamed.data)
+        self.assertEqual(renamed.json["claim"]["name"], "十月出差")
+        self.assertEqual(self.client.patch(f"/api/user/claims/{claim_id}", json={"name": ""}).status_code, 400)
+
+        self.assertEqual(self.client.post(f"/api/user/claims/{claim_id}/invoices",
+                                          json={"ids": [first]}).status_code, 409)
+        self.assertEqual(self.bob.post(f"/api/user/claims/{claim_id}/invoices",
+                                       json={"ids": [third]}).status_code, 404)
+        appended = self.client.post(f"/api/user/claims/{claim_id}/invoices", json={"ids": [third]})
+        self.assertEqual(appended.status_code, 200, appended.data)
+        ordered = self.client.get(f"/api/user/claims/{claim_id}").json["claim"]["invoices"]
+        self.assertEqual([row["id"] for row in ordered], [first, second, third])
+        self.assertEqual(self.client.get(f"/api/user/claims/{claim_id}").json["claim"]["invoices"][0]["status"],
+                         "linked")
+
+        exported = self.client.post(f"/api/user/claims/{claim_id}/export", json={"order": "desc"})
+        self.assertEqual(exported.status_code, 200, exported.data)
+        with ZipFile(BytesIO(exported.data)) as book:
+            self.assertIn("xl/worksheets/sheet2.xml", book.namelist())
+            stats = book.read("xl/worksheets/sheet1.xml").decode("utf-8")
+            self.assertIn("报销项目统计表", stats)
+            self.assertIn("餐饮费", stats)
+            self.assertIn("885", stats)
+            self.assertEqual(len(book.read("xl/workbook.xml").decode("utf-8").split("<sheet ")) - 1, 2)
+        self.assertEqual(self.client.post(f"/api/user/claims/{claim_id}/export",
+                                          json={"order": "bad"}).status_code, 400)
+
+        merged = self.client.post(f"/api/user/claims/{claim_id}/merge", json={"order": "desc"})
+        self.assertEqual(merged.status_code, 200, merged.data)
+        import pymupdf
+        with pymupdf.open(stream=merged.data, filetype="pdf") as pdf:
+            self.assertGreaterEqual(pdf.page_count, 4)
+            cover = pdf[0].get_text()
+            self.assertIn("发票文件打印单", cover)
+            self.assertIn("十月出差", cover)
+            self.assertIn("885.00", cover)
+
+        removed = self.client.delete(f"/api/user/claims/{claim_id}/invoices/{second}")
+        self.assertEqual(removed.status_code, 200, removed.data)
+        self.assertEqual({row["id"] for row in self.client.get(BASE + "?status=unlinked").json["invoices"]},
+                         {second, "a" * 32})
+        self.assertEqual(self.client.delete(f"/api/user/claims/{claim_id}/invoices/{second}").status_code, 404)
+
+        deleted = self.client.delete(f"/api/user/claims/{claim_id}")
+        self.assertEqual(deleted.status_code, 200, deleted.data)
+        self.assertEqual(deleted.json["unlinked"], 2)
+        self.assertEqual(self.client.get(f"/api/user/claims/{claim_id}").status_code, 404)
+        self.assertEqual({row["id"] for row in self.client.get(BASE + "?status=unlinked").json["invoices"]},
+                         {first, second, third, "a" * 32})
+
+        # 空报销单导出或打印给出明确提示，删除后不能再次删除
+        empty_claim = self.client.post("/api/user/claims", json={"ids": [first], "name": "单张"})
+        self.assertEqual(empty_claim.status_code, 200)
+        single_id = self.client.get(BASE + "?status=linked").json["invoices"][0]["claimId"]
+        self.assertEqual(self.client.delete(f"/api/user/claims/{single_id}/invoices/{first}").status_code, 200)
+        self.assertEqual(self.client.post(f"/api/user/claims/{single_id}/export", json={}).status_code, 400)
+        self.assertEqual(self.client.post(f"/api/user/claims/{single_id}/merge", json={}).status_code, 400)
+        self.assertEqual(self.client.delete(f"/api/user/claims/{single_id}").status_code, 200)
+        self.assertEqual(self.client.delete(f"/api/user/claims/{single_id}").status_code, 404)
+
+    def test_per_user_storage_layout(self):
+        upload_dir = Path(self.app.config["INVOICE_UPLOAD_FOLDER"])
+        alice = self.upload(self.client)
+
+        def stored_name(invoice_id):
+            with database.transaction() as db:
+                db.execute("SELECT stored_name FROM user_invoice WHERE id = %s", (invoice_id,))
+                return db.fetchone()["stored_name"]
+
+        alice_name = stored_name(alice)
+        self.assertTrue((upload_dir / "user_1" / alice_name).is_file())
+        self.assertFalse((upload_dir / alice_name).exists())
+
+        attach = self.client.post(f"{BASE}/{alice}/attachments",
+                                  data={"file": (BytesIO(b"sample"), "行程单.pdf")})
+        self.assertEqual(attach.status_code, 201, attach.data)
+        with database.transaction() as db:
+            db.execute("SELECT stored_name FROM invoice_attachment WHERE invoice_id = %s", (alice,))
+            attachment_name = db.fetchone()["stored_name"]
+        self.assertTrue((upload_dir / "user_1" / "attachments" / attachment_name).is_file())
+
+        self.assertEqual(self.client.post(f"{BASE}/{alice}/share", json={"scope": "all"}).status_code, 200)
+        saved = self.bob.post(f"/api/invoices/{alice}/save")
+        self.assertEqual(saved.status_code, 201, saved.data)
+        copy_id = saved.json["invoice_id"]
+        copy_name = stored_name(copy_id)
+        self.assertTrue((upload_dir / "user_2" / copy_name).is_file())
+        self.assertFalse((upload_dir / "user_1" / copy_name).exists())
+        self.assertTrue((upload_dir / "user_1" / alice_name).is_file())
+
+        self.assertEqual(self.client.delete(f"{BASE}/{alice}").status_code, 200)
+        self.assertEqual(self.client.post(BASE + "/purge", json={"ids": [alice]}).status_code, 200)
+        self.assertTrue((upload_dir / "user_1" / alice_name).is_file())
+        self.assertFalse((upload_dir / "user_1" / "attachments" / attachment_name).exists())
+        self.assertTrue((upload_dir / "user_2" / copy_name).is_file())
+
     @unittest.skipUnless(os.environ.get("INVOICE_BROWSER_TEST") == "1", "Requires Playwright and Chrome")
     def test_library_browser(self):
         self.browser("invoice_browser.cjs")
+
+    @unittest.skipUnless(os.environ.get("INVOICE_BROWSER_TEST") == "1", "Requires Playwright and Chrome")
+    def test_claim_browser(self):
+        first = self.upload(self.client)
+        second = self.upload(self.client)
+        third = self.upload(self.client)
+        self.assertEqual(self.client.patch(f"{BASE}/{second}",
+                                           json={"category": "交通费", "amount": "292.00"}).status_code, 200)
+        self.assertEqual(self.client.patch(f"{BASE}/{third}",
+                                           json={"seller": "追加测试销售方", "amount": "145.50"}).status_code, 200)
+        created = self.client.post("/api/user/claims",
+                                   json={"ids": [second, first], "name": "报销单 12月20日"})
+        self.assertEqual(created.status_code, 200, created.data)
+        self.browser("claim_browser.cjs")
 
     @unittest.skipUnless(os.environ.get("INVOICE_BROWSER_TEST") == "1", "Requires Playwright and Chrome")
     def test_sharing_browser(self):
@@ -355,8 +559,8 @@ class LibraryMySQLTests(unittest.TestCase):
             thread.start()
             try:
                 subprocess.run(
-                    ["node", "tests/" + script, str(server.server_port)],
-                    cwd=ROOT, check=True, timeout=210,
+                    ["node", str(ROOT / "tests" / script), str(server.server_port)],
+                    cwd=SAMPLE_DIR, check=True, timeout=210,
                 )
             finally:
                 server.shutdown()

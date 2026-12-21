@@ -1,0 +1,139 @@
+/* 报销单追加弹窗样式：定义宽弹窗、发票多选列表、勾选状态和删除确认按钮。 */
+#reimburse .rb-modal-wide {
+  width: min(720px, 100%);
+}
+
+#reimburse .rb-modal-card input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  accent-color: #db6800;
+}
+
+#reimburse .rb-modal-danger {
+  border: 1px solid #c94f3d;
+  background: #c94f3d;
+  color: #fff;
+}
+
+#reimburse .rb-modal-danger:hover:not(:disabled) {
+  border-color: #b23927;
+  background: #b23927;
+}
+
+#reimburse .rb-modal-actions .rb-modal-danger:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+#reimburse .rb-append-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+#reimburse .rb-append-tools input[type="search"] {
+  flex: 1;
+  height: 36px;
+}
+
+#reimburse .rb-append-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #40444d;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#reimburse .rb-append-list {
+  max-height: min(46vh, 380px);
+  overflow-y: auto;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+}
+
+#reimburse .rb-append-empty {
+  margin: 0;
+  padding: 36px 16px;
+  color: #7a7a7a;
+  font-size: 13px;
+  text-align: center;
+}
+
+#reimburse .rb-append-row {
+  display: grid;
+  grid-template-columns: 20px 112px minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #f5f5f5;
+  cursor: pointer;
+}
+
+#reimburse .rb-append-row:last-child {
+  border-bottom: 0;
+}
+
+#reimburse .rb-append-row:hover {
+  background: #fafafa;
+}
+
+#reimburse .rb-append-row.checked {
+  background: #fffaf5;
+}
+
+#reimburse .rb-append-amount {
+  display: flex;
+  flex-direction: column;
+  color: var(--money);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#reimburse .rb-append-amount small {
+  color: #7a7a7a;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+#reimburse .rb-append-party {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: #1d1f23;
+  font-size: 13px;
+}
+
+#reimburse .rb-append-party small {
+  overflow: hidden;
+  color: #7a7a7a;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#reimburse .rb-append-goods {
+  overflow: hidden;
+  color: #7a7a7a;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#reimburse .rb-append-count {
+  margin-right: auto;
+  color: #7a7a7a;
+  font-size: 13px;
+}
+
+#reimburse .rb-append-count b {
+  color: #1d1f23;
+}
+

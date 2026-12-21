@@ -98,11 +98,16 @@ def favicon():
 
 @bp.get("/")
 def index_login():
+    # 管理员会话不能进入普通用户登录页，直接回到管理后台
+    if session.get("admin_id"):
+        return redirect("/admin")
     return vue_entry()
 
 
 @bp.get("/register")
 def index_register():
+    if session.get("admin_id"):
+        return redirect("/admin")
     return vue_entry("register")
 
 # 工作台子页面：每个页面对应一条独立路径 /index/<page>（全部发票为 /index/all）。
@@ -118,17 +123,38 @@ WORKSPACE_PAGES = {
     "imports",
     "personal",
     "home",
+    "points",
 }
 
 
 @bp.get("/index")
 @bp.get("/index/<page>")
 def index(page=None):
+    # 管理员账号只能停留在管理后台，不能进入普通用户工作台
+    if session.get("admin_id"):
+        return redirect("/admin")
     if page is None:
         return redirect(url_for("auth.index", page="all"))
     if page.lower() not in WORKSPACE_PAGES or page.lower() == "all_invoice":
         return redirect(url_for("auth.index", page="all"))
     return vue_entry("index/" + page)
+
+
+@bp.get("/admin")
+@bp.get("/admin/<path:sub>")
+def admin_page(sub=None):
+    """管理员界面入口：未登录管理员时跳转到独立的管理员登录页。
+
+    注意：管理员账号只存在于 admin_user 表，普通用户会话没有 admin_id，
+    因此普通用户打开 /admin 也只会被送到 /admin/login，无法进入管理后台。
+    """
+    if sub == "login":
+        if session.get("admin_id"):
+            return redirect("/admin")
+        return vue_entry("admin/login")
+    if not session.get("admin_id"):
+        return redirect("/admin/login")
+    return vue_entry("admin")
 
 
 @bp.post("/login")
@@ -158,6 +184,17 @@ def login():
         # 与“用户不存在”使用同一句提示，不向外界暴露哪些用户名已注册
         return '用户名或密码错误 <a href="/">返回登录</a>', 400
 
+    # 只有 ACTIVE 账号可以登录；旧表没有 account_status 列时按正常账号处理
+    status = user.get("account_status")
+    if status is not None and status != "ACTIVE":
+        _record_attempt(name, ip, False)
+        message = (
+            "账号已被停用，请联系管理员"
+            if status == "DISABLED"
+            else "账号正在等待管理员审批，审批通过后才能登录"
+        )
+        return f'{message} <a href="/">返回登录</a>', 403
+
     session.clear()                      # 防止会话固定攻击：登录成功后换用全新会话
     session["user_id"] = user_id
     session["username"] = user.get("username") or name
@@ -168,6 +205,7 @@ def login():
             (_hash_password(password), user_id),
         )
     _record_attempt(name, ip, True)
+    # 普通用户登录只进入票夹工作台；管理员账号不在 login_user 表，无法从这里登录
     return redirect(url_for("auth.index")) #url_for指得是函数名
 
 
@@ -238,8 +276,11 @@ def change_password():
 
 @bp.get("/api/auth/me")
 def me():
-    """返回当前登录用户信息，供前端账号区域显示真实用户名。"""
-    if not session.get("username"):
+    """返回当前登录普通用户信息，供前端账号区域显示真实用户名。
+
+    管理员会话使用独立的 admin_id，不包含 username，这里会直接返回 401。
+    """
+    if not session.get("username") or session.get("admin_id"):
         return jsonify({"error": "未登录"}), 401
     user_id = session.get("user_id")
     user = None
@@ -294,12 +335,11 @@ def _api_data():
 
 
 def _service_login_session(user):
-    """接口登录成功后写会话：user_id / username / role，并延长有效期。"""
+    """接口登录成功后写普通用户会话：只写 user_id / username，不包含任何管理员标记。"""
     session.clear()
     session.permanent = True
     session["user_id"] = int(user["user_id"])
     session["username"] = user["login_name"]
-    session["role"] = user["role"]
 
 
 @bp.post("/api/auth/register")

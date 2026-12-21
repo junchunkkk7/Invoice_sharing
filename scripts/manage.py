@@ -26,6 +26,7 @@ load_project_app()
 
 import pymysql
 
+from app.admin import accounts as admin_accounts
 from app.auth import service
 from app.auth.service import AuthError
 from app.common.database import get_db_connection
@@ -47,13 +48,28 @@ def command_db_check(_args):
             has_account_status = bool(cursor.fetchone()["n"])
             cursor.execute("SELECT COUNT(*) AS n FROM login_user")
             user_count = cursor.fetchone()["n"]
+            cursor.execute(
+                "SELECT COUNT(*) AS n FROM information_schema.tables "
+                "WHERE table_schema = DATABASE() AND table_name = 'admin_user'"
+            )
+            has_admin_table = bool(cursor.fetchone()["n"])
+            admin_count = None
+            if has_admin_table:
+                cursor.execute("SELECT COUNT(*) AS n FROM admin_user")
+                admin_count = cursor.fetchone()["n"]
         print(f"数据库：{info['db']}（MySQL {info['version']}）")
         print(f"表数量：{len(tables)}")
         print(f"login_user.account_status：{'已存在' if has_account_status else '缺失'}")
         print(f"用户数量：{user_count}")
+        print(
+            "admin_user 管理员表："
+            + (f"已存在（{admin_count} 个管理员）" if has_admin_table else "缺失")
+        )
         if not has_account_status:
             print("请先执行：python scripts/manage.py migrate-auth")
             return 1
+        if not has_admin_table:
+            print("请先执行：migrations/011_admin_account_isolation.sql")
     finally:
         conn.close()
     return 0
@@ -67,9 +83,20 @@ def command_migrate_auth(_args):
         print("请确认已执行建表脚本，且 .env 中的数据库连接正确。")
         return 1
     if changed:
-        print("迁移完成：已为 login_user 表增加 display_name / role / account_status / created_at 列。")
+        print("迁移完成：已为 login_user 表增加 display_name / account_status / created_at 列。")
     else:
         print("无需迁移：login_user 已有 account_status 列。")
+    return 0
+
+
+def command_migrate_points(_args):
+    try:
+        from app.points import schema
+        schema.migrate()
+    except pymysql.MySQLError as error:
+        print(f"迁移失败：{error}")
+        return 1
+    print("积分迁移完成：已创建 point_account 与 point_ledger 表。")
     return 0
 
 
@@ -82,7 +109,8 @@ def command_create_admin(args):
             print("两次输入的密码不一致。")
             return 2
     try:
-        user = service.create_admin(
+        # 管理员账号写入独立的 admin_user 表，不再操作 login_user
+        admin = admin_accounts.create_admin(
             args.login_name,
             password,
             display_name=args.display_name,
@@ -94,8 +122,8 @@ def command_create_admin(args):
         print(f"创建失败：{error}")
         return 1
     print(
-        f"管理员创建成功：{user['display_name']}（{user['login_name']}，"
-        f"user_id={user['user_id']}）。"
+        f"管理员创建成功：{admin['display_name']}（{admin['username']}，"
+        f"admin_id={admin['id']}）。"
     )
     return 0
 
@@ -143,11 +171,16 @@ def build_parser():
     db_check.set_defaults(handler=command_db_check)
 
     migrate = subparsers.add_parser(
-        "migrate-auth", help="为 login_user 补充审批所需的 display_name / role / account_status / created_at 列"
+        "migrate-auth", help="为 login_user 补充审批所需的 display_name / account_status / created_at 列"
     )
     migrate.set_defaults(handler=command_migrate_auth)
 
-    create_admin = subparsers.add_parser("create-admin", help="创建可直接登录的管理员账号")
+    migrate_points = subparsers.add_parser(
+        "migrate-points", help="创建积分账户表 point_account 与流水表 point_ledger"
+    )
+    migrate_points.set_defaults(handler=command_migrate_points)
+
+    create_admin = subparsers.add_parser("create-admin", help="在独立的 admin_user 表创建管理员账号")
     create_admin.add_argument("login_name", help="管理员登录名")
     create_admin.add_argument("--display-name", help="显示姓名，默认与登录名相同")
     create_admin.set_defaults(handler=command_create_admin)

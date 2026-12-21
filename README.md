@@ -2,7 +2,7 @@
 
 票夹是一个 Vue + TypeScript 前端、Flask 后端和 MySQL 数据库组成的发票管理项目。用户可以上传发票文件，Flask 提取文档字段或调用 RapidOCR 识别票面，前端展示可编辑的识别结果；用户核对确认后，服务器保存原件和发票字段。个人发票可以在“全部发票”中查看，也可以主动分享到共享发票列表。
 
-当前项目面向本机开发和演示。OCR 校对、个人发票、附件、文件夹、报销关联和共享发票已接入 Flask 和 MySQL。详情查验只做本地一致性检查。独立的模拟查验页、收票邮箱和微信导入仍用于演示。
+当前项目面向本机开发和演示。OCR 校对、个人发票、附件、文件夹、报销关联和共享发票已接入 Flask 和 MySQL。详情查验和独立查验页只在本地检查一致性或与本人票夹比对，结果不代表税务机关验真。收票邮箱可连接已有的 QQ 或网易 163 邮箱，微信导入仍用于演示。
 
 ## 目录
 
@@ -15,6 +15,7 @@
 - [页面和接口](#页面和接口)
 - [数据保存位置](#数据保存位置)
 - [构建前端](#构建前端)
+- [从邮箱导入发票](#从邮箱导入发票)
 - [测试](#测试)
 
 ## 项目结构
@@ -28,24 +29,51 @@ E:\app/
 │  ├─ database.py              # PyMySQL 数据库连接
 │  └─ app_loader.py            # 按路径加载项目根目录为 app 包
 ├─ invoices/
+│  ├─ batch/                   # 批量处理包：naming.py 重命名、excel.py 导出、merge.py 合并 PDF、claim_export.py 报销单导出
+│  ├─ routes/                  # 发票 API 路由包：__init__.py 注册蓝图并导出兼容符号
+│  │  ├─ schema.py             # 用户发票、共享发票、查验记录等建表语句
+│  │  ├─ serializers.py        # 发票对象序列化
+│  │  ├─ details.py            # 发票详情、编辑、移动与批量接口
+│  │  ├─ recognition.py        # OCR 识别入口
+│  │  ├─ mailbox.py            # 邮箱连接、只读同步与附件读取
+│  │  ├─ categories.py         # 分类管理与批量改分类
+│  │  ├─ folders.py            # 文件夹接口
+│  │  ├─ files.py              # 原件、预览与附件接口
+│  │  ├─ personal.py           # 个人发票列表、保存与回收站接口
+│  │  ├─ batch_routes.py       # 导出、合并、重命名等批量路由
+│  │  ├─ claims.py             # 报销单路由
+│  │  ├─ sharing_routes.py     # 共享发票路由
+│  │  └─ verifications.py      # 发票查验路由
 │  ├─ library.py               # 发票字段校验、列表查询与一致性检查
-│  ├─ batch.py                 # 批量导出 Excel、合并 PDF 与重命名
 │  ├─ ocr.py                   # RapidOCR 初始化和字段提取
 │  ├─ document_ocr.py          # PDF、OFD、XML 和多页 TIFF 识别
 │  ├─ settings.py              # 自定义分类与重复发票清理
-│  └─ routes.py                # OCR、个人发票、共享发票 API
+│  └─ sharing.py               # 共享发票存储与查询逻辑
+├─ admin/                      # 管理后台接口（账号审批、用户、发票、充值记录、积分流水、审计日志）
+│  ├─ accounts.py              # 管理员独立账号表 admin_user 的登录、查询与创建（与 login_user 隔离）
+│  ├─ routes.py                # /api/admin/*：管理员登录/退出/me 与后台业务接口
+│  └─ service.py               # 管理后台数据快照与审批/启停/发票审核事务逻辑
+├─ points/                     # 积分余额、流水、充值与兑换接口
 ├─ docs/                       # 接口文档与数据库说明文档
-├─ migrations/                 # 数据库增量 SQL（001–005）
+├─ migrations/                 # 数据库增量 SQL（001–011）
 ├─ scripts/
-│  └─ manage.py                # 数据库检查与认证字段迁移命令
+│  └─ manage.py                # 数据库检查、认证与积分迁移命令
 ├─ 用例图/                     # 需求分析、UML 图和生产开发计划
 ├─ frontend/                   # Vue 3 + TypeScript + Vite 前端
 │  ├─ src/
 │  │  ├─ api/invoices.ts       # 发票 API 客户端
+│  │  ├─ api/points.ts         # 积分 API 客户端
 │  │  ├─ router/               # Vue Router
-│  │  ├─ views/                # 登录、注册、发票工作台和个人中心
-│  │  ├─ styles/               # 页面样式
-│  │  └─ legacy/               # 工作台交互兼容脚本（JavaScript）
+│  │  ├─ views/                # 登录、注册、发票工作台、个人中心、管理后台
+│  │  │  ├─ AdminLoginView.vue # 独立管理员登录页（/admin/login，只调用 /api/admin/login）
+│  │  │  ├─ AdminView.vue      # 管理后台聚合壳（/admin，只接受管理员会话）
+│  │  │  ├─ admin/             # 管理后台分区组件、状态和类型
+│  │  │  ├─ library/           # 发票库工具栏、列表、批量操作栏、分类选择器、弹窗和状态
+│  │  │  ├─ reimburse/         # 报销单列表、详情、弹窗和状态
+│  │  │  ├─ trash/             # 回收站表格、确认弹窗和状态
+│  │  │  ├─ upload/            # 上传拖拽区、文件列表、进度、核对弹窗和状态
+│  │  │  └─ workspace/         # 工作台页头侧栏、首页和状态
+│  │  └─ styles/               # 样式入口与 admin/、reimburse/ 子目录样式模块（admin-login.css 为管理员登录页样式）
 │  ├─ public/                  # 静态图标：橙底白字「票」favicon 与 apple-touch-icon
 │  ├─ package.json
 │  └─ vite.config.ts
@@ -70,9 +98,9 @@ E:\app/
 | 后端 | Python 3.10、Flask | 页面路由、文件接收和 JSON API |
 | OCR | RapidOCR、ONNX Runtime | 从 JPG、PNG 等图片中识别文字 |
 | 数据库 | MySQL、PyMySQL | 用户、个人发票和共享发票元数据 |
-| 图片存储 | Flask `instance/invoices/` | 保存发票图片本体；MySQL 保存文件名和发票字段 |
+| 图片存储 | Flask `instance/invoices/user_<用户ID>/` | 按用户分目录保存发票原件；MySQL 保存文件名和发票字段 |
 
-工作台中仍有一些旧的原生 JavaScript 交互代码，位于 `frontend/src/legacy/`。因此项目整体使用 Vue 和 TypeScript，但并非每段前端逻辑都已经迁移成 TypeScript。
+工作台交互已完整迁移到 Vue 3 + TypeScript，`frontend/src/legacy/` 不再保留旧版工作台脚本。拆分后的 Vue、TypeScript 和 CSS 文件均在文件开头用注释说明职责；发票 API 路由和批量处理分别位于 `invoices/routes/` 与 `invoices/batch/` 包中。
 
 Python 依赖及版本见根目录 [requirements.txt](requirements.txt)。前端依赖版本由 `frontend/package-lock.json` 管理。
 
@@ -122,7 +150,7 @@ CREATE TABLE IF NOT EXISTS login_user (
 python -m flask --app run shared_invoices init-library
 ```
 
-该命令使用 [个人发票库迁移](migrations/001_invoice_library.sql)、[共享迁移](migrations/002_invoice_sharing.sql)和[分类迁移](migrations/003_invoice_category.sql)，需要建表和修改表结构权限。命令可以重复执行，列表接口只检查表结构。以下 SQL 展示基础表结构，新增字段以迁移文件为准。账号与登录安全需要的 [账号安全迁移](migrations/004_account_security.sql)（密码列扩为 `VARCHAR(255)`、新增 `login_attempt` 表）需在该数据库中手动执行一次，详细说明见 [安全.md](安全.md)。注册审批需要的 [审批认证迁移](migrations/005_auth_tables.sql) 为 `login_user` 增加 `display_name`、`role`、`account_status`、`created_at` 并新建 `account_application`、`notification` 表，也需手动执行一次；执行后可用 `python scripts/manage.py db-check` 检查。
+该命令使用 [个人发票库迁移](migrations/001_invoice_library.sql)、[共享迁移](migrations/002_invoice_sharing.sql)、[分类迁移](migrations/003_invoice_category.sql)并创建查验记录表 `invoice_verification_record`（对应 [查验记录迁移](migrations/006_invoice_verification.sql)），需要建表和修改表结构权限。命令可以重复执行，列表接口只检查表结构。以下 SQL 展示基础表结构，新增字段以迁移文件为准。账号与登录安全需要的 [账号安全迁移](migrations/004_account_security.sql)（密码列扩为 `VARCHAR(255)`、新增 `login_attempt` 表）需在该数据库中手动执行一次，详细说明见 [安全.md](安全.md)。注册审批需要的 [审批认证迁移](migrations/005_auth_tables.sql) 为 `login_user` 增加 `display_name`、`role`、`account_status`、`created_at` 并新建 `account_application`、`notification` 表，也需手动执行一次；执行后可用 `python scripts/manage.py db-check` 检查。管理后台（`/admin`）对应 [管理后台迁移](migrations/008_admin_backend.sql)，为 `account_application` 增加 `review_reason`、为 `shared_invoice` 增加审核字段，并新建 `admin_audit_log` 表，也需手动执行一次。积分功能对应 [积分迁移](migrations/009_points.sql)，新建 `point_account`（积分余额）与 `point_ledger`（积分流水），可执行 `python scripts/manage.py migrate-points` 或 `flask --app run points init-points` 创建；共享发票每张扣 10 积分，取消共享退回，余额不足会阻止共享。旧的 `point_application`、`point_redemption` 两张废弃表已由 [旧积分表清理迁移](migrations/010_points_admin.sql) 删除，其他环境需手动执行一次。管理员账号隔离对应 [管理员账号隔离迁移](migrations/011_admin_account_isolation.sql)：新建独立 `admin_user` 表并把 `login_user` 中 `role='ADMIN'` 的管理员迁入（保留原 id 与密码哈希），`account_application.reviewer_user_id` 外键改指 `admin_user.id`，随后删除 `login_user` 的 `role` 列；普通用户登录只查 `login_user`，管理员登录只查 `admin_user`，两套账号与会话互不相通。本机 `admin_user` 中已有管理员「君醇」（`123456`，scrypt 哈希），新增管理员用 `python scripts/manage.py create-admin <用户名>`。该迁移在其他环境也需手动执行一次。
 
 从顶部「个人中心」可管理自定义分类，发票列表的分类标签也提供「管理分类」入口。导入校对时，分类规则按关键词匹配销售方、货物或发票标题，用户可修改预选结果。「导入设置」的一键去重按发票号码、开票日期、金额和销售方匹配，将多余的未报销发票移入回收站。
 
@@ -230,10 +258,14 @@ http://127.0.0.1:5000/
 | `/index/linked` | 已关联发票 |
 | `/index/projectShare` | 共享发票 |
 | `/index/personal` | 个人中心 |
-| `/index/verify` | 模拟查验说明 |
+| `/index/verify` | 发票查验（与本人票夹本地比对） |
 | `/index/mail` | 收票邮箱 |
 | `/index/trash` | 回收站 |
 | `/index/imports` | 导入记录 |
+| `/admin/login` | 管理员登录（独立入口，只接受管理员账号） |
+| `/admin` | 管理后台（未登录管理员会重定向到 `/admin/login`） |
+
+管理员账号与普通用户账号完全隔离：普通用户会话访问 `/admin` 会被送到 `/admin/login`，管理员会话访问 `/` 或 `/index/*` 会被送回 `/admin`；管理员接口 `/api/admin/*` 只认管理员会话中的 `admin_id`。
 
 全部发票使用独立路径 `/index/all`；直接访问 `/index` 会重定向到 `/index/all`，`/index/all_invoice` 和未知的 `/index/...` 路径也会重定向到 `/index/all`。旧的 `/index#personal`、`/index#unlinked` 等 hash 地址会自动转换为对应路径。其他工作台页面均使用独立路径，直接访问或刷新页面由 Flask 返回 Vue 入口，再由 vue-router 匹配页面。从共享发票点选“全部发票”可以回到该工作台。
 
@@ -243,7 +275,7 @@ http://127.0.0.1:5000/
 2. Flask 校验文件后调用 RapidOCR，返回 OCR 原始文字和识别出的候选字段。
 3. 前端显示可编辑表单，用户核对并修改识别结果。
 4. 用户确认后，前端把原图和确认后的字段提交至 `POST /api/user/invoices`。
-5. Flask 使用生成的随机文件名将原图保存到 `instance/invoices/`，并把用户 ID、原文件名、存储文件名和发票字段写入 `user_invoice`。
+5. Flask 使用生成的随机文件名将原图保存到 `instance/invoices/user_<用户ID>/`，并把用户 ID、原文件名、存储文件名和发票字段写入 `user_invoice`。
 6. 前端调用 `GET /api/user/invoices` 获取当前用户的个人发票列表；下载原图时请求个人下载接口。
 7. 用户主动分享个人发票后，Flask 将其加入 `shared_invoice`；共享页面通过 `GET /api/invoices` 查看共享列表。
 
@@ -260,15 +292,29 @@ http://127.0.0.1:5000/
 - 查验检查票号格式、当前账户的重复票号、未来日期和价税合计。结果不代表税务机关验真。移动和删除只适用于未关联报销单的发票。删除后可从回收站恢复。共享记录保留分享时的数据，个人编辑、附件、附加信息和删除不影响共享副本。
 - 勾选未关联发票后，底部快捷栏提供创建报销单、共享发票和取消选择，以及导出 excel（所选发票明细和合计）、合并发票（图片与 PDF 按顺序合并为一个 PDF，最多 50 张）、批量重命名（按日期/销售方/金额等预设格式更新原文件名）、修改分类，和更多功能中的移动到、删除发票、发票查验。
 
+### 发票查验
+
+在 `/index/verify` 填写发票号码、发票代码（全电票可不填）、开票日期（YYYYMMDD）、开具金额和校验码后 6 位并点击「查验」。前端把表单提交到 `POST /api/user/invoices/verifications`，后端校验发票号码（8 位或 20 位数字）、发票代码（10/12 位）、开票日期（不晚于今天且不早于 5 年前）、金额和校验码格式，再查询当前用户未删除的票夹中同票号的发票，比对开票日期与金额，返回 `matched`（与票夹一致）、`mismatch`（不一致并列出原因）或 `not_found`（票夹中没有该票号）。同一用户对同一票号每日最多查验 5 次，超过返回 429。每次查验写入 `invoice_verification_record`，右侧「查验记录」通过 `GET /api/user/invoices/verifications` 显示最近 20 条。该功能不连接税务平台，结果不代表发票真伪。
+
 ### 上传发票
 
 点击工作台「添加发票 → 上传发票文件」会打开独立上传弹窗（不切换页面路径）。支持点击选择或拖放多个发票文件，单个文件不超过 10 MB；弹窗内显示已选文件列表并校验格式与大小。点击「开始 OCR 识别」后弹窗显示识别中，识别完成切换到原有的「核对发票信息」弹窗；确认保存后关闭弹窗、刷新当前列表并提示已保存。「取消」、右上角关闭按钮、点击遮罩或按 `Esc` 会关闭上传弹窗并清空已选文件，取消 OCR 核对则直接回到原页面。
+
+识别时最多并行处理 4 个文件。每个文件完成后立即显示识别结果，队列中的下一张自动开始。带文字层的 PDF 会按票面位置识别金额，包括分开的人民币符号和数字，关键字段不足时再进行 OCR。批次结束后，成功项按原文件顺序进入核对。
 
 ### 报销单
 
 在 `/index/reimburse` 查看已归档报销单。表格顶部显示报销单总数分页（每页 10 份），表头为合集金额、报销单名称、报销项目和下载；列表按归档月份显示为「YY年MM月归档」分组，行内展示金额、创建日期、名称、报销项目数与开票日期区间、分类，以及 Excel 导出和 PDF 合并下载按钮。没有报销单时显示空状态插画（`frontend/src/assets/empty-claims.svg`）。
 
-点击报销单行可展开或收起该报销单关联的发票明细。从全部发票勾选发票并点击「创建报销单」后进入本页并打开创建弹层，输入名称后归档；刷新页面后报销单仍从后端加载。移动端宽度下改为卡片式行布局。
+从全部发票勾选发票并点击「创建报销单」后进入本页并打开创建弹层，输入名称后归档；刷新页面后报销单仍从后端加载。
+
+点击报销单行进入报销单详情：
+
+- 顶部提供「返回」、报销单名称与铅笔重命名、「添加倒序 / 添加正序」排序菜单、「分组」开关（按分类分组并显示张数与金额小计，可折叠分组）、「追加发票」和「删除报销单」。
+- 表格列依次为金额(元)/开票时间、购销方（购买方/销售方）、货物/服务、分类和移出按钮；点击圆形减号可将单张发票移出报销单，发票回到待报销。
+- 底部左侧显示开票日期区间与「N张发票 总计¥金额」，右侧提供「报销项目统计表」Excel（按分类汇总 + 发票明细两个工作表）和「发票文件打印单」PDF（封面汇总与明细清单 + 合并的发票原件）两个生成按钮。
+- 「追加发票」弹窗只列出未关联的发票，支持搜索、全选；「删除报销单」需二次确认，删除后单内发票解除关联回到待报销，不删除发票原件。
+- 移动端宽度下列表和详情均改为卡片式行布局。
 
 ### 共享发票
 
@@ -287,6 +333,8 @@ http://127.0.0.1:5000/
 | `GET / PATCH / DELETE` | `/api/user/invoices/<id>` | 查看、编辑或移至回收站 |
 | `POST` | `/api/user/invoices/<id>/restore` | 恢复个人发票 |
 | `POST` | `/api/user/invoices/<id>/verify` | 本地字段校验 |
+| `POST` | `/api/user/invoices/verifications` | 独立查验页提交表单，与本人票夹比对并保存查验记录 |
+| `GET` | `/api/user/invoices/verifications` | 获取当前用户最近 20 条查验记录 |
 | `POST` | `/api/user/invoices/<id>/attachments` | 上传附件 |
 | `GET` | `/api/user/invoices/<id>/attachments/<attachment_id>` | 下载附件 |
 | `POST` | `/api/user/invoices/move` | 提交 ids 和 folder_id，空文件夹 ID 表示取消归档 |
@@ -296,6 +344,12 @@ http://127.0.0.1:5000/
 | `POST` | `/api/user/invoices/category` | 提交 ids 和 category，批量修改发票分类 |
 | `POST` | `/api/user/invoices/delete` | 提交 ids，批量移至回收站（已关联报销单的发票不可删除） |
 | `POST` | `/api/user/claims` | 提交 ids 和 name 创建报销单 |
+| `GET` | `/api/user/claims/<claim_id>` | 查看报销单详情及其发票（按加入顺序） |
+| `PATCH / DELETE` | `/api/user/claims/<claim_id>` | 重命名报销单，或删除报销单（单内发票解除关联） |
+| `POST` | `/api/user/claims/<claim_id>/invoices` | 提交 ids，向报销单追加未关联发票 |
+| `DELETE` | `/api/user/claims/<claim_id>/invoices/<invoice_id>` | 将单张发票移出报销单 |
+| `POST` | `/api/user/claims/<claim_id>/export` | 生成报销项目统计表 Excel；可提交 `order`（asc/desc） |
+| `POST` | `/api/user/claims/<claim_id>/merge` | 生成发票文件打印单 PDF（封面汇总 + 发票原件合并） |
 | `POST` | `/api/user/folders` | 新建文件夹 |
 | `PATCH / DELETE` | `/api/user/folders/<id>` | 编辑或删除文件夹 |
 | `POST` | `/api/user/invoices/share` | 批量共享，提交 `ids`、`scope`（`selected` 或 `all`）和 `recipient_ids` |
@@ -308,21 +362,35 @@ http://127.0.0.1:5000/
 | `POST` | `/api/invoices/<id>/save` | 查重并保存到个人票夹 |
 | `DELETE` | `/api/invoices/<id>` | 取消自己发出的共享 |
 | `POST` | `/api/auth/register` | 提交注册申请（JSON），等待管理员审批 |
-| `POST` | `/api/auth/login` | JSON 登录，成功后写入 Flask 会话 |
+| `POST` | `/api/auth/login` | 普通用户 JSON 登录，成功后写入 Flask 会话（不识别管理员账号） |
 | `POST` | `/api/auth/logout` | 退出登录并清空会话 |
+| `POST` | `/api/admin/login` | 管理员 JSON 登录，只查询 `admin_user`，写入 `admin_id` 会话 |
+| `POST` | `/api/admin/logout` | 管理员退出登录并清空会话 |
+| `GET` | `/api/admin/me` | 读取当前管理员信息 |
+| `GET` | `/api/admin/overview` | 管理后台数据快照（其余 `/api/admin/*` 写接口见 `admin/routes.py`） |
 
-发票 API 需要 Flask 登录会话。浏览器不会自行传入发票所属用户 ID；后端从登录会话确定当前用户。
+发票 API 需要普通用户的 Flask 登录会话。浏览器不会自行传入发票所属用户 ID；后端从登录会话确定当前用户。
 
 ## 数据保存位置
 
-- MySQL `login_user`：登录注册账户信息。
+- MySQL `login_user`：普通用户登录注册账户信息（不含管理员账号与 role 字段）。
+- MySQL `admin_user`：管理员账号信息（用户名、scrypt 密码哈希、状态），与管理后台接口配套。
 - MySQL `user_invoice`：个人发票记录及 OCR 校对确认后的字段。列表查询按当前登录用户筛选。
 - MySQL `shared_invoice`：已分享发票的元信息和上传者信息。
-- `instance/invoices/`：原始发票图片文件。数据库通过随机生成的 `stored_name` 找到图片，并保留 `original_name` 供下载命名。
-- MySQL `invoice_folder`、`invoice_claim`、`invoice_attachment` 分别保存个人文件夹、报销单和附件信息。附件原件保存在 `instance/invoices/attachments/`。
+- `instance/invoices/user_<用户ID>/`：按用户隔离保存原始发票文件。数据库通过随机生成的 `stored_name` 找到图片，并保留 `original_name` 供下载命名。
+- MySQL `invoice_folder`、`invoice_claim`、`invoice_attachment` 分别保存个人文件夹、报销单和附件信息。附件原件保存在 `instance/invoices/user_<用户ID>/attachments/`。
+- 旧版本保存在 `instance/invoices/` 根目录的文件可执行 `python scripts/migrate_user_storage.py --apply` 迁移到按用户目录；脚本可重复执行。
 - 浏览器 `localStorage` 保存导入历史。旧版本地演示文件夹与报销记录不含可靠的账户归属，系统不会自动导入。
 
-图片目录由 Flask 应用工厂在 [__init__.py](__init__.py) 中设为项目内的 `instance/invoices/`，启动时会自动创建。该目录需要保留，删除其中的图片后，相应数据库记录仍在，但原图无法下载。
+图片根目录由 Flask 应用工厂在 [__init__.py](__init__.py) 中设为项目内的 `instance/invoices/`，启动时会自动创建；各用户目录在首次保存发票或附件时创建。该目录需要保留，删除其中的图片后，相应数据库记录仍在，但原图无法下载。
+
+## 从邮箱导入发票
+
+1. 在 QQ 邮箱或网易 163 邮箱的网页版设置中开启 IMAP，完成验证并生成客户端授权码。
+2. 登录票夹，进入「收票邮箱 → 连接邮箱」，填写邮箱地址和客户端授权码，点击「测试并连接」。
+3. 点击「同步邮件」，打开一封邮件，在支持的附件旁点击「导入发票」，再按上传流程识别、核对并保存。
+
+每次同步最多读取收件箱最近 30 封邮件。附件限 10 MB，整封邮件限 24 MB。授权码只保留在页面内存里，刷新后需重新连接。Flask 所在机器需能访问邮箱服务的 TCP 993 端口。通过非本机地址访问票夹时，请通过 HTTPS 提供页面和 API。
 
 ## 构建前端
 
