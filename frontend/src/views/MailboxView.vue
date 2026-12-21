@@ -21,6 +21,8 @@ const operation = ref<Action>()
 const error = ref('')
 const connectError = ref('')
 const busy = computed(() => Boolean(operation.value))
+const isNetEase = computed(() => /@163\.com$/i.test(email.value.trim()))
+const cleanCode = computed(() => code.value.replace(/[ \t\u00a0\u200b\u202f\u3000\ufeff]/g, ''))
 let controller: AbortController | undefined
 
 function run(action: Action, account: Credentials, handle: (response: Response) => Promise<void>,
@@ -67,7 +69,11 @@ function openConnection() {
 }
 
 function connect() {
-  const account = { email: email.value.trim(), code: code.value.trim() }
+  const account = { email: email.value.trim(), code: cleanCode.value }
+  if (!account.code) {
+    connectError.value = '请粘贴邮箱生成的客户端授权码'
+    return
+  }
   run('connect', account, async () => {
     credentials.value = account
     inbox.value = undefined
@@ -207,16 +213,24 @@ onBeforeUnmount(() => controller?.abort())
       ref="dialog" class="mail-dialog" aria-labelledby="mailConnectTitle"
       @close="code = ''" @cancel="busy && $event.preventDefault()"
     >
-      <form class="mail-dialog-body" @submit.prevent="connect">
+      <form class="mail-dialog-body" autocomplete="off" @submit.prevent="connect" @input="connectError = ''">
         <h2 id="mailConnectTitle">连接邮箱</h2>
-        <p class="mail-dialog-tip">支持 QQ 邮箱和网易 163 邮箱。请在邮箱网页版开启 IMAP 后生成客户端授权码。刷新页面后需重新连接。</p>
+        <p class="mail-dialog-tip">支持 QQ 邮箱和网易 163 邮箱。请先在网页版开启 IMAP。刷新页面后需重新连接。</p>
         <label for="mailAccount">邮箱地址</label>
-        <input id="mailAccount" v-model="email" type="email" maxlength="257" required :disabled="busy" autofocus>
-        <label for="mailCode">客户端授权码</label>
+        <input id="mailAccount" v-model="email" type="email" maxlength="257" required :disabled="busy" autofocus autocapitalize="none">
+        <label for="mailCode">
+          客户端授权码
+          <span v-if="isNetEase && cleanCode" class="mail-code-length">已输入 {{ cleanCode.length }} 位</span>
+        </label>
         <input
           id="mailCode" v-model="code" type="password" maxlength="128" autocomplete="off"
+          placeholder="粘贴该邮箱生成的授权码" autocapitalize="none" aria-describedby="mailCodeHint"
           spellcheck="false" required :disabled="busy"
         >
+        <p v-if="isNetEase" id="mailCodeHint" class="mail-dialog-tip">
+          在网易网页版「设置 → POP3/SMTP/IMAP → 新增授权密码」复制完整的 16 位授权码。
+        </p>
+        <p v-else id="mailCodeHint" class="mail-dialog-tip">请使用邮箱网页版生成的客户端授权码。</p>
         <p v-if="connectError" class="mail-dialog-error" role="alert">{{ connectError }}</p>
         <footer>
           <button type="button" class="mail-dialog-btn" :disabled="busy" @click="dialog?.close()">取消</button>

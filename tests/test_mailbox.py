@@ -39,7 +39,7 @@ class MailboxTests(unittest.TestCase):
         self.assertTrue(self.connection.call_args.kwargs["ssl_context"].check_hostname)
         self.imap.assert_has_calls([
             call.login("alice@163.com", "client-code"),
-            call.xatom("ID", '("name" "Piaojia" "vendor" "Piaojia")'),
+            call.xatom("ID", '("name" "Piaojia" "version" "1.0" "vendor" "Piaojia")'),
             call.select("INBOX", readonly=True),
         ])
 
@@ -48,6 +48,53 @@ class MailboxTests(unittest.TestCase):
         response = self.post("connect", email="123@qq.com")
         self.assertEqual(response.status_code, 422)
         self.assertNotIn(b"client-code", response.data)
+
+    def test_pasted_authorization_code_preserves_case_and_drops_spaces(self):
+        response = self.post("connect", email=" alice@163.com ", code=" AbC1 2345\u00a0Def6\u200b7890 ")
+        self.assertEqual(response.status_code, 200)
+        self.imap.login.assert_called_once_with("alice@163.com", "AbC12345Def67890")
+        self.assertNotIn(b"AbC1", response.data)
+
+    def test_invalid_code_does_not_contact_imap(self):
+        for code in (" \u200b ", "bad\r\ncode", None, "A" * 129):
+            self.assertEqual(self.post("connect", code=code).status_code, 400)
+        self.connection.assert_not_called()
+
+    def test_login_failures_give_safe_guidance_without_retrying(self):
+        cases = [
+            (b"[AUTHENTICATIONFAILED] LOGIN failed", 422, "主账号"),
+            (b"[EXPIRED] Login refused", 422, "已过期"),
+            (b"ERR.LOGIN.PERMDENY", 422, "IMAP"),
+            (b"Too many attempts", 429, "次数"),
+            (b"[UNAVAILABLE] Try later", 502, "稍后重试"),
+            (b"Unsafe Login", 422, "安全提醒"),
+        ]
+        for reason, status, hint in cases:
+            with self.subTest(reason=reason):
+                self.imap.login.reset_mock()
+                self.imap.login.side_effect = imaplib.IMAP4.error(reason + b" client-code")
+                response = self.post("connect")
+                self.assertEqual(response.status_code, status)
+                self.assertIn(hint, response.json["error"])
+                self.assertNotIn(b"client-code", response.data)
+                self.imap.login.assert_called_once()
+                self.imap.select.assert_not_called()
+
+    def test_netease_identification_and_inbox_denial_are_separate(self):
+        self.imap.xatom.return_value = ("NO", [b"Not accepted"])
+        response = self.post("connect")
+        self.assertIn("客户端标识", response.json["error"])
+        self.imap.select.assert_not_called()
+        self.imap.xatom.return_value = ("OK", [None])
+        self.imap.select.return_value = ("NO", [b"EXAMINE Unsafe Login"])
+        response = self.post("connect")
+        self.assertIn("拦截了客户端收信", response.json["error"])
+
+    def test_qq_skips_netease_identification(self):
+        response = self.post("connect", email="123@qq.com")
+        self.assertEqual(response.status_code, 200)
+        self.imap.xatom.assert_not_called()
+        self.imap.select.assert_called_once_with("INBOX", readonly=True)
 
     def test_sync_limits_recent_headers_and_uses_uid(self):
         self.imap.fetch.return_value = ("OK", [

@@ -290,8 +290,14 @@
 
 .mail-dialog-tip {
   margin: 0 0 4px;
-  color: #7a7f89;
+  color: #626876;
   font-size: 13px;
+}
+
+.mail-code-length {
+  float: right;
+  color: #626876;
+  font-weight: 400;
 }
 
 .mail-dialog label {
