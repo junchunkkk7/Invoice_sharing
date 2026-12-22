@@ -2,8 +2,16 @@
 export type SectionId = 'dashboard' | 'applications' | 'users' | 'invoices' | 'recharges' | 'ledger' | 'logs'
 export type ApplicationStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 export type UserStatus = 'ACTIVE' | 'DISABLED' | 'PENDING'
-export type InvoiceStatus = 'PENDING' | 'APPROVED' | 'REMOVED'
-export type PointsType = 'RECHARGE' | 'REDEEM' | 'SHARE' | 'SHARE_REFUND' | 'ADJUST'
+export type InvoiceStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'USED' | 'REMOVED'
+export type PointsType =
+  | 'RECHARGE'
+  | 'REDEEM'
+  | 'SHARE'
+  | 'SHARE_REFUND'
+  | 'ADJUST'
+  | 'USE_SHARE'
+  | 'SHARE_EARN'
+  | 'PLATFORM'
 export type StatusTab = 'ALL' | ApplicationStatus
 
 export interface AccountApplication {
@@ -77,7 +85,10 @@ export interface DialogState {
   needReason?: boolean
   reasonLabel?: string
   reasonPlaceholder?: string
-  onConfirm: (reason: string) => void
+  showAmount?: boolean
+  amountLabel?: string
+  amountPlaceholder?: string
+  onConfirm: (reason: string, amount?: string) => void
 }
 
 export interface CurrentAdminPayload {

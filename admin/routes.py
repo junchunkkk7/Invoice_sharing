@@ -22,11 +22,12 @@ from __future__ import annotations
 
 from functools import wraps
 
-from flask import Blueprint, current_app, jsonify, request, session
+from flask import Blueprint, current_app, jsonify, request, send_from_directory, session
 
 from app.admin import accounts
 from app.admin import service
 from app.auth.service import AuthError
+from app.invoices.storage import user_invoice_folder
 
 
 bp = Blueprint("admin_api", __name__, url_prefix="/api/admin")
@@ -205,6 +206,26 @@ def set_user_status(admin, user_id):
 @bp.post("/invoices/<invoice_id>/<action>")
 @admin_required
 def review_invoice(admin, invoice_id, action):
-    """发票审核动作：approve / reject / remove / restore。"""
-    reason = _json_body().get("reason")
-    return _run_action(lambda: service.review_invoice(admin, invoice_id, action, reason))
+    """发票审核动作：approve / reject / remove / restore；通过时可附带 amount 修改金额。"""
+    body = _json_body()
+    reason = body.get("reason")
+    amount = body.get("amount")
+    return _run_action(lambda: service.review_invoice(admin, invoice_id, action, reason, amount))
+
+
+@bp.get("/invoices/<invoice_id>/file")
+@admin_required
+def admin_invoice_file(admin, invoice_id):
+    """管理员查看共享发票原件（审核界面预览/下载）。"""
+    try:
+        row = service.get_invoice_file(admin, invoice_id)
+    except AuthError as error:
+        return jsonify({"error": error.message, "code": error.code}), error.status_code
+    return send_from_directory(
+        user_invoice_folder(row["owner_user_id"]),
+        row["stored_name"],
+        mimetype=row["mime_type"],
+        as_attachment=request.args.get("download") == "1",
+        download_name=row["original_name"],
+        max_age=0,
+    )

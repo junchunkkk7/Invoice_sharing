@@ -1,5 +1,13 @@
 // 积分接口：余额查询、流水明细、模拟充值与积分兑换人民币。
-export type PointsType = 'RECHARGE' | 'REDEEM' | 'SHARE' | 'SHARE_REFUND' | 'ADJUST'
+export type PointsType =
+  | 'RECHARGE'
+  | 'REDEEM'
+  | 'SHARE'
+  | 'SHARE_REFUND'
+  | 'ADJUST'
+  | 'USE_SHARE'
+  | 'SHARE_EARN'
+  | 'PLATFORM'
 
 export interface PointsRecord {
   id: number
@@ -14,7 +22,6 @@ export interface PointsBalance {
   balance: number
   rate: number
   money: number
-  share_cost: number
 }
 
 export interface PointsRecords {

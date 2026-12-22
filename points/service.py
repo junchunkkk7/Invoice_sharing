@@ -1,5 +1,10 @@
-# 积分业务核心：账户余额读写、流水记账、充值、兑换与共享扣分/退分。
+# 积分业务核心：账户余额读写、流水记账、充值、兑换人民币与共享发票兑换结算。
 # 所有余额变动都在同一事务内先锁定账户行再写流水，保证余额与流水一致。
+#
+# 共享发票兑换结算（1 元 = 1 积分）：
+#   使用者扣「发票金额」积分（USE_SHARE），平台抽 30%（PLATFORM，user_id=0 记录），
+#   发起人得 70%（SHARE_EARN），且平台 + 发起人两笔之和正好等于使用者扣掉的积分。
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from functools import wraps
 
 from flask import current_app, jsonify, session
@@ -8,16 +13,18 @@ import pymysql
 
 from app.common.database import transaction
 
-# 汇率与业务参数：1 元 = 10 积分
+# 汇率与业务参数：人民币充值 1 元 = 10 积分（与发票兑换的 1 元 = 1 积分无关）
 RECHARGE_RATE = 10
-# 共享 1 张发票消耗的积分
-SHARE_COST = 10
 # 自定义充值范围：10 积分起充，10 的整数倍
 MIN_RECHARGE_POINTS = 10
 MAX_RECHARGE_POINTS = 100000
 # 兑换人民币：最低 100 积分，100 的整数倍（对应至少 10 元）
 MIN_REDEEM_POINTS = 100
 REDEEM_STEP = 100
+# 平台分成记录使用固定 user_id=0，避免在 login_user 中伪造平台账号
+PLATFORM_USER_ID = 0
+# 平台抽成比例（共享发票使用者扣分的 30% 归平台）
+PLATFORM_RATE = Decimal("0.3")
 
 
 class PointsError(Exception):
@@ -40,8 +47,21 @@ def _query(sql, params=()):
         return list(cursor.fetchall() or ())
 
 
+def _as_decimal(amount):
+    """把积分数量归一化为两位小数的 Decimal；非正数或非法值抛出业务错误。"""
+    if isinstance(amount, bool):
+        raise PointsError("积分变动必须为正数")
+    try:
+        value = Decimal(str(amount))
+    except InvalidOperation:
+        raise PointsError("积分变动必须为正数")
+    if not value.is_finite() or value <= 0:
+        raise PointsError("积分变动必须为正数")
+    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
 def _ensure_account(cursor, user_id):
-    """锁定并返回账户余额；账户不存在时先创建。"""
+    """锁定并返回账户余额（Decimal）；账户不存在时先创建。"""
     cursor.execute("SELECT balance FROM point_account WHERE user_id = %s FOR UPDATE", (user_id,))
     row = cursor.fetchone()
     if row is None:
@@ -53,7 +73,7 @@ def _ensure_account(cursor, user_id):
                 raise
         cursor.execute("SELECT balance FROM point_account WHERE user_id = %s FOR UPDATE", (user_id,))
         row = cursor.fetchone()
-    return row["balance"] if row else 0
+    return Decimal(str(row["balance"])) if row else Decimal("0")
 
 
 def _append_ledger(cursor, user_id, delta, balance_after, type_, note, ref_id=None):
@@ -66,37 +86,55 @@ def _append_ledger(cursor, user_id, delta, balance_after, type_, note, ref_id=No
 
 def credit(cursor, user_id, amount, type_, note, ref_id=None):
     """在给定游标所在事务内给账户加积分并记流水，返回变动后的余额。"""
-    if not isinstance(amount, int) or amount <= 0:
-        raise PointsError("积分变动必须为正整数")
+    value = _as_decimal(amount)
     balance = _ensure_account(cursor, user_id)
-    new_balance = balance + amount
+    new_balance = balance + value
     cursor.execute("UPDATE point_account SET balance = %s WHERE user_id = %s", (new_balance, user_id))
-    _append_ledger(cursor, user_id, amount, new_balance, type_, note, ref_id)
+    _append_ledger(cursor, user_id, value, new_balance, type_, note, ref_id)
     return new_balance
 
 
 def debit(cursor, user_id, amount, type_, note, ref_id=None):
     """在给定游标所在事务内给账户扣积分并记流水，余额不足时抛出 PointsError。"""
-    if not isinstance(amount, int) or amount <= 0:
-        raise PointsError("积分变动必须为正整数")
+    value = _as_decimal(amount)
     balance = _ensure_account(cursor, user_id)
-    if balance < amount:
-        raise PointsError(f"积分不足，还差 {amount - balance} 积分，请先充值")
-    new_balance = balance - amount
+    if balance < value:
+        raise PointsError(f"积分不足，还差 {value - balance} 积分，请先充值")
+    new_balance = balance - value
     cursor.execute("UPDATE point_account SET balance = %s WHERE user_id = %s", (new_balance, user_id))
-    _append_ledger(cursor, user_id, -amount, new_balance, type_, note, ref_id)
+    _append_ledger(cursor, user_id, -value, new_balance, type_, note, ref_id)
     return new_balance
 
 
+def record_platform(cursor, amount, note, ref_id=None):
+    """记录平台分成流水：user_id 固定为 0，金额为平台抽成的积分。"""
+    value = _as_decimal(amount)
+    _append_ledger(cursor, PLATFORM_USER_ID, value, Decimal("0"), "PLATFORM", note, ref_id)
+
+
+def settle_shared_redemption(cursor, redeemer_id, publisher_id, amount, ref_id, label):
+    """共享发票兑换结算：扣使用者、记平台 30%、发发起人 70%。
+
+    平台分成四舍五入到分，发起人 = 总扣分 - 平台分成，保证两笔之和正好等于扣分值。
+    返回 (cost, platform, publisher) 三个 Decimal。
+    """
+    cost = _as_decimal(amount)
+    platform = (cost * PLATFORM_RATE).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    publisher = cost - platform
+    debit(cursor, redeemer_id, cost, "USE_SHARE", f"使用共享发票 {label}", ref_id=ref_id)
+    credit(cursor, publisher_id, publisher, "SHARE_EARN", f"共享发票收益 {label}", ref_id=ref_id)
+    record_platform(cursor, platform, f"共享发票平台分成 {label}", ref_id=ref_id)
+    return cost, platform, publisher
+
+
 def get_balance(user_id):
-    """查询当前余额（含汇率、共享单价等前端展示参数）。"""
+    """查询当前余额（含汇率等前端展示参数）。"""
     with transaction() as cursor:
         balance = _ensure_account(cursor, user_id)
     return {
-        "balance": balance,
+        "balance": float(balance),
         "rate": RECHARGE_RATE,
-        "money": round(balance / RECHARGE_RATE, 2),
-        "share_cost": SHARE_COST,
+        "money": round(float(balance) / RECHARGE_RATE, 2),
     }
 
 
@@ -114,8 +152,8 @@ def list_records(user_id, page=1, per_page=20):
     records = [
         {
             "id": row["id"],
-            "delta": row["delta"],
-            "balance_after": row["balance_after"],
+            "delta": float(row["delta"]),
+            "balance_after": float(row["balance_after"]),
             "type": row["type"],
             "note": row["note"],
             "created_at": row["created_at"].isoformat(sep=" ", timespec="seconds")
@@ -141,7 +179,7 @@ def recharge(user_id, points):
     _validate_recharge(points)
     with transaction() as cursor:
         balance = credit(cursor, user_id, points, "RECHARGE", f"积分充值 {points} 积分")
-    return {"balance": balance, "points": points, "money": round(points / RECHARGE_RATE, 2)}
+    return {"balance": float(balance), "points": points, "money": round(points / RECHARGE_RATE, 2)}
 
 
 def _validate_redeem(points):
@@ -156,7 +194,7 @@ def redeem(user_id, points):
     _validate_redeem(points)
     with transaction() as cursor:
         balance = debit(cursor, user_id, points, "REDEEM", f"兑换人民币 {points} 积分")
-    return {"balance": balance, "points": points, "money": round(points / RECHARGE_RATE, 2)}
+    return {"balance": float(balance), "points": points, "money": round(points / RECHARGE_RATE, 2)}
 
 
 def _current_user_id():

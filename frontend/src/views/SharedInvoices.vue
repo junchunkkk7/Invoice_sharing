@@ -92,6 +92,13 @@ const pending = ref<SharedInvoice>()
 let controller: AbortController | undefined
 
 const rmb = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' })
+const statusMeta: Record<string, { label: string; tone: string }> = {
+  PENDING: { label: '待审核', tone: 'amber' },
+  APPROVED: { label: '已通过', tone: 'green' },
+  REJECTED: { label: '已驳回', tone: 'red' },
+  USED: { label: '已被使用', tone: 'gray' },
+  REMOVED: { label: '已下架', tone: 'gray' },
+}
 const fields = computed(() => {
   const row = current.value
   if (!row) return []
@@ -202,7 +209,14 @@ async function run(task: () => Promise<void>) {
 function save(row: SharedInvoice) {
   run(async () => {
     await invoiceApi.saveShared(row.id)
-    emit('changed', '已保存到我的票夹')
+    emit('changed', '已兑换到我的票夹')
+    await refresh()
+  })
+}
+function resubmit(row: SharedInvoice) {
+  run(async () => {
+    await invoiceApi.resubmit(row.id)
+    emit('changed', '已重新提交，等待管理员审核')
     await refresh()
   })
 }
@@ -339,6 +353,9 @@ function revoke() {
                     <span class="si-cell si-share-meta">
                       <b :class="item.scope === 'all' ? 'si-scope-all' : 'si-scope-picked'">{{ item.scope === 'all' ? '全员可见' : '指定共享' }}</b>
                       <small>{{ item.is_mine ? '我' : item.uploaded_by }} · {{ item.uploaded_at }}</small>
+                      <em v-if="item.is_mine && item.review_status" class="si-status" :class="'si-status--' + (statusMeta[item.review_status]?.tone || 'gray')">
+                        {{ statusMeta[item.review_status]?.label || item.review_status }}
+                      </em>
                     </span>
                     <span class="si-cell si-category-cell"><span class="si-tag">{{ item.category }}</span></span>
                   </button>
@@ -367,16 +384,20 @@ function revoke() {
             接收人　{{ current.recipients.join('、') || '接收人已离开' }}
           </p>
           <div class="si-actions">
-            <a class="si-btn" :href="current.file_url + '?download=1'" :download="current.name">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载原件
-            </a>
-            <button v-if="current.is_mine" type="button" class="si-btn si-revoke" :disabled="busy" @click="confirmRevoke(current)">取消共享</button>
-            <button v-else type="button" class="si-btn si-primary" :disabled="busy || current.saved" @click="save(current)">
-              {{ current.saved ? '已保存到票夹' : '保存到我的票夹' }}
+            <template v-if="current.is_mine">
+              <a class="si-btn" :href="current.file_url + '?download=1'" :download="current.name">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载原件
+              </a>
+              <button v-if="current.review_status === 'REJECTED'" type="button" class="si-btn si-primary" :disabled="busy" @click="resubmit(current)">重新提交</button>
+              <button v-if="current.review_status !== 'USED'" type="button" class="si-btn si-revoke" :disabled="busy" @click="confirmRevoke(current)">取消共享</button>
+            </template>
+            <button v-else type="button" class="si-btn si-primary" :disabled="busy" @click="save(current)">
+              使用 · {{ current.amount.toFixed(2) }} 积分
             </button>
           </div>
           <div id="sharedInvoicePreview" :key="current.id" class="si-preview">
-            <p v-if="previewError">无法显示原件，请刷新列表或联系共享人。</p>
+            <p v-if="!current.is_mine" class="si-preview-locked">兑换后才能查看发票原件</p>
+            <p v-else-if="previewError">无法显示原件，请刷新列表或联系共享人。</p>
             <a v-else-if="current.mime_type.startsWith('image/')" :href="current.file_url" target="_blank" rel="noopener" title="新窗口查看原件">
               <img :src="current.file_url" :alt="current.name" decoding="async" @error="previewError = true">
             </a>

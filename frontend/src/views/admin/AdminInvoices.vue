@@ -6,11 +6,13 @@ import { icon, invoiceStatusMeta, rmb } from './data'
 import type { InvoiceStatus } from './types'
 import { useAdmin } from './useAdmin'
 
-const { invoices, refreshing, refresh, approveInvoice, removeInvoice, restoreInvoice } = useAdmin()
+const { invoices, refreshing, refresh, approveInvoice, removeInvoice, restoreInvoice, viewInvoiceFile } = useAdmin()
 
 const invoiceTabs: { value: 'ALL' | InvoiceStatus; label: string }[] = [
   { value: 'PENDING', label: '待审核' },
   { value: 'APPROVED', label: '已通过' },
+  { value: 'REJECTED', label: '已驳回' },
+  { value: 'USED', label: '已被使用' },
   { value: 'REMOVED', label: '已下架' },
   { value: 'ALL', label: '全部' },
 ]
@@ -77,12 +79,13 @@ const filteredInvoices = computed(() => {
             <td class="ad-time">{{ item.submittedAt }}</td>
             <td><span class="ad-badge" :class="'is-' + invoiceStatusMeta[item.status].tone">{{ invoiceStatusMeta[item.status].label }}</span></td>
             <td class="ad-col-actions">
+              <button class="ad-btn is-sm" type="button" @click="viewInvoiceFile(item)">查看原件</button>
               <template v-if="item.status === 'PENDING'">
                 <button class="ad-btn is-sm is-primary" type="button" @click="approveInvoice(item)">通过</button>
                 <button class="ad-btn is-sm is-danger" type="button" @click="removeInvoice(item, '驳回')">驳回</button>
               </template>
               <button v-else-if="item.status === 'APPROVED'" class="ad-btn is-sm is-danger" type="button" @click="removeInvoice(item, '下架')">下架</button>
-              <button v-else class="ad-btn is-sm is-primary" type="button" @click="restoreInvoice(item)">恢复</button>
+              <button v-else-if="item.status === 'REJECTED' || item.status === 'REMOVED'" class="ad-btn is-sm is-primary" type="button" @click="restoreInvoice(item)">恢复</button>
             </td>
           </tr>
           <tr v-if="!filteredInvoices.length">

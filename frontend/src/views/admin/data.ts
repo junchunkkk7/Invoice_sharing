@@ -62,6 +62,8 @@ export const userStatusMeta: Record<UserStatus, { label: string; tone: string }>
 export const invoiceStatusMeta: Record<InvoiceStatus, { label: string; tone: string }> = {
   PENDING: { label: '待审核', tone: 'amber' },
   APPROVED: { label: '已通过', tone: 'green' },
+  REJECTED: { label: '已驳回', tone: 'red' },
+  USED: { label: '已被使用', tone: 'gray' },
   REMOVED: { label: '已下架', tone: 'gray' },
 }
 
@@ -70,6 +72,9 @@ export const pointsTypeMeta: Record<PointsType, { label: string; tone: string }>
   REDEEM: { label: '兑换人民币', tone: 'orange' },
   SHARE: { label: '共享扣分', tone: 'blue' },
   SHARE_REFUND: { label: '取消共享退分', tone: 'gray' },
+  USE_SHARE: { label: '使用共享发票', tone: 'blue' },
+  SHARE_EARN: { label: '共享收益 70%', tone: 'green' },
+  PLATFORM: { label: '平台分成 30%', tone: 'violet' },
   ADJUST: { label: '手动调整', tone: 'violet' },
 }
 

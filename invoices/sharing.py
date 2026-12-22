@@ -2,6 +2,7 @@
 
 import json
 import re
+from datetime import datetime
 from tempfile import SpooledTemporaryFile
 import uuid
 from zipfile import ZipFile
@@ -24,8 +25,8 @@ DETAILS = ("invoice_type", "title", "seller_tax_id", "issuer", "pre_tax_amount",
 
 
 def listing(owner, args):
-    conditions = [VISIBLE]
-    params = [owner, owner, owner, owner]
+    conditions = [VISIBLE, "(s.owner_user_id = %s OR s.review_status = 'APPROVED')"]
+    params = [owner, owner, owner, owner, owner]
     view = args.get("view", "all")
     if view == "mine":
         conditions.append("s.owner_user_id = %s")
@@ -57,6 +58,7 @@ def listing(owner, args):
                 params.append(value)
     sql = """SELECT s.id, s.original_name, s.mime_type, s.invoice_date, s.amount, s.seller,
         s.buyer, s.goods, s.category, s.invoice_number, s.uploaded_by, s.uploaded_at, s.scope,
+        s.review_status, s.used_by_user_id, s.used_at,
         s.owner_user_id = %s AS is_mine,
         EXISTS (SELECT 1 FROM user_invoice u WHERE u.owner_user_id = %s AND u.deleted_at IS NULL
                 AND u.source_share_id = COALESCE(s.origin_id, s.id)) AS saved
@@ -90,6 +92,7 @@ def publish(cursor, owner, row, scope, recipients):
     snapshot = {
         "id": row["id"], **{key: row[key] for key in BASIC}, "uploaded_by": session["username"],
         "owner_user_id": owner, "scope": scope, "origin_id": row.get("source_share_id"),
+        "review_status": "PENDING",
         "details": json.dumps({key: fields[key] for key in DETAILS}, ensure_ascii=False),
     }
     cursor.execute(f"INSERT INTO shared_invoice ({', '.join(snapshot)}) "
@@ -97,6 +100,25 @@ def publish(cursor, owner, row, scope, recipients):
     if recipients:
         cursor.executemany("INSERT INTO shared_invoice_recipient (invoice_id, user_id) VALUES (%s, %s)",
                            [(row["id"], user_id) for user_id in recipients])
+
+
+def assert_not_duplicate(cursor, invoice_number, exclude_id=None):
+    """按发票号去重：同一票号只允许一张进入共享池（待审核/已通过/已使用）。
+
+    空票号无法去重，直接放行；REJECTED 与 REMOVED 的记录已不在池中，不参与去重。
+    """
+    if not invoice_number:
+        return
+    sql = ("SELECT id FROM shared_invoice WHERE invoice_number = %s "
+           "AND review_status IN ('PENDING','APPROVED','USED')")
+    params = [invoice_number]
+    if exclude_id:
+        sql += " AND id <> %s"
+        params.append(exclude_id)
+    sql += " LIMIT 1"
+    cursor.execute(sql, tuple(params))
+    if cursor.fetchone():
+        abort(409, f"发票号 {invoice_number} 已在共享池中，不能重复共享")
 
 
 def share_personal(owner, ids, data):
@@ -113,10 +135,9 @@ def share_personal(owner, ids, data):
         cursor.execute(f"SELECT id FROM shared_invoice WHERE id IN ({placeholders}) FOR UPDATE", tuple(ids))
         if cursor.fetchall():
             abort(409, "所选发票中已有共享记录，请刷新后重选，或先取消原共享")
-        # 每共享 1 张发票扣 10 积分；余额不足时整个共享操作回滚。
+        # 发布共享不消耗积分，进入待审核；同一票号只允许一张进池。
         for row in rows:
-            points_service.debit(cursor, owner, points_service.SHARE_COST, "SHARE",
-                                 "共享发票", ref_id=row["id"])
+            assert_not_duplicate(cursor, row["invoice_number"])
             publish(cursor, owner, row, scope, recipients)
 
 
@@ -135,13 +156,25 @@ def save_copy(owner, invoice_id):
             # Serialize imports into one library, including distinct shares of the same file.
             cursor.execute("SELECT id FROM login_user WHERE id = %s FOR UPDATE", (owner,))
             cursor.fetchone()
-            cursor.execute("SELECT s.* FROM shared_invoice s WHERE s.id = %s AND " + VISIBLE + " FOR SHARE",
+            cursor.execute("SELECT s.* FROM shared_invoice s WHERE s.id = %s AND " + VISIBLE + " FOR UPDATE",
                            (invoice_id, owner, owner))
             row = cursor.fetchone()
             if not row:
                 abort(404, "共享已取消或你无权访问这张发票")
             if row["owner_user_id"] == owner:
-                abort(409, "无需保存自己共享的发票")
+                abort(409, "不能使用自己共享的发票")
+            if row.get("review_status") != "APPROVED":
+                abort(409, "该发票已不在可兑换的共享池中")
+            # 使用共享发票：扣使用者金额积分，平台 30%、发起人 70%，只能使用一次。
+            points_service.settle_shared_redemption(
+                cursor, owner, row["owner_user_id"], row["amount"], invoice_id,
+                row["invoice_number"] or invoice_id,
+            )
+            cursor.execute(
+                "UPDATE shared_invoice SET review_status = 'USED', used_by_user_id = %s, "
+                "used_at = %s WHERE id = %s",
+                (owner, datetime.now(), invoice_id),
+            )
             origin = row["origin_id"] or row["id"]
             path = file_path(row)
             content = path.read_bytes()

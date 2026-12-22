@@ -3,22 +3,25 @@ from pathlib import Path
 
 from flask import current_app
 
+# 发票兑换按 1 元 = 1 积分结算，金额可带两位小数，因此余额使用 DECIMAL(12,2)。
 CREATE_ACCOUNT_TABLE = """
 CREATE TABLE IF NOT EXISTS point_account (
   user_id INT NOT NULL,
-  balance INT NOT NULL DEFAULT 0,
+  balance DECIMAL(12,2) NOT NULL DEFAULT 0,
   updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='积分账户余额'
 """
 
+# 流水类型：充值/兑换人民币/共享扣分(保留)/取消共享退分(保留)/调整，
+# 以及共享发票兑换的 USE_SHARE（使用扣分）、SHARE_EARN（发起人收益 70%）、PLATFORM（平台分成 30%）。
 CREATE_LEDGER_TABLE = """
 CREATE TABLE IF NOT EXISTS point_ledger (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id INT NOT NULL,
-  delta INT NOT NULL,
-  balance_after INT NOT NULL,
-  type ENUM('RECHARGE','REDEEM','SHARE','SHARE_REFUND','ADJUST') NOT NULL,
+  delta DECIMAL(12,2) NOT NULL,
+  balance_after DECIMAL(12,2) NOT NULL,
+  type ENUM('RECHARGE','REDEEM','SHARE','SHARE_REFUND','ADJUST','USE_SHARE','SHARE_EARN','PLATFORM') NOT NULL,
   ref_id VARCHAR(64) NULL,
   note VARCHAR(255) NOT NULL DEFAULT '',
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),

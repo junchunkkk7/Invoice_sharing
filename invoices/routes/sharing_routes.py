@@ -77,6 +77,7 @@ def upload_invoice(owner):
         with shared.transaction() as cursor:
             scope, recipients = sharing.audience(cursor, owner, data)
             row["scope"] = scope
+            sharing.assert_not_duplicate(cursor, row["invoice_number"])
             path = ensure_user_invoice_folder(owner) / row["stored_name"]
             path.write_bytes(content)
             sharing.publish(cursor, owner, row, scope, recipients)
@@ -90,12 +91,16 @@ def upload_invoice(owner):
 @bp.get("/api/invoices/<invoice_id>/file")
 @shared._personal
 def invoice_file(owner, invoice_id):
-    rows = shared._query("SELECT s.stored_name, s.original_name, s.mime_type, s.owner_user_id "
+    rows = shared._query("SELECT s.stored_name, s.original_name, s.mime_type, s.owner_user_id, "
+                         "s.used_by_user_id "
                          "FROM shared_invoice s "
                          "WHERE s.id = %s AND " + sharing.VISIBLE, (invoice_id, owner, owner))
     if not rows:
         abort(404, "共享已取消或你无权访问这张发票")
     row = rows[0]
+    # 原件仅在共享人、已兑换该发票的使用者可见；池内其他用户兑换前不能查看本体图片。
+    if not (row["owner_user_id"] == owner or row["used_by_user_id"] == owner):
+        abort(403, "兑换该发票后才能查看原件")
     response = send_from_directory(
         user_invoice_folder(row["owner_user_id"]), row["stored_name"], mimetype=row["mime_type"],
         as_attachment=request.args.get("download") == "1" or row["mime_type"] == "application/octet-stream",
@@ -115,8 +120,9 @@ def download_invoices(owner):
     rows = shared._query(
         "SELECT s.stored_name, s.original_name, s.owner_user_id FROM shared_invoice s WHERE "
         + sharing.VISIBLE +
+        " AND (s.owner_user_id = %s OR s.used_by_user_id = %s)"
         " AND s.id IN (" + ",".join(["%s"] * len(ids)) + ") ORDER BY s.uploaded_at DESC, s.id DESC",
-        (owner, owner, *ids),
+        (owner, owner, owner, owner, *ids),
     )
     if len(rows) != len(ids):
         abort(404, "部分发票已取消共享或无法访问，请刷新列表")
@@ -126,7 +132,10 @@ def download_invoices(owner):
 @bp.post("/api/invoices/<invoice_id>/save")
 @shared._personal
 def save_shared_invoice(owner, invoice_id):
-    return jsonify(invoice_id=sharing.save_copy(owner, invoice_id)), 201
+    try:
+        return jsonify(invoice_id=sharing.save_copy(owner, invoice_id)), 201
+    except points_service.PointsError as error:
+        return jsonify(error=error.message), error.status_code
 
 
 @bp.delete("/api/invoices/<invoice_id>")
@@ -139,7 +148,21 @@ def revoke_invoice(owner, invoice_id):
             abort(404, "未找到你共享的这张发票")
         cursor.execute("DELETE FROM shared_invoice WHERE id = %s AND owner_user_id = %s",
                        (invoice_id, owner))
-        # 取消共享退回当时扣掉的积分
-        points_service.credit(cursor, owner, points_service.SHARE_COST, "SHARE_REFUND",
-                              "取消共享退款", ref_id=invoice_id)
     return jsonify(revoked=True)
+
+
+@bp.post("/api/invoices/<invoice_id>/resubmit")
+@shared._personal
+def resubmit_invoice(owner, invoice_id):
+    """被驳回的发票由发起人重新提交，回到待审核状态。"""
+    with shared.transaction() as cursor:
+        cursor.execute("SELECT id, review_status FROM shared_invoice WHERE id = %s AND owner_user_id = %s "
+                       "FOR UPDATE", (invoice_id, owner))
+        row = cursor.fetchone()
+        if not row:
+            abort(404, "未找到你共享的这张发票")
+        if row["review_status"] != "REJECTED":
+            abort(409, "只有被驳回的发票才能重新提交")
+        cursor.execute("UPDATE shared_invoice SET review_status = 'PENDING', review_reason = NULL, "
+                       "reviewed_by = NULL, reviewed_at = NULL WHERE id = %s", (invoice_id,))
+    return jsonify(resubmitted=True)

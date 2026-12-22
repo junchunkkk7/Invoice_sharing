@@ -235,13 +235,17 @@ class InvoiceOCRTests(unittest.TestCase):
 
             shared_listing = bob.get("/api/invoices")
             self.assertEqual(shared_listing.status_code, 200)
+            # 新共享默认待审核，未通过前不进入共享池
+            self.assertEqual(shared_listing.json["invoices"], [])
+            with database.transaction():
+                database.execute(
+                    "UPDATE shared_invoice SET review_status = 'APPROVED' WHERE id = %s",
+                    (invoice["id"],),
+                )
+            shared_listing = bob.get("/api/invoices")
             self.assertEqual(len(shared_listing.json["invoices"]), 1)
-            shared_file = bob.get(shared_listing.json["invoices"][0]["file_url"])
-            try:
-                self.assertEqual(shared_file.status_code, 200)
-                self.assertEqual(shared_file.data, sample_path.read_bytes())
-            finally:
-                shared_file.close()
+            # 兑换前其他用户看不到原件
+            self.assertEqual(bob.get(shared_listing.json["invoices"][0]["file_url"]).status_code, 403)
 
     def test_pdf_amounts_from_split_text_without_ocr(self):
         expected = {

@@ -22,7 +22,9 @@ class InvoiceFixture:
             CREATE TABLE invoice_claim(id, owner_user_id, name, created_at, updated_at);
             CREATE TABLE shared_invoice(id TEXT PRIMARY KEY, owner_user_id, original_name, stored_name,
               mime_type, invoice_date, amount, seller, buyer, goods, category, invoice_number,
-              uploaded_at DEFAULT CURRENT_TIMESTAMP, uploaded_by, scope, origin_id, details);
+              uploaded_at DEFAULT CURRENT_TIMESTAMP, uploaded_by, scope, origin_id, details,
+              review_status DEFAULT 'PENDING', review_reason, reviewed_by, reviewed_at,
+              used_by_user_id, used_at);
             CREATE TABLE shared_invoice_recipient(invoice_id, user_id);
             CREATE TABLE point_account(user_id INTEGER PRIMARY KEY, balance INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE point_ledger(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id, delta, balance_after,

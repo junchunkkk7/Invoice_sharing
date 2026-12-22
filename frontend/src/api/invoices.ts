@@ -102,6 +102,8 @@ export interface SharedInvoice extends Pick<UserInvoice, 'id' | 'name' | 'file_u
   is_mine: boolean
   saved: boolean
   recipients: string[]
+  review_status?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'USED' | 'REMOVED'
+  used_by_user_id?: number | null
 }
 
 async function readResponse<T>(response: Response): Promise<T> {
@@ -257,6 +259,7 @@ export const invoiceApi = {
     return readResponse<{ invoices: SharedInvoice[] }>(await fetch('/api/invoices', { signal }))
   },
   saveShared: (id: string) => send<{ invoice_id: string }>(`/api/invoices/${id}/save`, 'POST'),
+  resubmit: (id: string) => send<{ resubmitted: boolean }>(`/api/invoices/${id}/resubmit`, 'POST'),
   revoke: (id: string) => send(`/api/invoices/${id}`, 'DELETE'),
   async archive(ids: string[]) {
     const response = await fetch('/api/invoices/archive', {

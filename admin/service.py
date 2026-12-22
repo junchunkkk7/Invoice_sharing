@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from app.auth.service import AuthError, InvalidState, NotFound, ValidationError
 from app.common.database import get_db_connection
+from app.invoices.library import money
 
 
 MAX_REASON_LENGTH = 1000  # 与数据库 review_reason VARCHAR(1000) 保持一致
@@ -201,21 +202,26 @@ def _list_recharges(cursor):
 
 
 def _list_ledger(cursor):
-    """积分流水：全部积分变动记录（充值、兑换、共享扣分与退分、调整）。"""
+    """积分流水：全部积分变动记录（充值、兑换、共享扣分与退分、共享收益、平台分成、调整）。
+
+    PLATFORM 记录的 user_id 固定为 0，对应「平台」而不是普通用户。
+    """
     cursor.execute(
-        "SELECT l.id, COALESCE(u.display_name, u.username) AS name, u.username, "
+        "SELECT l.id, "
+        "CASE WHEN l.user_id = 0 THEN '平台' ELSE COALESCE(u.display_name, u.username) END AS name, "
+        "COALESCE(u.username, 'platform') AS username, "
         "l.delta, l.balance_after, l.type, l.note, l.created_at "
-        "FROM point_ledger l JOIN login_user u ON u.id = l.user_id "
+        "FROM point_ledger l LEFT JOIN login_user u ON u.id = l.user_id "
         "ORDER BY l.created_at DESC, l.id DESC LIMIT 500"
     )
     rows = cursor.fetchall()
     return [
         {
             "id": int(row["id"]),
-            "user": row["name"] or row["username"],
+            "user": row["name"] or "平台",
             "username": row["username"],
-            "delta": int(row["delta"]),
-            "balanceAfter": int(row["balance_after"]),
+            "delta": float(row["delta"]),
+            "balanceAfter": float(row["balance_after"]),
             "type": row["type"],
             "note": row["note"] or "",
             "createdAt": _format_time(row["created_at"]) or "",
@@ -433,7 +439,7 @@ def _lock_invoice(cursor, invoice_id):
     """锁定一张共享发票并返回基础信息。"""
     cursor.execute(
         "SELECT id, invoice_number, COALESCE(NULLIF(goods, ''), category, original_name) AS title, "
-        "review_status FROM shared_invoice WHERE id = %s FOR UPDATE",
+        "review_status, amount FROM shared_invoice WHERE id = %s FOR UPDATE",
         (str(invoice_id),),
     )
     row = cursor.fetchone()
@@ -442,52 +448,99 @@ def _lock_invoice(cursor, invoice_id):
     return row
 
 
-def review_invoice(admin, invoice_id, action, reason=None):
-    """按动作更新发票审核状态：approve / reject / remove / restore。"""
-    action_config = {
-        "approve": ("PENDING", "APPROVED", "发票审核", "通过发票", False),
-        "reject": ("PENDING", "REMOVED", "发票审核", "驳回发票", True),
-        "remove": ("APPROVED", "REMOVED", "发票管理", "下架发票", True),
-        "restore": ("REMOVED", "APPROVED", "发票管理", "恢复发票", False),
-    }
-    if action not in action_config:
+def review_invoice(admin, invoice_id, action, reason=None, amount=None):
+    """按动作更新发票审核状态：approve / reject / remove / restore，通过时可修改金额。"""
+    if action not in ("approve", "reject", "remove", "restore"):
         raise ValidationError("不支持的发票操作。", "INVOICE_ACTION_INVALID")
-    expected_status, next_status, log_action, detail_prefix, need_reason = action_config[action]
-    cleaned = _clean_reason(reason, required=need_reason)
 
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
             admin_row = _require_admin_row(cursor, admin)
             invoice = _lock_invoice(cursor, invoice_id)
-            if invoice["review_status"] != expected_status:
-                raise InvalidState("发票状态已发生变化，请刷新后重试。")
-            cursor.execute(
-                "UPDATE shared_invoice SET review_status = %s, review_reason = %s, "
-                "reviewed_by = %s, reviewed_at = NOW(3) WHERE id = %s",
-                (
-                    next_status,
-                    cleaned,
-                    admin_row.get("display_name") or admin_row.get("username"),
-                    invoice["id"],
-                ),
-            )
+            status = invoice["review_status"]
+
+            if action == "approve":
+                if status != "PENDING":
+                    raise InvalidState("发票状态已发生变化，请刷新后重试。")
+                next_status, need_reason = "APPROVED", False
+            elif action == "reject":
+                if status != "PENDING":
+                    raise InvalidState("发票状态已发生变化，请刷新后重试。")
+                next_status, need_reason = "REJECTED", True
+            elif action == "remove":
+                if status != "APPROVED":
+                    raise InvalidState("发票状态已发生变化，请刷新后重试。")
+                next_status, need_reason = "REMOVED", True
+            else:  # restore
+                if status not in ("REMOVED", "REJECTED"):
+                    raise InvalidState("发票状态已发生变化，请刷新后重试。")
+                next_status, need_reason = "APPROVED", False
+
+            cleaned = _clean_reason(reason, required=need_reason)
+
+            # 通过时可选修改金额（以管理员审核结果为准）
+            new_amount = None
+            if action == "approve" and amount not in (None, ""):
+                try:
+                    new_amount = money(amount, required=True)
+                except ValueError as error:
+                    raise ValidationError(str(error), "AMOUNT_INVALID")
+
+            reviewer = admin_row.get("display_name") or admin_row.get("username")
+            if new_amount is not None:
+                cursor.execute(
+                    "UPDATE shared_invoice SET review_status = %s, review_reason = %s, "
+                    "reviewed_by = %s, reviewed_at = NOW(3), amount = %s WHERE id = %s",
+                    (next_status, cleaned, reviewer, new_amount, invoice["id"]),
+                )
+            else:
+                cursor.execute(
+                    "UPDATE shared_invoice SET review_status = %s, review_reason = %s, "
+                    "reviewed_by = %s, reviewed_at = NOW(3) WHERE id = %s",
+                    (next_status, cleaned, reviewer, invoice["id"]),
+                )
+
             target = invoice["invoice_number"] or invoice["id"]
-            detail = f"{detail_prefix}：{invoice['title']}"
+            labels = ("通过发票", "驳回发票", "下架发票", "恢复发票")
+            prefix = labels[("approve", "reject", "remove", "restore").index(action)]
+            detail = f"{prefix}：{invoice['title']}"
+            if new_amount is not None:
+                detail += f"（金额改为 {new_amount}）"
             if cleaned:
-                detail = f"{detail}（原因：{cleaned}）"
+                detail += f"（原因：{cleaned}）"
+            log_action = "发票审核" if action in ("approve", "reject") else "发票管理"
             _write_audit(cursor, admin_row, log_action, target, detail)
         conn.commit()
-        labels = {
+        messages = {
             "approve": "已通过发票审核",
             "reject": "已驳回发票",
             "remove": "已下架发票",
             "restore": "已恢复发票",
         }
-        return labels[action]
+        return messages[action]
     except Exception:
         conn.rollback()
         raise
+    finally:
+        conn.close()
+
+
+def get_invoice_file(admin, invoice_id):
+    """读取共享发票原件信息，供管理员在审核界面查看本体图片。"""
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            _require_admin_row(cursor, admin)
+            cursor.execute(
+                "SELECT stored_name, original_name, mime_type, owner_user_id FROM shared_invoice "
+                "WHERE id = %s",
+                (str(invoice_id),),
+            )
+            row = cursor.fetchone()
+            if not row:
+                raise NotFound("没有找到这张发票。")
+            return dict(row)
     finally:
         conn.close()
 

@@ -74,6 +74,23 @@ def init_library():
         shared._query("ALTER TABLE user_invoice ADD COLUMN claim_seq INT NOT NULL DEFAULT 0 AFTER claimed_at")
     if not shared._query("SHOW INDEX FROM user_invoice WHERE Key_name = 'idx_invoice_claim'"):
         shared._query("ALTER TABLE user_invoice ADD INDEX idx_invoice_claim (claim_id)")
+    # 008/012：共享发票审核与兑换字段（幂等）。历史共享默认视为已通过，
+    # 新发布的发票由 publish 显式写入 PENDING，进入管理员审核流程。
+    if not shared._query("SHOW COLUMNS FROM shared_invoice LIKE 'review_status'"):
+        shared._query("ALTER TABLE shared_invoice ADD COLUMN review_status "
+                      "ENUM('PENDING','APPROVED','REJECTED','USED','REMOVED') NOT NULL DEFAULT 'APPROVED' "
+                      "AFTER uploaded_at")
+        shared._query("ALTER TABLE shared_invoice ADD COLUMN review_reason VARCHAR(1000) NULL "
+                      "AFTER review_status")
+        shared._query("ALTER TABLE shared_invoice ADD COLUMN reviewed_by VARCHAR(100) NULL "
+                      "AFTER review_reason")
+        shared._query("ALTER TABLE shared_invoice ADD COLUMN reviewed_at DATETIME(3) NULL "
+                      "AFTER reviewed_by")
+    if not shared._query("SHOW COLUMNS FROM shared_invoice LIKE 'used_by_user_id'"):
+        shared._query("ALTER TABLE shared_invoice ADD COLUMN used_by_user_id INT NULL "
+                      "AFTER reviewed_at")
+        shared._query("ALTER TABLE shared_invoice ADD COLUMN used_at DATETIME(3) NULL "
+                      "AFTER used_by_user_id")
     print("个人发票库、共享与分类表结构已就绪")
 
 

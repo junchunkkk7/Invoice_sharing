@@ -55,7 +55,7 @@ E:\app/
 │  └─ service.py               # 管理后台数据快照与审批/启停/发票审核事务逻辑
 ├─ points/                     # 积分余额、流水、充值与兑换接口
 ├─ docs/                       # 接口文档与数据库说明文档
-├─ migrations/                 # 数据库增量 SQL（001–011）
+├─ migrations/                 # 数据库增量 SQL（001–012）
 ├─ scripts/
 │  └─ manage.py                # 数据库检查、认证与积分迁移命令
 ├─ 用例图/                     # 需求分析、UML 图和生产开发计划
@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS login_user (
 python -m flask --app run shared_invoices init-library
 ```
 
-该命令使用 [个人发票库迁移](migrations/001_invoice_library.sql)、[共享迁移](migrations/002_invoice_sharing.sql)、[分类迁移](migrations/003_invoice_category.sql)并创建查验记录表 `invoice_verification_record`（对应 [查验记录迁移](migrations/006_invoice_verification.sql)），需要建表和修改表结构权限。命令可以重复执行，列表接口只检查表结构。以下 SQL 展示基础表结构，新增字段以迁移文件为准。账号与登录安全需要的 [账号安全迁移](migrations/004_account_security.sql)（密码列扩为 `VARCHAR(255)`、新增 `login_attempt` 表）需在该数据库中手动执行一次，详细说明见 [安全.md](安全.md)。注册审批需要的 [审批认证迁移](migrations/005_auth_tables.sql) 为 `login_user` 增加 `display_name`、`role`、`account_status`、`created_at` 并新建 `account_application`、`notification` 表，也需手动执行一次；执行后可用 `python scripts/manage.py db-check` 检查。管理后台（`/admin`）对应 [管理后台迁移](migrations/008_admin_backend.sql)，为 `account_application` 增加 `review_reason`、为 `shared_invoice` 增加审核字段，并新建 `admin_audit_log` 表，也需手动执行一次。积分功能对应 [积分迁移](migrations/009_points.sql)，新建 `point_account`（积分余额）与 `point_ledger`（积分流水），可执行 `python scripts/manage.py migrate-points` 或 `flask --app run points init-points` 创建；共享发票每张扣 10 积分，取消共享退回，余额不足会阻止共享。旧的 `point_application`、`point_redemption` 两张废弃表已由 [旧积分表清理迁移](migrations/010_points_admin.sql) 删除，其他环境需手动执行一次。管理员账号隔离对应 [管理员账号隔离迁移](migrations/011_admin_account_isolation.sql)：新建独立 `admin_user` 表并把 `login_user` 中 `role='ADMIN'` 的管理员迁入（保留原 id 与密码哈希），`account_application.reviewer_user_id` 外键改指 `admin_user.id`，随后删除 `login_user` 的 `role` 列；普通用户登录只查 `login_user`，管理员登录只查 `admin_user`，两套账号与会话互不相通。本机 `admin_user` 中已有管理员「君醇」（`123456`，scrypt 哈希），新增管理员用 `python scripts/manage.py create-admin <用户名>`。该迁移在其他环境也需手动执行一次。
+该命令使用 [个人发票库迁移](migrations/001_invoice_library.sql)、[共享迁移](migrations/002_invoice_sharing.sql)、[分类迁移](migrations/003_invoice_category.sql)并创建查验记录表 `invoice_verification_record`（对应 [查验记录迁移](migrations/006_invoice_verification.sql)），需要建表和修改表结构权限。命令可以重复执行，列表接口只检查表结构。以下 SQL 展示基础表结构，新增字段以迁移文件为准。账号与登录安全需要的 [账号安全迁移](migrations/004_account_security.sql)（密码列扩为 `VARCHAR(255)`、新增 `login_attempt` 表）需在该数据库中手动执行一次，详细说明见 [安全.md](安全.md)。注册审批需要的 [审批认证迁移](migrations/005_auth_tables.sql) 为 `login_user` 增加 `display_name`、`role`、`account_status`、`created_at` 并新建 `account_application`、`notification` 表，也需手动执行一次；执行后可用 `python scripts/manage.py db-check` 检查。管理后台（`/admin`）对应 [管理后台迁移](migrations/008_admin_backend.sql)，为 `account_application` 增加 `review_reason`、为 `shared_invoice` 增加审核字段，并新建 `admin_audit_log` 表，也需手动执行一次。积分功能对应 [积分迁移](migrations/009_points.sql)，新建 `point_account`（积分余额）与 `point_ledger`（积分流水），可执行 `python scripts/manage.py migrate-points` 或 `flask --app run points init-points` 创建。共享发票按新模型结算：发布共享不扣分、进入管理员审核；审核通过进池后他人使用按「1 元 = 1 积分」扣分，平台抽 30%、发起人得 70%；积分余额与流水为支持小数金额由 [共享发票兑换迁移](migrations/012_shared_invoice_redemption.sql) 改为 `DECIMAL(12,2)` 并扩展流水类型与审核状态，该迁移需在已应用 009 的库上手动执行一次。旧的 `point_application`、`point_redemption` 两张废弃表已由 [旧积分表清理迁移](migrations/010_points_admin.sql) 删除，其他环境需手动执行一次。管理员账号隔离对应 [管理员账号隔离迁移](migrations/011_admin_account_isolation.sql)：新建独立 `admin_user` 表并把 `login_user` 中 `role='ADMIN'` 的管理员迁入（保留原 id 与密码哈希），`account_application.reviewer_user_id` 外键改指 `admin_user.id`，随后删除 `login_user` 的 `role` 列；普通用户登录只查 `login_user`，管理员登录只查 `admin_user`，两套账号与会话互不相通。本机 `admin_user` 中已有管理员「君醇」（`123456`，scrypt 哈希），新增管理员用 `python scripts/manage.py create-admin <用户名>`。该迁移在其他环境也需手动执行一次。
 
 从顶部「个人中心」可管理自定义分类，发票列表的分类标签也提供「管理分类」入口。导入校对时，分类规则按关键词匹配销售方、货物或发票标题，用户可修改预选结果。「导入设置」的一键去重按发票号码、开票日期、金额和销售方匹配，将多余的未报销发票移入回收站。
 
@@ -318,9 +318,11 @@ http://127.0.0.1:5000/
 
 ### 共享发票
 
-在 `/index/projectShare` 从个人票夹选择发票。新共享默认指定用户，也可以主动选择对所有登录用户开放。列表支持按购销方、票号或共享人搜索，并按分类、共享人、开票日期和金额筛选。可下载单张原件，也可一次打包下载最多 50 张且总大小不超过 100 MB 的原件。
+在 `/index/projectShare` 从个人票夹选择发票。新共享默认指定用户，也可以主动选择对所有登录用户开放。发布共享不消耗积分，发票进入「待审核」状态，由管理员在管理后台「发票管理」中审核（通过 / 驳回 / 修改金额）；审核通过后才进入共享发票池。同一发票号只允许一张进池，被驳回的发票可由发起人修改后重新提交。
 
-接收人保存发票时，系统按来源、票号和原件内容查重，也会检查回收站。个人副本保留共享来源，并与原发票共用同一次报销关联的限制。取消共享后，原共享入口失效，接收人已保存或下载的副本仍可使用。个人备注和附件留在原票夹。
+列表支持按购销方、票号或共享人搜索，并按分类、共享人、开票日期和金额筛选。共享池中的发票采用「1 元 = 1 积分」兑换：他人使用（兑换）时按其发票金额扣除使用者积分，其中平台抽取 30%、发起人获得 70%，两笔之和正好等于扣除的积分；每张发票只能被使用一次，发起人不能使用自己的共享发票。发票原件图片仅在兑换后对该使用者可见（管理员审核时可见），发起人随时可见。可一次打包下载最多 50 张且总大小不超过 100 MB 的原件。
+
+接收人兑换发票时，系统按来源、票号和原件内容查重，也会检查回收站；余额不足时不允许兑换并提示充值。个人副本保留共享来源，并与原发票共用同一次报销关联的限制。撤回共享后，原共享入口失效，已兑换的副本仍可使用。个人备注和附件留在原票夹。
 
 ## 页面和接口
 
@@ -355,12 +357,13 @@ http://127.0.0.1:5000/
 | `POST` | `/api/user/invoices/share` | 批量共享，提交 `ids`、`scope`（`selected` 或 `all`）和 `recipient_ids` |
 | `POST` | `/api/user/invoices/<id>/share` | 单张共享，提交 `scope` 和 `recipient_ids` |
 | `GET` | `/api/invoices/recipients?q=…` | 按用户名查找接收人 |
-| `GET` | `/api/invoices` | 获取当前账号有权查看的共享发票 |
+| `GET` | `/api/invoices` | 获取当前账号有权查看的共享发票（他人仅见已审核通过进池的） |
 | `POST` | `/api/invoices` | 直接上传共享发票，表单须明确提供 `scope` |
-| `GET` | `/api/invoices/<id>/file` | 预览共享原件，`?download=1` 下载 |
-| `POST` | `/api/invoices/archive` | 提交 `ids` 并下载 ZIP |
-| `POST` | `/api/invoices/<id>/save` | 查重并保存到个人票夹 |
-| `DELETE` | `/api/invoices/<id>` | 取消自己发出的共享 |
+| `GET` | `/api/invoices/<id>/file` | 查看共享原件（仅共享人与兑换该发票的使用者可见，`?download=1` 下载） |
+| `POST` | `/api/invoices/archive` | 提交 `ids` 并下载 ZIP（仅共享人与已兑换使用者） |
+| `POST` | `/api/invoices/<id>/save` | 兑换共享发票：扣金额积分、生成个人副本、标记已使用 |
+| `POST` | `/api/invoices/<id>/resubmit` | 被驳回的共享发票重新提交审核 |
+| `DELETE` | `/api/invoices/<id>` | 撤回自己发出的共享 |
 | `POST` | `/api/auth/register` | 提交注册申请（JSON），等待管理员审批 |
 | `POST` | `/api/auth/login` | 普通用户 JSON 登录，成功后写入 Flask 会话（不识别管理员账号） |
 | `POST` | `/api/auth/logout` | 退出登录并清空会话 |

@@ -57,11 +57,13 @@ def isolated_app(legacy_share=False):
                                    "invoice_date, amount, seller, category, uploaded_by) "
                                    "SELECT id, original_name, stored_name, mime_type, invoice_date, amount, "
                                    "seller, category, 'alice' FROM user_invoice")
-                    db.execute("CREATE TABLE point_account (user_id INT PRIMARY KEY, balance INT NOT NULL DEFAULT 0) "
-                               "ENGINE=InnoDB")
+                    db.execute("CREATE TABLE point_account (user_id INT PRIMARY KEY, "
+                               "balance DECIMAL(12,2) NOT NULL DEFAULT 0) ENGINE=InnoDB")
                     db.execute("CREATE TABLE point_ledger (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, "
-                               "user_id INT NOT NULL, delta INT NOT NULL, balance_after INT NOT NULL, "
-                               "type ENUM('RECHARGE','REDEEM','SHARE','SHARE_REFUND','ADJUST') NOT NULL, "
+                               "user_id INT NOT NULL, delta DECIMAL(12,2) NOT NULL, "
+                               "balance_after DECIMAL(12,2) NOT NULL, "
+                               "type ENUM('RECHARGE','REDEEM','SHARE','SHARE_REFUND','ADJUST','USE_SHARE',"
+                               "'SHARE_EARN','PLATFORM') NOT NULL, "
                                "ref_id VARCHAR(64) NULL, note VARCHAR(255) NOT NULL DEFAULT '', "
                                "created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), "
                                "KEY idx_point_ledger_user (user_id, id)) ENGINE=InnoDB")
@@ -187,6 +189,10 @@ class LibraryMySQLTests(unittest.TestCase):
         self.assertEqual(result.status_code, 201, result.data)
         return result.json["invoice"]["id"]
 
+    def approve(self, invoice_id):
+        with database.transaction() as db:
+            db.execute("UPDATE shared_invoice SET review_status = 'APPROVED' WHERE id = %s", (invoice_id,))
+
     def test_upgrade_and_list(self):
         repeat = self.app.test_cli_runner().invoke(args=["shared_invoices", "init-library"])
         self.assertEqual(repeat.exit_code, 0, repeat.output)
@@ -258,6 +264,8 @@ class LibraryMySQLTests(unittest.TestCase):
         self.assertEqual(self.bob.delete(url).status_code, 404)
         self.assertEqual(self.client.post(url + "/verify").json["issues"], [])
         self.assertEqual(self.client.post(url + "/share", json={"scope": "all"}).status_code, 200)
+        # 新模型：发布后进入待审核，审核通过后他人才能在共享池看到
+        self.approve(item)
         edit = self.client.patch(url, json={"note": "差旅", "category": "交通费", "amount": "322.00",
                                             "items": [{"name": "车票"}]})
         self.assertEqual(edit.json["invoice"]["amount"], 322)
@@ -274,8 +282,9 @@ class LibraryMySQLTests(unittest.TestCase):
         self.assertEqual(len(self.client.get(BASE + "?context=1").json["trash"]), 1)
         shared = self.bob.get("/api/invoices").json["invoices"][0]
         self.assertEqual(shared["category"], "餐饮费")
+        # 原件仅在兑换后才可见；bob 尚未兑换，只能看到列表元数据
         with self.bob.get(shared["file_url"]) as resp:
-            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.status_code, 403)
         self.assertEqual(self.client.post(url + "/restore").status_code, 200)
         restored = self.client.get(url).json
         self.assertEqual(restored["invoice"]["note"], "差旅")
@@ -303,40 +312,41 @@ class LibraryMySQLTests(unittest.TestCase):
         self.assertEqual(self.client.get(shared).json["invoices"], [])
         self.assertEqual(self.client.post(post, json=data).status_code, 200)
         self.assertEqual(self.client.post(post, json=data).status_code, 409)
+        # 发布后进入待审核，发起人自己可见，接收人尚不可见
         self.assertEqual(self.client.get(shared + "?view=mine").json["invoices"][0]["recipients"], ["bob"])
         self.assertEqual(self.client.post(path + "/save").status_code, 409)
         self.assertEqual(self.bob.get(shared + "?view=mine").json["invoices"], [])
+        self.assertEqual(self.bob.get(shared + "?view=received").json["invoices"], [])
+        self.assertEqual(self.bob.get(shared + "?min_amount=4&max_amount=3").status_code, 400)
+        self.assertEqual(eve.get(shared).json["invoices"], [])
+        self.assertEqual(eve.get(path + "/file").status_code, 404)
+        self.assertEqual(eve.post(path + "/save").status_code, 404)
+        self.assertEqual(self.bob.delete(path).status_code, 404)
+        # 审核通过后进入共享池，接收人可见但原件仍被门控
+        self.approve(item)
         row = self.bob.get(shared + "?view=received&q=alice&min_amount=295&max_amount=295"
                            "&category=餐饮费&start_date=2026-05-05&end_date=2026-05-05").json["invoices"][0]
         self.assertFalse(row["is_mine"])
         self.assertFalse(row["saved"])
         self.assertEqual(row["recipients"], [])
         self.assertEqual(self.bob.get(shared + "?max_amount=294").json["invoices"], [])
-        self.assertEqual(self.bob.get(shared + "?min_amount=4&max_amount=3").status_code, 400)
-        self.assertEqual(eve.get(shared).json["invoices"], [])
-        self.assertEqual(eve.get(path + "/file").status_code, 404)
-        self.assertEqual(eve.post(path + "/save").status_code, 404)
-        self.assertEqual(self.bob.delete(path).status_code, 404)
-        self.assertEqual(self.client.post(BASE + "/" + "a"*32 + "/share", json={"scope": "all"}).status_code, 200)
-        ids = {"ids": ["a"*32, item]}
-        self.assertEqual(eve.post(shared + "/archive", json=ids).status_code, 404)
-        with self.bob.post(shared + "/archive", json=ids) as resp:
-            with ZipFile(BytesIO(resp.data)) as bundle:
-                self.assertEqual(len(bundle.namelist()), 2)
-                self.assertIn((SAMPLE_DIR / "发票案例1.jpg").read_bytes(), [bundle.read(f) for f in bundle.namelist()])
+        self.assertEqual(self.bob.get(path + "/file").status_code, 403)
+        # 未兑换前不能批量归档原件
+        self.assertEqual(self.bob.post(shared + "/archive", json={"ids": [item]}).status_code, 404)
         result = self.bob.post(path + "/save")
         self.assertEqual(result.status_code, 201, result.data)
         saved = result.json["invoice_id"]
-        self.assertTrue(self.bob.get(shared + "?view=received").json["invoices"][0]["saved"])
+        # 兑换后发票已离开共享池，无法再次兑换
+        self.assertEqual(self.bob.get(shared + "?view=received").json["invoices"], [])
         self.assertEqual(self.bob.post(path + "/save").status_code, 409)
-        self.assertEqual(self.bob.delete(BASE + "/" + saved).status_code, 200)
-        self.assertIn("回收站", self.bob.post(path + "/save").json["error"])
-        self.bob.post(BASE + "/" + saved + "/restore")
-        self.assertEqual(self.client.delete(path).status_code, 200)
-        self.assertEqual(self.bob.get(path + "/file").status_code, 404)
-        self.assertEqual(self.bob.post(path + "/save").status_code, 404)
-        self.assertEqual(self.bob.post(shared + "/archive", json=ids).status_code, 404)
-        self.assertFalse(self.client.get(BASE).json["invoices"][0]["is_shared"])
+        # 兑换后使用者可见原件，且可批量归档
+        self.assertEqual(self.bob.get(path + "/file").status_code, 200)
+        with self.bob.post(shared + "/archive", json={"ids": [item]}) as resp:
+            with ZipFile(BytesIO(resp.data)) as bundle:
+                self.assertEqual(len(bundle.namelist()), 1)
+                self.assertIn((SAMPLE_DIR / "发票案例1.jpg").read_bytes(),
+                              [bundle.read(f) for f in bundle.namelist()])
+        # 兑换生成的副本属于 bob，且能查看原件
         copy = self.bob.get(BASE).json["invoices"][0]
         self.assertEqual(copy["source_shared_by"], "alice")
         self.assertEqual(copy["note"], "")
@@ -345,6 +355,12 @@ class LibraryMySQLTests(unittest.TestCase):
             self.assertEqual(resp.data, (SAMPLE_DIR / "发票案例1.jpg").read_bytes())
         self.assertEqual(self.bob.post("/api/user/claims", json={"ids": [saved], "name": "副本"}).status_code, 200)
         self.assertEqual(self.client.post("/api/user/claims", json={"ids": [item], "name": "原票"}).status_code, 409)
+        # 发起人撤回后，他人不再有权访问或兑换
+        self.assertEqual(self.client.delete(path).status_code, 200)
+        self.assertEqual(self.bob.get(path + "/file").status_code, 404)
+        self.assertEqual(self.bob.post(path + "/save").status_code, 404)
+        self.assertFalse(self.client.get(BASE).json["invoices"][0]["is_shared"])
+        # 撤回后重新共享给其他人
         self.assertEqual(self.client.post(post, json={**data, "recipient_ids": [3]}).status_code, 200)
         self.assertEqual(self.bob.get(path + "/file").status_code, 404)
 
@@ -388,6 +404,7 @@ class LibraryMySQLTests(unittest.TestCase):
         item = self.upload(self.client)
         other = self.upload(self.bob)
         self.client.post(BASE + "/" + item + "/share", json={"scope": "all"})
+        self.approve(item)
         path = "/api/invoices/" + item + "/save"
         with database.transaction() as db:
             db.execute("UPDATE user_invoice SET file_size_bytes=1 WHERE id=%s", (other,))
@@ -516,6 +533,7 @@ class LibraryMySQLTests(unittest.TestCase):
         self.assertTrue((upload_dir / "user_1" / "attachments" / attachment_name).is_file())
 
         self.assertEqual(self.client.post(f"{BASE}/{alice}/share", json={"scope": "all"}).status_code, 200)
+        self.approve(alice)
         saved = self.bob.post(f"/api/invoices/{alice}/save")
         self.assertEqual(saved.status_code, 201, saved.data)
         copy_id = saved.json["invoice_id"]

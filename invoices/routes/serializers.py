@@ -23,6 +23,8 @@ def _serialize(row):
         "scope": row["scope"],
         "is_mine": bool(row["is_mine"]),
         "saved": bool(row.get("saved")),
+        "review_status": row.get("review_status"),
+        "used_by_user_id": row.get("used_by_user_id"),
         "recipients": row.get("recipients", []),
         "uploaded_by": row["uploaded_by"],
         "uploaded_at": uploaded_at.isoformat(sep=" ", timespec="minutes")

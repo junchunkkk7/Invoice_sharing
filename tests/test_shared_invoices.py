@@ -11,7 +11,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from app import create_app
 from app.tests.invoice_fixture import InvoiceFixture
 
-
 class SharedInvoiceApiTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -51,8 +50,15 @@ class SharedInvoiceApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201)
         invoice_id = response.json["invoice"]["id"]
         viewer = self.logged_in_client("bob")
-        listing = viewer.get("/api/invoices")
 
+        # 新共享默认待审核，未通过前不进入共享池
+        self.assertEqual(viewer.get("/api/invoices").json["invoices"], [])
+        with self.database.transaction():
+            self.database.execute(
+                "UPDATE shared_invoice SET review_status = 'APPROVED' WHERE id = %s", (invoice_id,)
+            )
+
+        listing = viewer.get("/api/invoices")
         self.assertEqual(listing.status_code, 200)
         self.assertEqual(len(listing.json["invoices"]), 1)
         invoice = listing.json["invoices"][0]
@@ -64,10 +70,14 @@ class SharedInvoiceApiTests(unittest.TestCase):
         self.assertEqual(invoice["goods"], "餐饮服务*餐费")
         self.assertEqual(invoice["category"], "餐饮费")
 
-        file_response = viewer.get(invoice["file_url"])
-        self.assertEqual(file_response.status_code, 200)
-        self.assertEqual(file_response.data, b"image bytes")
-        file_response.close()
+        # 兑换前其他用户看不到原件；共享人本人可以看到
+        viewer_file = viewer.get(invoice["file_url"])
+        self.assertEqual(viewer_file.status_code, 403)
+        viewer_file.close()
+        owner_file = uploader.get(invoice["file_url"])
+        self.assertEqual(owner_file.status_code, 200)
+        self.assertEqual(owner_file.data, b"image bytes")
+        owner_file.close()
 
     def test_scope_must_be_explicit(self):
         uploader = self.logged_in_client("alice")
@@ -105,6 +115,154 @@ class SharedInvoiceApiTests(unittest.TestCase):
             content_type="multipart/form-data",
         )
         self.assertEqual(response.status_code, 400)
+
+
+class SharedInvoiceRedemptionTests(unittest.TestCase):
+    """共享发票兑换结算：发布不扣分、审核后进池、使用扣分并按 30/70 分成。"""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.database = InvoiceFixture(self)
+        self.app = create_app(
+            {
+                "TESTING": True,
+                "SECRET_KEY": "test-secret",
+                "INVOICE_UPLOAD_FOLDER": self.temp_dir.name,
+            }
+        )
+        self.addCleanup(self.temp_dir.cleanup)
+
+    def logged_in_client(self, username):
+        client = self.app.test_client()
+        with client.session_transaction() as user_session:
+            user_session["username"] = username
+        return client
+
+    def insert_personal_invoice(self, invoice_id, user_id=1, number="12345678", amount="42.09"):
+        with self.database.transaction():
+            self.database.execute(
+                "INSERT INTO user_invoice (id, owner_user_id, original_name, stored_name, mime_type, "
+                "file_size_bytes, invoice_date, amount, seller, buyer, goods, category, invoice_number, "
+                "invoice_type, title, seller_tax_id, issuer, pre_tax_amount, tax_amount, note, items, deleted_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (invoice_id, user_id, "样例发票.png", invoice_id + ".png", "image/png", 1,
+                 "2026-12-21", amount, "销售方", "购买方", "服务", "其他", number, "普票",
+                 "销售方", "", "", "42.09", "0.00", "", "[]", None),
+            )
+
+    def upload_shared_invoice(self, uploader, number="99998888", amount="42.09"):
+        response = uploader.post(
+            "/api/invoices",
+            data={
+                "file": (io.BytesIO(b"image bytes"), "发票样例.png"),
+                "scope": "all",
+                "date": "2026-12-21",
+                "amount": amount,
+                "seller": "享道出行（上海）科技股份有限公司",
+                "buyer": "张三",
+                "goods": "交通运输服务",
+                "category": "交通费",
+                "invoice_number": number,
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(response.status_code, 201)
+        return response.json["invoice"]["id"]
+
+    def approve_invoice(self, invoice_id):
+        with self.database.transaction():
+            self.database.execute(
+                "UPDATE shared_invoice SET review_status = 'APPROVED' WHERE id = %s", (invoice_id,)
+            )
+
+    def balance_of(self, user_id):
+        rows = self.database.query("SELECT balance FROM point_account WHERE user_id = %s", (user_id,))
+        return float(rows[0]["balance"])
+
+    def test_share_does_not_deduct_points_and_starts_pending(self):
+        alice = self.logged_in_client("alice")
+        invoice_id = "a" * 32
+        self.insert_personal_invoice(invoice_id, user_id=1, number="11111111", amount="42.09")
+
+        shared = alice.post(f"/api/user/invoices/{invoice_id}/share", json={"scope": "all"})
+        self.assertEqual(shared.status_code, 200)
+        # 发布共享不消耗积分
+        self.assertEqual(self.balance_of(1), 100000.0)
+        rows = self.database.query("SELECT review_status FROM shared_invoice WHERE id = %s", (invoice_id,))
+        self.assertEqual(rows[0]["review_status"], "PENDING")
+
+    def test_duplicate_invoice_number_is_blocked(self):
+        alice = self.logged_in_client("alice")
+        bob = self.logged_in_client("bob")
+        first = "a" * 32
+        second = "b" * 32
+        self.insert_personal_invoice(first, user_id=1, number="12345678")
+        self.insert_personal_invoice(second, user_id=2, number="12345678")
+
+        self.assertEqual(alice.post(f"/api/user/invoices/{first}/share", json={"scope": "all"}).status_code, 200)
+        response = bob.post(f"/api/user/invoices/{second}/share", json={"scope": "all"})
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("不能重复共享", response.json["error"])
+
+    def test_redemption_settles_points_and_marks_used(self):
+        alice = self.logged_in_client("alice")
+        bob = self.logged_in_client("bob")
+        invoice_id = self.upload_shared_invoice(alice, number="99998888", amount="42.09")
+        self.approve_invoice(invoice_id)
+
+        saved = bob.post(f"/api/invoices/{invoice_id}/save")
+        self.assertEqual(saved.status_code, 201)
+
+        # 使用者扣 42.09；发起人得 70%=29.46；平台得 30%=12.63
+        self.assertEqual(self.balance_of(2), round(100000 - 42.09, 2))
+        self.assertEqual(self.balance_of(1), round(100000 + 29.46, 2))
+        platform = self.database.query(
+            "SELECT delta FROM point_ledger WHERE user_id = 0 AND type = 'PLATFORM'", ()
+        )
+        self.assertEqual(float(platform[0]["delta"]), 12.63)
+
+        rows = self.database.query(
+            "SELECT review_status, used_by_user_id FROM shared_invoice WHERE id = %s", (invoice_id,)
+        )
+        self.assertEqual(rows[0]["review_status"], "USED")
+        self.assertEqual(rows[0]["used_by_user_id"], 2)
+
+        # 已被使用，其他人无法再次兑换
+        second = bob.post(f"/api/invoices/{invoice_id}/save")
+        self.assertEqual(second.status_code, 409)
+
+    def test_redemption_blocked_when_insufficient_points(self):
+        alice = self.logged_in_client("alice")
+        bob = self.logged_in_client("bob")
+        invoice_id = self.upload_shared_invoice(alice, number="99997777", amount="42.09")
+        self.approve_invoice(invoice_id)
+        self.database.query("UPDATE point_account SET balance = 10 WHERE user_id = 2")
+
+        saved = bob.post(f"/api/invoices/{invoice_id}/save")
+        self.assertEqual(saved.status_code, 409)
+        self.assertIn("积分不足", saved.json["error"])
+
+    def test_cannot_use_own_shared_invoice(self):
+        alice = self.logged_in_client("alice")
+        invoice_id = self.upload_shared_invoice(alice, number="99996666", amount="42.09")
+        self.approve_invoice(invoice_id)
+
+        saved = alice.post(f"/api/invoices/{invoice_id}/save")
+        self.assertEqual(saved.status_code, 409)
+        self.assertIn("自己", saved.json["error"])
+
+    def test_original_file_gated_before_redemption(self):
+        alice = self.logged_in_client("alice")
+        bob = self.logged_in_client("bob")
+        invoice_id = self.upload_shared_invoice(alice, number="99995555", amount="42.09")
+        self.approve_invoice(invoice_id)
+
+        # 兑换前看不到原件
+        before = bob.get(f"/api/invoices/{invoice_id}/file")
+        self.assertEqual(before.status_code, 403)
+        # 共享人自己可以看到
+        owner = alice.get(f"/api/invoices/{invoice_id}/file")
+        self.assertEqual(owner.status_code, 200)
 
 
 if __name__ == "__main__":

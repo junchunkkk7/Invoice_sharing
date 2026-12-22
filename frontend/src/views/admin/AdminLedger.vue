@@ -12,8 +12,9 @@ const ledgerTabs: { value: 'ALL' | PointsType; label: string }[] = [
   { value: 'ALL', label: '全部' },
   { value: 'RECHARGE', label: '充值' },
   { value: 'REDEEM', label: '兑换人民币' },
-  { value: 'SHARE', label: '共享扣分' },
-  { value: 'SHARE_REFUND', label: '取消共享退分' },
+  { value: 'USE_SHARE', label: '使用共享发票' },
+  { value: 'SHARE_EARN', label: '共享收益 70%' },
+  { value: 'PLATFORM', label: '平台分成 30%' },
   { value: 'ADJUST', label: '手动调整' },
 ]
 const ledgerTab = ref<'ALL' | PointsType>('ALL')

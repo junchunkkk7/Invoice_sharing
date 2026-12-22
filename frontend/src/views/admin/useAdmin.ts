@@ -174,11 +174,15 @@ const actionDialog = ref<HTMLDialogElement | null>(null)
 const dialogState = ref<DialogState | null>(null)
 const dialogReason = ref('')
 const dialogReasonError = ref('')
+const dialogAmount = ref('')
+const dialogAmountError = ref('')
 
 function openDialog(config: DialogState) {
   dialogState.value = config
   dialogReason.value = ''
   dialogReasonError.value = ''
+  dialogAmount.value = ''
+  dialogAmountError.value = ''
   nextTick(() => actionDialog.value?.showModal())
 }
 
@@ -194,9 +198,22 @@ function confirmDialog() {
     dialogReasonError.value = '请填写原因后再确认。'
     return
   }
+  if (current.showAmount) {
+    const raw = dialogAmount.value.trim()
+    if (!raw) {
+      dialogAmountError.value = ''
+    } else {
+      const value = Number(raw)
+      if (!Number.isFinite(value) || value <= 0 || Math.round(value * 100) !== value * 100) {
+        dialogAmountError.value = '请填写有效金额，保留最多两位小数。'
+        return
+      }
+    }
+  }
   const reason = dialogReason.value.trim()
+  const amount = current.showAmount ? dialogAmount.value.trim() : undefined
   closeDialog()
-  current.onConfirm(reason)
+  current.onConfirm(reason, amount)
 }
 
 // ===== 账号审批 =====
@@ -264,13 +281,24 @@ function approveInvoice(invoice: AdminInvoice) {
   openDialog({
     title: '通过这张发票的审核？',
     lead: `${invoice.title}　${rmb.format(invoice.amount)}`,
-    message: `上传人 ${invoice.uploader}。通过后发票将进入可用共享池。`,
+    message: `上传人 ${invoice.uploader}。通过后发票将进入可用共享池，可在此修改审核金额。`,
     confirmText: '确认通过',
     tone: 'primary',
-    onConfirm: () => {
-      void submitAction(`/api/admin/invoices/${invoice.id}/approve`, {}, '已通过发票审核')
+    showAmount: true,
+    amountLabel: '审核金额（元）',
+    amountPlaceholder: '留空则保留 OCR 识别金额',
+    onConfirm: (reason, amount) => {
+      void submitAction(
+        `/api/admin/invoices/${invoice.id}/approve`,
+        { amount: amount || undefined },
+        '已通过发票审核',
+      )
     },
   })
+}
+
+function viewInvoiceFile(invoice: AdminInvoice) {
+  window.open(`/api/admin/invoices/${invoice.id}/file`, '_blank', 'noopener')
 }
 
 function removeInvoice(invoice: AdminInvoice, label: '驳回' | '下架') {
@@ -332,6 +360,8 @@ function useAdmin() {
     dialogState,
     dialogReason,
     dialogReasonError,
+    dialogAmount,
+    dialogAmountError,
     toast,
     clearAdminToast,
     go,
@@ -344,6 +374,7 @@ function useAdmin() {
     rejectApplication,
     toggleUser,
     approveInvoice,
+    viewInvoiceFile,
     removeInvoice,
     restoreInvoice,
     applyCurrentAdmin,
