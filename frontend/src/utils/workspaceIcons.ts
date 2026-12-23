@@ -25,6 +25,8 @@ export function actionIconSvg(name: string): string {
 }
 
 export const navIconPaths: Record<string, string> = {
+  home:
+    '<path d="M3.5 10.7 12 4l8.5 6.7"/><path d="M5.7 9.5V20h12.6V9.5"/><path d="M10 20v-5.2h4V20"/>',
   folder:
     '<path d="M3.4 7.5A2.1 2.1 0 0 1 5.5 5.4h3.6c.6 0 1.2.3 1.6.7l1.4 1.6h6.4a2.1 2.1 0 0 1 2.1 2.1v7.7a2.1 2.1 0 0 1-2.1 2.1H5.5a2.1 2.1 0 0 1-2.1-2.1z" fill="currentColor" fill-opacity=".14"/><path d="M3.4 10.4h17.2"/>',
   all:

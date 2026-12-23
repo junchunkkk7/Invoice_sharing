@@ -213,6 +213,14 @@ onBeforeUnmount(() => {
     <div class="sidebar-menu">
       <a
         class="nav-item"
+        :class="{ active: isNavActive('home') }"
+        href="/index/home"
+        @click.prevent="handlePageLink('home')"
+      >
+        <i class="nav-icon" data-nav-icon="home" aria-hidden="true" v-html="navIconSvg('home')"></i>首页
+      </a>
+      <a
+        class="nav-item"
         :class="{ active: isNavActive('all_invoice', 'all') }"
         href="/index/all"
         data-scope="all"
