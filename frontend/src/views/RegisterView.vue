@@ -11,19 +11,48 @@ const reason = ref('')
 const password = ref('')
 const password2 = ref('')
 
-// 交互状态：确认密码是否已失焦、是否正在提交、后端返回的错误、是否提交成功
+// 交互状态：密码 / 确认密码是否失焦、是否显示明文、是否正在提交、后端错误、是否提交成功
+const passwordTouched = ref(false)
 const confirmTouched = ref(false)
+const showPassword = ref(false)
+const showPassword2 = ref(false)
 const submitting = ref(false)
 const submitError = ref('')
 const submitted = ref(false)
 
-// 两次密码是否一致：失焦或提交后再提示，输入过程中不提前报错
-const passwordsMismatch = computed(() => confirmTouched.value && password.value !== password2.value)
+// 密码规则：8~64 位，且必须同时包含英文字母和数字（与后端 auth/service.py 的 _validate_password 一致）
+const passwordError = computed(() => {
+  const value = password.value
+  if (!value) return ''
+  if (value.length < 8) return '密码至少需要 8 位字符'
+  if (value.length > 64) return '密码不能超过 64 位字符'
+  if (!/[A-Za-z]/.test(value) || !/\d/.test(value)) return '密码需同时包含字母和数字'
+  return ''
+})
+
+// 规则错误在失焦或提交后展示；重新输入后自动消失
+const showPasswordError = computed(() => !!passwordError.value && passwordTouched.value)
+
+// 确认密码：输入过程中实时比对，不需要等待失焦
+const confirmError = computed(() => {
+  if (!password2.value) return confirmTouched.value ? '请再次输入密码' : ''
+  if (!password.value) return '请先输入上方密码'
+  if (password.value !== password2.value) return '两次输入的密码不一致，请重新确认'
+  return ''
+})
+
+// 两次密码一致且都非空时，展示绿色“验证通过”
+const confirmPassed = computed(
+  () => !!password.value && !!password2.value && password.value === password2.value,
+)
 
 async function handleSubmit() {
+  passwordTouched.value = true
   confirmTouched.value = true
   submitError.value = ''
-  if (passwordsMismatch.value) return
+  if (passwordError.value) return
+  if (!password2.value) return
+  if (confirmError.value) return
   if (submitting.value) return
   submitting.value = true
   try {
@@ -78,8 +107,37 @@ async function handleSubmit() {
           <div class="login-form-group"><label for="username">用户名</label><div class="login-input-wrap"><svg class="login-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><input id="username" v-model="username" type="text" name="username" placeholder="请输入用户名" autocomplete="username" maxlength="45" required></div></div>
           <div class="login-form-group"><label for="display_name">姓名</label><div class="login-input-wrap"><svg class="login-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><input id="display_name" v-model="displayName" type="text" name="display_name" placeholder="请输入姓名" autocomplete="name" maxlength="100" required></div></div>
           <div class="login-form-group"><label for="reason">申请理由</label><div class="login-input-wrap"><svg class="login-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4"/></svg><input id="reason" v-model="reason" type="text" name="reason" placeholder="例如：会计专业学生，需要整理实习期间的报销发票" maxlength="1000" required></div></div>
-          <div class="login-form-group"><label for="password">密码</label><div class="login-input-wrap"><svg class="login-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><input id="password" v-model="password" type="password" name="password" placeholder="请设置密码" autocomplete="new-password" minlength="8" maxlength="64" required></div><p class="register-hint">密码长度为 8–64 位字符</p></div>
-          <div class="login-form-group"><label for="password2">确认密码</label><div class="login-input-wrap" :class="{ 'is-error': passwordsMismatch }"><svg class="login-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><input id="password2" v-model="password2" type="password" name="password2" placeholder="请再次输入密码" autocomplete="new-password" minlength="8" maxlength="64" required :aria-invalid="passwordsMismatch" :aria-describedby="passwordsMismatch ? 'password2-error' : undefined" @blur="confirmTouched = true"></div><p v-if="passwordsMismatch" id="password2-error" class="register-error" role="alert">两次输入的密码不一致</p></div>
+
+          <!-- 密码：8~64 位且必须同时包含字母和数字 -->
+          <div class="login-form-group">
+            <label for="password">密码</label>
+            <div class="login-input-wrap has-toggle" :class="{ 'is-error': showPasswordError }">
+              <svg class="login-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
+              <input id="password" v-model="password" :type="showPassword ? 'text' : 'password'" name="password" placeholder="请设置密码" autocomplete="new-password" minlength="8" maxlength="64" required :aria-invalid="showPasswordError" aria-describedby="password-hint" @blur="passwordTouched = true">
+              <button class="login-pw-toggle" type="button" :aria-label="showPassword ? '隐藏密码' : '显示密码'" :aria-pressed="showPassword" @click="showPassword = !showPassword">
+                <svg v-if="showPassword" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4l16 16M9.9 5.9A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.2 3.9M6.3 7.8A16.9 16.9 0 0 0 2.5 12S6 18.5 12 18.5c1.1 0 2.1-.2 3-.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" stroke-linecap="round"/></svg>
+                <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" stroke-linejoin="round"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+            <p v-if="showPasswordError" id="password-hint" class="register-error" role="alert">{{ passwordError }}</p>
+            <p v-else id="password-hint" class="register-hint">密码长度为 8–64 位，且需同时包含字母和数字</p>
+          </div>
+
+          <!-- 确认密码：实时比对，不一致红色提示，一致绿色“验证通过” -->
+          <div class="login-form-group">
+            <label for="password2">确认密码</label>
+            <div class="login-input-wrap has-toggle" :class="{ 'is-error': !!confirmError, 'is-ok': confirmPassed && !confirmError }">
+              <svg class="login-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
+              <input id="password2" v-model="password2" :type="showPassword2 ? 'text' : 'password'" name="password2" placeholder="请再次输入密码" autocomplete="new-password" minlength="8" maxlength="64" required :aria-invalid="!!confirmError" :aria-describedby="confirmError ? 'password2-error' : (confirmPassed ? 'password2-ok' : undefined)" @blur="confirmTouched = true">
+              <button class="login-pw-toggle" type="button" :aria-label="showPassword2 ? '隐藏密码' : '显示密码'" :aria-pressed="showPassword2" @click="showPassword2 = !showPassword2">
+                <svg v-if="showPassword2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4l16 16M9.9 5.9A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.2 3.9M6.3 7.8A16.9 16.9 0 0 0 2.5 12S6 18.5 12 18.5c1.1 0 2.1-.2 3-.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" stroke-linecap="round"/></svg>
+                <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" stroke-linejoin="round"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+            <p v-if="confirmError" id="password2-error" class="register-error" role="alert">{{ confirmError }}</p>
+            <p v-else-if="confirmPassed" id="password2-ok" class="register-ok" role="status">两次输入的密码一致，验证通过</p>
+          </div>
+
           <p v-if="submitError" class="register-error" role="alert">{{ submitError }}</p>
           <input class="login-submit" type="submit" :value="submitting ? '提交中…' : '注册'" :disabled="submitting">
         </form>

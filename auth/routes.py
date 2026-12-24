@@ -1,3 +1,4 @@
+import re
 import secrets
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -21,6 +22,15 @@ MAX_PASSWORD_LENGTH = 64                 # 最长密码长度，防止超长输�
 MAX_USERNAME_LENGTH = 45                 # 与 login_user.username 的 VARCHAR(45) 保持一致
 MAX_FAILURES = 5                         # 同一用户名 + IP 允许的连续失败次数
 LOCK_MINUTES = 15                        # 失败次数统计的时间窗口（分钟）
+
+
+def _password_policy_error(password):
+    """密码规则：8-64 位，且必须同时包含字母和数字。返回空字符串表示通过。"""
+    if len(password) < MIN_PASSWORD_LENGTH or len(password) > MAX_PASSWORD_LENGTH:
+        return f"密码长度需为 {MIN_PASSWORD_LENGTH}-{MAX_PASSWORD_LENGTH} 位"
+    if not re.search(r"[A-Za-z]", password) or not re.search(r"\d", password):
+        return "密码需同时包含字母和数字"
+    return ""
 
 # 用户不存在时用来“陪跑”的假哈希：让不存在的用户名也执行一次同样耗时的哈希校验
 _DUMMY_HASH = generate_password_hash("dummy-password-for-timing", method="scrypt")
@@ -215,11 +225,12 @@ def register():
     password = request.form.get("password") or ""
     password2 = request.form.get("password2") or ""
 
-    # 基础参数校验：用户名长度受数据库 VARCHAR(45) 限制，密码要求 8-64 位
+    # 基础参数校验：用户名长度受数据库 VARCHAR(45) 限制，密码要求 8-64 位且包含字母和数字
     if not name or len(name) > MAX_USERNAME_LENGTH:
         return f'用户名不能为空且不超过 {MAX_USERNAME_LENGTH} 个字符 <a href="/register">返回注册</a>', 400
-    if len(password) < MIN_PASSWORD_LENGTH or len(password) > MAX_PASSWORD_LENGTH:
-        return f'密码长度需为 {MIN_PASSWORD_LENGTH}-{MAX_PASSWORD_LENGTH} 位 <a href="/register">返回注册</a>', 400
+    password_error = _password_policy_error(password)
+    if password_error:
+        return f'{password_error} <a href="/register">返回注册</a>', 400
     if password != password2 :
         return '两次密码输入不一致 <a href="/register">返回注册</a>' , 400
 
@@ -253,8 +264,9 @@ def change_password():
     new = request.form.get("new_password") or ""
     new2 = request.form.get("new_password2") or ""
 
-    if len(new) < MIN_PASSWORD_LENGTH or len(new) > MAX_PASSWORD_LENGTH:
-        return f'新密码长度需为 {MIN_PASSWORD_LENGTH}-{MAX_PASSWORD_LENGTH} 位 <a href="/index/personal">返回</a>', 400
+    password_error = _password_policy_error(new)
+    if password_error:
+        return f'{password_error} <a href="/index/personal">返回</a>', 400
     if new != new2:
         return '两次输入的新密码不一致 <a href="/index/personal">返回</a>', 400
 
