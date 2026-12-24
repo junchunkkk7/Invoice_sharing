@@ -1,6 +1,6 @@
-"""项目数据库与账号管理命令。
+ """项目数据库与账号管理命令。
 
-示例（在项目根目录执行）：
+ 示例（在项目根目录执行）：
 
     python scripts/manage.py migrate-auth
     python scripts/manage.py db-check
