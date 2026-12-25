@@ -67,7 +67,10 @@ async function handleSubmit() {
         </div>
         <input class="login-submit" type="submit" :value="submitting ? '登录中…' : '登录'" :disabled="submitting">
       </form>
-      <div class="login-register-row">还没有账户？<RouterLink to="/register">立即注册</RouterLink></div>
+      <div class="login-register-row">
+        <div>还没有账户？<RouterLink to="/register">立即注册</RouterLink></div>
+        <div class="login-register-secondary">已提交注册申请？<RouterLink to="/registration-status">查询审核状态</RouterLink></div>
+      </div>
     </div></section>
   </main>
 </template>

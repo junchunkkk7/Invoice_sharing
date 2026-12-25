@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import LoginView from '@/views/LoginView.vue'
 import RegisterView from '@/views/RegisterView.vue'
+import RegistrationStatusView from '@/views/RegistrationStatusView.vue'
 import WorkspaceView from '@/views/WorkspaceView.vue'
 import AdminLoginView from '@/views/AdminLoginView.vue'
 import AdminView from '@/views/AdminView.vue'
@@ -36,6 +37,7 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'login', component: LoginView },
     { path: '/register', name: 'register', component: RegisterView },
+    { path: '/registration-status', name: 'registration-status', component: RegistrationStatusView, meta: { title: '票夹-注册审核状态' } },
     // 管理员界面独立入口：登录页与后台页面分开，普通用户账号无法进入
     { path: '/admin/login', name: 'admin-login', component: AdminLoginView, meta: { title: '票夹-管理员登录' } },
     { path: '/admin', name: 'admin', component: AdminView, meta: { title: '票夹-管理平台' } },

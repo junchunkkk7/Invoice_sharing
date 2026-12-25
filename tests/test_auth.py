@@ -14,6 +14,7 @@ from common.app_loader import load_project_app
 create_app = load_project_app().create_app
 
 from app.admin import accounts as admin_accounts
+from app.auth import routes as auth_routes
 from app.auth import service
 from app.auth.service import (
     AccountDisabled,
@@ -45,6 +46,7 @@ class AuthRouteTests(unittest.TestCase):
             "application_id": 31,
             "login_name": "alice",
             "display_name": "张三",
+            "email": "alice@example.com",
             "account_status": "PENDING",
             "application_status": "PENDING",
         }
@@ -59,6 +61,7 @@ class AuthRouteTests(unittest.TestCase):
                     "password2": "secret12",
                     "display_name": "张三",
                     "reason": "项目成员",
+                    "email": "alice@example.com",
                 },
             )
 
@@ -71,7 +74,29 @@ class AuthRouteTests(unittest.TestCase):
             password2="secret12",
             display_name="张三",
             reason="项目成员",
+            email="alice@example.com",
         )
+
+    def test_api_register_rejects_missing_or_invalid_email(self):
+        for email in (
+            None,
+            "",
+            "not-an-email",
+            "alice@example",
+            "a b@example.com",
+            "a" * 245 + "@example.com",
+        ):
+            response = self.client.post(
+                "/api/auth/register",
+                json={
+                    "username": "alice",
+                    "password": "secret12",
+                    "password2": "secret12",
+                    "email": email,
+                },
+            )
+            self.assertEqual(response.status_code, 400)
+            self.assertIn(response.json["code"], ("EMAIL_REQUIRED", "EMAIL_INVALID"))
 
     def test_api_register_maps_duplicate_and_pending_errors(self):
         with patch.object(service, "register_account", side_effect=UsernameTaken()):
@@ -165,6 +190,56 @@ class AuthRouteTests(unittest.TestCase):
         response = self.client.get("/api/user/invoices")
         self.assertEqual(response.status_code, 401)
 
+    def test_registration_status_returns_application_and_records_success(self):
+        result = {
+            "status": "PENDING",
+            "submitted_at": "2026-12-25T10:00:00",
+            "reviewed_at": None,
+            "review_reason": None,
+        }
+        with (
+            patch.object(service, "get_registration_status", return_value=result) as query,
+            patch.object(auth_routes, "_registration_status_too_many_failures", return_value=False),
+            patch.object(auth_routes, "_record_registration_status_attempt") as record,
+        ):
+            response = self.client.post(
+                "/api/auth/registration-status",
+                json={"username": "alice", "password": "secret12"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["application"], result)
+        query.assert_called_once_with("alice", "secret12")
+        record.assert_called_once_with("alice", "127.0.0.1", True)
+
+    def test_registration_status_wrong_credentials_returns_generic_error(self):
+        with (
+            patch.object(service, "get_registration_status", side_effect=InvalidCredentials()),
+            patch.object(auth_routes, "_registration_status_too_many_failures", return_value=False),
+            patch.object(auth_routes, "_record_registration_status_attempt") as record,
+        ):
+            response = self.client.post(
+                "/api/auth/registration-status",
+                json={"username": "alice", "password": "wrong-password"},
+            )
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json["code"], "INVALID_CREDENTIALS")
+        self.assertEqual(response.json["error"], "用户名或密码错误。")
+        record.assert_called_once_with("alice", "127.0.0.1", False)
+
+    def test_registration_status_rate_limit_runs_before_password_check(self):
+        with (
+            patch.object(service, "get_registration_status") as query,
+            patch.object(auth_routes, "_registration_status_too_many_failures", return_value=True),
+        ):
+            response = self.client.post(
+                "/api/auth/registration-status",
+                json={"username": "alice", "password": "wrong-password"},
+            )
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.json["code"], "TOO_MANY_ATTEMPTS")
+        self.assertEqual(response.headers["Retry-After"], "900")
+        query.assert_not_called()
+
 
 @unittest.skipUnless(
     os.environ.get("INVOICE_MYSQL_TEST") == "1",
@@ -189,6 +264,10 @@ class AuthIntegrationTests(unittest.TestCase):
         conn = get_db_connection()
         try:
             with conn.cursor() as cursor:
+                cursor.execute(
+                    "DELETE FROM registration_status_attempt WHERE username = %s",
+                    (self.user_name,),
+                )
                 if self.created_user_ids:
                     ids = self.created_user_ids
                     marks = ", ".join(["%s"] * len(ids))
@@ -228,6 +307,7 @@ class AuthIntegrationTests(unittest.TestCase):
             self.password,
             display_name="集成测试用户",
             reason="验证注册登录全流程",
+            email=f"{self.user_name}@example.com",
         )
         user_id = result["user_id"]
         self.created_user_ids.append(user_id)
@@ -238,13 +318,14 @@ class AuthIntegrationTests(unittest.TestCase):
         try:
             with conn.cursor() as cursor:
                 cursor.execute(
-                    "SELECT password AS password_hash, account_status "
+                    "SELECT password AS password_hash, account_status, email "
                     "FROM login_user WHERE id = %s",
                     (user_id,),
                 )
                 stored = cursor.fetchone()
                 self.assertEqual(stored["account_status"], "PENDING")
                 self.assertNotEqual(stored["password_hash"], self.password)
+                self.assertEqual(stored["email"], f"{self.user_name}@example.com")
                 self.assertTrue(
                     check_password_hash(stored["password_hash"], self.password)
                 )
@@ -260,18 +341,31 @@ class AuthIntegrationTests(unittest.TestCase):
 
         with self.assertRaises(UsernameTaken):
             service.register_account(
-                self.user_name, self.password, self.password
+                self.user_name,
+                self.password,
+                self.password,
+                email=f"{self.user_name}@example.com",
             )
         with self.assertRaises(AccountPending):
             service.authenticate_user(self.user_name, self.password)
         with self.assertRaises(InvalidCredentials):
             service.authenticate_user(self.user_name, "WrongPass999")
+        pending_status = service.get_registration_status(self.user_name, self.password)
+        self.assertEqual(pending_status["status"], "PENDING")
+        self.assertIsNone(pending_status["reviewed_at"])
+        with self.assertRaises(InvalidCredentials):
+            service.get_registration_status(self.user_name, "WrongPass999")
+        with self.assertRaises(InvalidCredentials):
+            service.get_registration_status(f"missing_{self.user_name}", self.password)
         with self.assertRaises(Forbidden):
             service.approve_account(self.user_name, self.user_name)
 
         approved = service.approve_account(self.user_name, self.admin_name)
         self.assertEqual(approved["account_status"], "ACTIVE")
         self.assertFalse(approved["already_active"])
+        approved_status = service.get_registration_status(self.user_name, self.password)
+        self.assertEqual(approved_status["status"], "APPROVED")
+        self.assertIsNotNone(approved_status["reviewed_at"])
         repeated = service.approve_account(self.user_name, self.admin_name)
         self.assertTrue(repeated["already_active"])
 
@@ -309,6 +403,68 @@ class AuthIntegrationTests(unittest.TestCase):
 
         with self.assertRaises(AccountDisabled):
             service.authenticate_user(self.user_name, self.password)
+
+    def test_rejected_registration_status_includes_review_reason(self):
+        result = service.register_account(
+            self.user_name,
+            self.password,
+            self.password,
+            display_name="集成测试用户",
+            reason="验证驳回状态查询",
+            email=f"{self.user_name}@example.com",
+        )
+        self.created_user_ids.append(result["user_id"])
+        conn = get_db_connection()
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    "UPDATE account_application SET status = 'REJECTED', "
+                    "reviewed_at = NOW(3), review_reason = '申请信息需要补充' "
+                    "WHERE application_id = %s",
+                    (result["application_id"],),
+                )
+                cursor.execute(
+                    "UPDATE login_user SET account_status = 'DISABLED' WHERE id = %s",
+                    (result["user_id"],),
+                )
+            conn.commit()
+        finally:
+            conn.close()
+
+        status = service.get_registration_status(self.user_name, self.password)
+        self.assertEqual(status["status"], "REJECTED")
+        self.assertEqual(status["review_reason"], "申请信息需要补充")
+        self.assertIsNotNone(status["reviewed_at"])
+        self.assertNotIn("email", status)
+        self.assertNotIn("password_hash", status)
+
+    def test_registration_status_route_limits_failed_attempts(self):
+        result = service.register_account(
+            self.user_name,
+            self.password,
+            self.password,
+            display_name="集成测试用户",
+            reason="验证状态查询限流",
+            email=f"{self.user_name}@example.com",
+        )
+        self.created_user_ids.append(result["user_id"])
+        client = create_app({"TESTING": True, "SECRET_KEY": "test-secret"}).test_client()
+
+        for _ in range(5):
+            response = client.post(
+                "/api/auth/registration-status",
+                json={"username": self.user_name, "password": "WrongPass999"},
+            )
+            self.assertEqual(response.status_code, 401)
+            self.assertEqual(response.json["code"], "INVALID_CREDENTIALS")
+
+        limited = client.post(
+            "/api/auth/registration-status",
+            json={"username": self.user_name, "password": self.password},
+        )
+        self.assertEqual(limited.status_code, 429)
+        self.assertEqual(limited.json["code"], "TOO_MANY_ATTEMPTS")
+        self.assertEqual(limited.headers["Retry-After"], "900")
 
 
 if __name__ == "__main__":
