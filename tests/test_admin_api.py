@@ -261,6 +261,7 @@ class AdminIntegrationTests(unittest.TestCase):
             self.password,
             display_name="集成测试申请人",
             reason="验证管理后台账号审批",
+            email=f"{self.user_name}@example.com",
         )
         self.created_user_ids.append(result["user_id"])
 

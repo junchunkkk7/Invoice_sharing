@@ -55,7 +55,7 @@ E:\app/
 │  └─ service.py               # 管理后台数据快照与审批/启停/发票审核事务逻辑
 ├─ points/                     # 积分余额、流水、充值与兑换接口
 ├─ docs/                       # 接口文档与数据库说明文档
-├─ migrations/                 # 数据库增量 SQL（001–012）
+├─ migrations/                 # 数据库增量 SQL（001–013）
 ├─ scripts/
 │  └─ manage.py                # 数据库检查、认证与积分迁移命令
 ├─ 用例图/                     # 需求分析、UML 图和生产开发计划
@@ -151,6 +151,8 @@ python -m flask --app run shared_invoices init-library
 ```
 
 该命令使用 [个人发票库迁移](migrations/001_invoice_library.sql)、[共享迁移](migrations/002_invoice_sharing.sql)、[分类迁移](migrations/003_invoice_category.sql)并创建查验记录表 `invoice_verification_record`（对应 [查验记录迁移](migrations/006_invoice_verification.sql)），需要建表和修改表结构权限。命令可以重复执行，列表接口只检查表结构。以下 SQL 展示基础表结构，新增字段以迁移文件为准。账号与登录安全需要的 [账号安全迁移](migrations/004_account_security.sql)（密码列扩为 `VARCHAR(255)`、新增 `login_attempt` 表）需在该数据库中手动执行一次，详细说明见 [安全.md](安全.md)。注册审批需要的 [审批认证迁移](migrations/005_auth_tables.sql) 为 `login_user` 增加 `display_name`、`role`、`account_status`、`created_at` 并新建 `account_application`、`notification` 表，也需手动执行一次；执行后可用 `python scripts/manage.py db-check` 检查。管理后台（`/admin`）对应 [管理后台迁移](migrations/008_admin_backend.sql)，为 `account_application` 增加 `review_reason`、为 `shared_invoice` 增加审核字段，并新建 `admin_audit_log` 表，也需手动执行一次。积分功能对应 [积分迁移](migrations/009_points.sql)，新建 `point_account`（积分余额）与 `point_ledger`（积分流水），可执行 `python scripts/manage.py migrate-points` 或 `flask --app run points init-points` 创建。共享发票按新模型结算：发布共享不扣分、进入管理员审核；审核通过进池后他人使用按「1 元 = 1 积分」扣分，平台抽 30%、发起人得 70%；积分余额与流水为支持小数金额由 [共享发票兑换迁移](migrations/012_shared_invoice_redemption.sql) 改为 `DECIMAL(12,2)` 并扩展流水类型与审核状态，该迁移需在已应用 009 的库上手动执行一次。旧的 `point_application`、`point_redemption` 两张废弃表已由 [旧积分表清理迁移](migrations/010_points_admin.sql) 删除，其他环境需手动执行一次。管理员账号隔离对应 [管理员账号隔离迁移](migrations/011_admin_account_isolation.sql)：新建独立 `admin_user` 表并把 `login_user` 中 `role='ADMIN'` 的管理员迁入（保留原 id 与密码哈希），`account_application.reviewer_user_id` 外键改指 `admin_user.id`，随后删除 `login_user` 的 `role` 列；普通用户登录只查 `login_user`，管理员登录只查 `admin_user`，两套账号与会话互不相通。本机 `admin_user` 中已有管理员「君醇」（`123456`，scrypt 哈希），新增管理员用 `python scripts/manage.py create-admin <用户名>`。该迁移在其他环境也需手动执行一次。
+
+注册邮箱与审核状态查询对应 [013 迁移](migrations/013_registration_email_and_status.sql)：为 `login_user` 增加邮箱，并新建独立的状态查询限流表。使用方式、安全策略和 SMTP 邮件通知展望见 [注册邮箱与审核状态查询](docs/注册邮箱与审核状态查询.md)。
 
 从顶部「个人中心」可管理自定义分类，发票列表的分类标签也提供「管理分类」入口。导入校对时，分类规则按关键词匹配销售方、货物或发票标题，用户可修改预选结果。「导入设置」的一键去重按发票号码、开票日期、金额和销售方匹配，将多余的未报销发票移入回收站。
 
@@ -251,6 +253,7 @@ http://127.0.0.1:5000/
 |---|---|
 | `/` | 登录 |
 | `/register` | 注册 |
+| `/registration-status` | 使用注册用户名和密码查询审核状态 |
 | `/index` | 重定向到 `/index/all` |
 | `/index/all` | 全部发票 |
 | `/index/reimburse` | 报销单 |
@@ -364,7 +367,8 @@ http://127.0.0.1:5000/
 | `POST` | `/api/invoices/<id>/save` | 兑换共享发票：扣金额积分、生成个人副本、标记已使用 |
 | `POST` | `/api/invoices/<id>/resubmit` | 被驳回的共享发票重新提交审核 |
 | `DELETE` | `/api/invoices/<id>` | 撤回自己发出的共享 |
-| `POST` | `/api/auth/register` | 提交注册申请（JSON），等待管理员审批 |
+| `POST` | `/api/auth/register` | 提交含邮箱的注册申请（JSON），等待管理员审批 |
+| `POST` | `/api/auth/registration-status` | 核验注册凭据并返回最近一次申请的审核状态 |
 | `POST` | `/api/auth/login` | 普通用户 JSON 登录，成功后写入 Flask 会话（不识别管理员账号） |
 | `POST` | `/api/auth/logout` | 退出登录并清空会话 |
 | `POST` | `/api/admin/login` | 管理员 JSON 登录，只查询 `admin_user`，写入 `admin_id` 会话 |
