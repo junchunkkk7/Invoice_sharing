@@ -140,3 +140,45 @@
 @media (prefers-reduced-motion: reduce) {
   .login-page *, .login-page *::before, .login-page *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* ===== 登录 / 注册页增强：密码显示与隐藏、登录错误提示、提交禁用态 ===== */
+.login-input-wrap.has-toggle input { padding-right: 48px; }
+
+.login-pw-toggle {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #8a968d;
+  cursor: pointer;
+  place-items: center;
+  transform: translateY(-50%);
+  transition: color .18s, background .18s;
+}
+.login-pw-toggle:hover { color: #365b43; background: #eef3ee; }
+.login-pw-toggle:focus-visible { outline: 2px solid #f36d3588; outline-offset: 1px; }
+.login-pw-toggle svg { width: 19px; height: 19px; pointer-events: none; }
+
+/* 隐藏 Edge 自带的密码显示按钮，避免和自定义按钮重复 */
+.login-page input[type="password"]::-ms-reveal,
+.login-page input[type="password"]::-ms-clear { display: none; }
+
+/* 登录失败提示条 */
+.login-error {
+  margin: 0 0 18px;
+  padding: 11px 14px;
+  border: 1px solid #f0c4b8;
+  border-radius: 9px;
+  background: #fdf3ef;
+  color: #b23c24;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.login-submit:disabled { cursor: not-allowed; opacity: .75; }

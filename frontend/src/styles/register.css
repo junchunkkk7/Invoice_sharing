@@ -1,4 +1,4 @@
-﻿/* 注册页复用 login.css 的登录页结构与配色，这里只放注册页独有的间距和校验提示。 */
+/* 注册页复用 login.css 的登录页结构与配色，这里只放注册页独有的间距和校验提示。 */
 .register-page .login-card {
   width: min(100%, 440px);
 }
@@ -59,4 +59,26 @@
 
 .register-page .login-input-wrap.is-error .login-input-icon {
   color: #c94f3d;
+}
+
+/* 确认密码一致时的绿色提示与描边 */
+.register-ok {
+  margin: 7px 0 0;
+  color: #2f8f5b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.register-page .login-input-wrap.is-ok input {
+  border-color: #7fc79b;
+  background: #fbfefc;
+}
+
+.register-page .login-input-wrap.is-ok input:focus {
+  border-color: #2f8f5b;
+  box-shadow: 0 0 0 4px #2f8f5b1f;
+}
+
+.register-page .login-input-wrap.is-ok .login-input-icon {
+  color: #2f8f5b;
 }
