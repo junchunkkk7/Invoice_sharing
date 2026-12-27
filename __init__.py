@@ -8,6 +8,7 @@ from flask import Flask, jsonify, request
 
 from app.admin import admin_bp
 from app.auth import auth_bp
+from app.common.session import ADMIN_SESSION_COOKIE_NAME, DualIdentitySessionInterface
 from app.invoices import invoices_bp
 try:
     # 积分模块正在并行开发，可能导出 points_bp 或 bp，这里两种写法都兼容
@@ -52,7 +53,10 @@ def create_app(test_config=None):
         SESSION_COOKIE_SAMESITE="Lax",       # 跨站 POST 不携带 Cookie，挡住大部分 CSRF
         SESSION_COOKIE_SECURE=os.environ.get("FLASK_ENV") == "production",  # 上线 HTTPS 后开启
         PERMANENT_SESSION_LIFETIME=timedelta(days=7),  # 会话最长有效期 7 天
+        ADMIN_SESSION_COOKIE_NAME=ADMIN_SESSION_COOKIE_NAME,  # 管理员独立 Cookie，避免与用户会话互相覆盖
     )
+    # 按请求路径选择 session / admin_session Cookie，同一浏览器可同时保持用户与管理员登录态
+    app.session_interface = DualIdentitySessionInterface()
     if test_config:
         app.config.update(test_config)
     Path(app.config["INVOICE_UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)

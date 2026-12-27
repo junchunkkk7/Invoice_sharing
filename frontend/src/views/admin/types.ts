@@ -12,6 +12,8 @@ export type PointsType =
   | 'USE_SHARE'
   | 'SHARE_EARN'
   | 'PLATFORM'
+  | 'ADMIN_GRANT'
+  | 'ADMIN_GRANT_REVOKE'
 export type StatusTab = 'ALL' | ApplicationStatus
 
 export interface AccountApplication {
@@ -65,6 +67,8 @@ export interface LedgerEntry {
   type: PointsType
   note: string
   createdAt: string
+  /** 仅管理员赠送记录使用：是否已被撤销（存在指向该流水的赠送撤销记录） */
+  revoked?: boolean
 }
 
 export interface AuditLog {
@@ -79,16 +83,23 @@ export interface AuditLog {
 export interface DialogState {
   title: string
   lead?: string
-  message: string
+  message?: string
   confirmText: string
   tone: 'primary' | 'danger'
   needReason?: boolean
   reasonLabel?: string
   reasonPlaceholder?: string
+  /** 备注/原因输入的最大长度（不填表示不限制） */
+  reasonMaxLength?: number
   showAmount?: boolean
   amountLabel?: string
   amountPlaceholder?: string
-  onConfirm: (reason: string, amount?: string) => void
+  /** 管理员赠送积分弹窗：选择普通用户 */
+  showUserSelect?: boolean
+  userLabel?: string
+  /** 管理员赠送积分弹窗：整数积分输入（可正可负） */
+  grantAmount?: boolean
+  onConfirm: (reason: string, amount?: string, userId?: number) => void
 }
 
 export interface CurrentAdminPayload {

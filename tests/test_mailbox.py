@@ -1,8 +1,9 @@
 # 收票邮箱测试：用模拟 IMAP 服务验证只读同步及附件读取边界。
 import imaplib
+import socket
 import unittest
 from email.message import EmailMessage
-from unittest.mock import call, patch
+from unittest.mock import Mock, call, patch
 
 from common.app_loader import load_project_app
 
@@ -15,6 +16,11 @@ class MailboxTests(unittest.TestCase):
         self.client = self.app.test_client()
         with self.client.session_transaction() as session:
             session["username"] = "alice"
+            session["user_id"] = 1
+        save = patch("app.invoices.routes.mailbox.save_binding",
+                     side_effect=lambda owner, email, code, previous: {"email": email, "bindingId": "a" * 32})
+        self.save_binding = save.start()
+        self.addCleanup(save.stop)
         self.credentials = {"email": "alice@163.com", "code": "client-code"}
         connection = patch("app.invoices.routes.mailbox.imaplib.IMAP4_SSL")
         self.connection = connection.start()
@@ -33,7 +39,8 @@ class MailboxTests(unittest.TestCase):
         self.assertEqual(self.post("connect", email="alice@example.com").status_code, 400)
         self.connection.assert_not_called()
         response = self.post("connect")
-        self.assertEqual(response.json, {"email": "alice@163.com"})
+        self.assertEqual(response.json, {"email": "alice@163.com", "bindingId": "a" * 32})
+        self.save_binding.assert_called_once_with(1, "alice@163.com", "client-code", None)
         self.assertTrue(response.cache_control.no_store)
         self.assertEqual(self.connection.call_args.args, ("imap.163.com",))
         self.assertTrue(self.connection.call_args.kwargs["ssl_context"].check_hostname)
@@ -48,6 +55,7 @@ class MailboxTests(unittest.TestCase):
         response = self.post("connect", email="123@qq.com")
         self.assertEqual(response.status_code, 422)
         self.assertNotIn(b"client-code", response.data)
+        self.save_binding.assert_not_called()
 
     def test_pasted_authorization_code_preserves_case_and_drops_spaces(self):
         response = self.post("connect", email=" alice@163.com ", code=" AbC1 2345\u00a0Def6\u200b7890 ")
@@ -79,6 +87,44 @@ class MailboxTests(unittest.TestCase):
                 self.assertNotIn(b"client-code", response.data)
                 self.imap.login.assert_called_once()
                 self.imap.select.assert_not_called()
+
+    def test_netease_rejection_mentions_imap_service_and_authorization_code(self):
+        self.imap.login.side_effect = imaplib.IMAP4.error(b"LOGIN Login error or password error")
+        response = self.post("connect")
+        self.assertEqual(response.status_code, 422)
+        message = response.json["error"]
+        self.assertIn("主账号", message)
+        self.assertIn("IMAP/SMTP", message)
+        self.assertIn("16 位", message)
+
+    def test_netease_production_client_prefers_ipv4(self):
+        from app.invoices.routes import mailbox as mailbox_routes
+        addresses = [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("117.135.214.13", 993)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("117.135.214.18", 993)),
+        ]
+        first, second = Mock(), Mock()
+        first.connect.side_effect = OSError("blocked")
+        client = object.__new__(mailbox_routes._IPv4IMAP4_SSL)
+        client.host, client.port, client.ssl_context = "imap.163.com", 993, Mock()
+        with patch.object(mailbox_routes.socket, "getaddrinfo", return_value=addresses) as getaddrinfo, \
+                patch.object(mailbox_routes.socket, "socket", side_effect=[first, second]):
+            wrapped = client._create_socket(10)
+        getaddrinfo.assert_called_once_with("imap.163.com", 993, socket.AF_INET, socket.SOCK_STREAM)
+        self.assertTrue(first.close.called)
+        second.connect.assert_called_once_with(("117.135.214.18", 993))
+        second.settimeout.assert_called_once_with(10)
+        client.ssl_context.wrap_socket.assert_called_once_with(second, server_hostname="imap.163.com")
+        self.assertIs(wrapped, client.ssl_context.wrap_socket.return_value)
+
+    def test_netease_route_uses_ipv4_client_when_not_mocked(self):
+        from app.invoices.routes import mailbox as mailbox_routes
+        with patch.object(mailbox_routes.imaplib, "IMAP4_SSL", mailbox_routes._DEFAULT_IMAP4_SSL), \
+                patch.object(mailbox_routes, "_IPv4IMAP4_SSL") as ipv4_client:
+            client_class = mailbox_routes._imap_client_class("imap.163.com")
+            qq_class = mailbox_routes._imap_client_class("imap.qq.com")
+        self.assertIs(client_class, ipv4_client)
+        self.assertIs(qq_class, mailbox_routes._DEFAULT_IMAP4_SSL)
 
     def test_netease_identification_and_inbox_denial_are_separate(self):
         self.imap.xatom.return_value = ("NO", [b"Not accepted"])

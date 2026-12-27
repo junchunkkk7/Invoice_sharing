@@ -86,7 +86,7 @@ const {
   <WorkspaceHome @start="handleScopeClick('all')" />
 
   <section class="simple-page page-view" id="mail" :class="{ visible: currentPage === 'mail' }">
-    <MailboxView @import-attachment="uploadDialog?.open([$event])" />
+    <MailboxView :active="currentPage === 'mail'" @import-attachment="uploadDialog?.open([$event])" />
   </section>
 
   <section class="simple-page page-view verify-page" id="verify" :class="{ visible: currentPage === 'verify' }">

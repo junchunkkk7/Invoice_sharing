@@ -63,7 +63,7 @@ def isolated_app(legacy_share=False):
                                "user_id INT NOT NULL, delta DECIMAL(12,2) NOT NULL, "
                                "balance_after DECIMAL(12,2) NOT NULL, "
                                "type ENUM('RECHARGE','REDEEM','SHARE','SHARE_REFUND','ADJUST','USE_SHARE',"
-                               "'SHARE_EARN','PLATFORM') NOT NULL, "
+                               "'SHARE_EARN','PLATFORM','ADMIN_GRANT','ADMIN_GRANT_REVOKE') NOT NULL, "
                                "ref_id VARCHAR(64) NULL, note VARCHAR(255) NOT NULL DEFAULT '', "
                                "created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), "
                                "KEY idx_point_ledger_user (user_id, id)) ENGINE=InnoDB")
@@ -177,6 +177,48 @@ class LibraryMySQLTests(unittest.TestCase):
         for client, name in [(self.client, "alice"), (self.bob, "bob")]:
             with client.session_transaction() as user:
                 user["username"] = name
+
+    def test_mailbox_survives_login_and_stays_private(self):
+        url = "/api/user/mailbox"
+        account = {"email": "alice@163.com", "code": "test-mail-authorization"}
+        self.app.instance_path = self.app.config["INVOICE_UPLOAD_FOLDER"]
+        with patch("app.invoices.routes.mailbox.imaplib.IMAP4_SSL") as connection:
+            imap = connection.return_value.__enter__.return_value
+            imap.xatom.return_value = ("OK", [None])
+            imap.select.return_value = ("OK", [b"0"])
+            imap.response.return_value = ("UIDVALIDITY", [b"88"])
+            response = self.client.post(url + "/connect", json=account)
+            self.assertEqual(response.status_code, 200)
+            saved = response.json
+            self.assertEqual(set(saved), {"email", "bindingId"})
+            with database.transaction() as db:
+                db.execute("SELECT encrypted_code FROM user_mailbox WHERE owner_user_id=1")
+                self.assertNotIn(account["code"].encode(), db.fetchone()["encrypted_code"])
+
+            fresh = self.app.test_client()
+            self.assertEqual(fresh.get(url).status_code, 401)
+            with fresh.session_transaction() as session:
+                session["username"] = "alice"
+                session["user_id"] = 1
+            self.assertEqual(fresh.get(url).json, saved)
+            self.assertIsNone(self.bob.get(url).json["email"])
+            self.assertEqual(self.bob.post(url + "/sync", json=saved).status_code, 409)
+            self.bob.delete(url, json=saved)
+            self.assertEqual(fresh.post(url + "/sync", json={}).json["messages"], [])
+            imap.login.assert_called_with(account["email"], account["code"])
+
+            imap.select.return_value = ("NO", [b"Access denied"])
+            changed = {**account, "email": "another@qq.com", "bindingId": saved["bindingId"]}
+            self.assertEqual(fresh.post(url + "/connect", json=changed).status_code, 502)
+            self.assertEqual(fresh.get(url).json, saved)
+            imap.select.return_value = ("OK", [b"0"])
+            new = fresh.post(url + "/connect", json=changed).json
+            self.assertEqual(new["email"], changed["email"])
+            self.assertEqual(fresh.delete(url, json=saved).status_code, 409)
+            self.assertEqual(fresh.post(url + "/sync", json=saved).status_code, 409)
+            self.assertEqual(fresh.delete(url, json=new).status_code, 200)
+            self.assertIsNone(self.client.get(url).json["email"])
+            self.assertEqual(fresh.post(url + "/sync", json={}).status_code, 409)
 
     def upload(self, client):
         result = client.post(BASE, data={

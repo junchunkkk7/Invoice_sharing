@@ -129,6 +129,84 @@
   margin-left: auto;
 }
 
+/* 积分流水标签栏：标签独占一行，搜索/管理员赠送/刷新位于下一行右侧，选中标签与其余标签同样式 */
+.ad-ledger-toolbar {
+  gap: 8px 16px;
+}
+
+.ad-ledger-tabbar {
+  flex: 1 1 100%;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.ad-ledger-tabbar .ad-tabs {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  gap: 11px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ad-ledger-tabbar .ad-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ad-ledger-tabbar .ad-tabs button span {
+  min-width: 18px;
+  padding: 1px 4px;
+}
+
+.ad-ledger-tabbar .ad-tabs button[aria-pressed="true"] {
+  color: var(--ad-subtle);
+}
+
+.ad-ledger-tabbar .ad-tabs button[aria-pressed="true"]:hover {
+  color: var(--ad-ink);
+}
+
+.ad-ledger-tabbar .ad-tabs button[aria-pressed="true"]::after {
+  content: none;
+}
+
+.ad-ledger-tabbar .ad-tabs button[aria-pressed="true"] span {
+  background: #f0f1f3;
+  color: #5c6470;
+}
+
+.ad-ledger-toolbar .ad-toolbar-right {
+  width: 100%;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  margin-left: 0;
+  gap: 8px;
+}
+
+.ad-ledger-toolbar .ad-search {
+  flex: 1 1 auto;
+  width: auto;
+  max-width: 320px;
+  min-width: 180px;
+}
+
+.ad-ledger-grant-btn {
+  flex-shrink: 0;
+  gap: 5px;
+}
+
+.ad-ledger-grant-btn .ad-ico {
+  width: 15px;
+  height: 15px;
+}
+
+.ad-ledger-grant-btn span {
+  display: inline-flex;
+}
+
 .ad-search {
   display: flex;
   align-items: center;

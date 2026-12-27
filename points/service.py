@@ -25,6 +25,9 @@ REDEEM_STEP = 100
 PLATFORM_USER_ID = 0
 # 平台抽成比例（共享发票使用者扣分的 30% 归平台）
 PLATFORM_RATE = Decimal("0.3")
+# 管理员赠送积分：单次变动绝对值上限与备注长度上限（note 列 255，需为「撤销赠送：」前缀留出余量）
+MAX_ADMIN_GRANT_POINTS = 100000
+MAX_ADMIN_GRANT_NOTE_LENGTH = 200
 
 
 class PointsError(Exception):
@@ -125,6 +128,46 @@ def settle_shared_redemption(cursor, redeemer_id, publisher_id, amount, ref_id, 
     credit(cursor, publisher_id, publisher, "SHARE_EARN", f"共享发票收益 {label}", ref_id=ref_id)
     record_platform(cursor, platform, f"共享发票平台分成 {label}", ref_id=ref_id)
     return cost, platform, publisher
+
+
+def validate_admin_grant_amount(amount):
+    """校验管理员手动填写的赠送积分：非零整数，绝对值不超过单次上限；返回整数。"""
+    if isinstance(amount, bool) or not isinstance(amount, int):
+        raise PointsError("请输入整数积分", status_code=400)
+    if amount == 0:
+        raise PointsError("积分不能为 0", status_code=400)
+    if abs(amount) > MAX_ADMIN_GRANT_POINTS:
+        raise PointsError(f"单次积分数量不能超过 {MAX_ADMIN_GRANT_POINTS}", status_code=400)
+    return amount
+
+
+def admin_grant(cursor, user_id, amount, note):
+    """管理员赠送积分（正数增加、负数减少），写 ADMIN_GRANT 流水并返回变动后余额。
+
+    减少积分时不允许把余额扣成负数，余额不足抛出 PointsError。
+    """
+    value = validate_admin_grant_amount(amount)
+    if value > 0:
+        return credit(cursor, user_id, value, "ADMIN_GRANT", note)
+    balance = _ensure_account(cursor, user_id)
+    if balance < -value:
+        raise PointsError(f"用户当前余额不足，无法减少 {-value} 积分", status_code=409)
+    return debit(cursor, user_id, -value, "ADMIN_GRANT", note)
+
+
+def admin_revoke_grant(cursor, grant_id, user_id, delta, note):
+    """撤销一笔管理员赠送：按原变动反向冲回并写 ADMIN_GRANT_REVOKE 流水。
+
+    原变动为加分时扣回，用户余额不足抛出 PointsError；原变动为减分时加回。
+    ref_id 记录被撤销的原流水 ID，用于判断是否已经撤销过。
+    """
+    value = Decimal(str(delta))
+    if value > 0:
+        balance = _ensure_account(cursor, user_id)
+        if balance < value:
+            raise PointsError("用户当前余额不足，无法撤销", status_code=409)
+        return debit(cursor, user_id, value, "ADMIN_GRANT_REVOKE", note, ref_id=str(grant_id))
+    return credit(cursor, user_id, -value, "ADMIN_GRANT_REVOKE", note, ref_id=str(grant_id))
 
 
 def get_balance(user_id):

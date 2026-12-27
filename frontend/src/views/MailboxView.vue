@@ -1,16 +1,17 @@
 <!-- 收票邮箱页：连接已有邮箱、手动同步收件箱并把附件交给发票上传流程。 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import emptyMailIllustration from '../assets/empty-mail.svg'
 
-interface Credentials { email: string; code: string }
+interface Binding { email: string; bindingId: string }
 interface MailMessage { uid: string; subject: string; sender: string; date: string }
 interface MailAttachment { id: number; name: string; size: number; canImport: boolean }
 interface Inbox { uidValidity: string; messages: MailMessage[] }
-type Action = 'connect' | 'sync' | 'message' | 'attachment'
+type Action = 'status' | 'connect' | 'disconnect' | 'sync' | 'message' | 'attachment'
 
+const props = defineProps<{ active: boolean }>()
 const emit = defineEmits<{ importAttachment: [file: File] }>()
-const credentials = shallowRef<Credentials>()
+const binding = shallowRef<Binding | null>()
 const inbox = shallowRef<Inbox>()
 const selected = shallowRef<MailMessage>()
 const attachments = shallowRef<MailAttachment[]>()
@@ -22,10 +23,12 @@ const error = ref('')
 const connectError = ref('')
 const busy = computed(() => Boolean(operation.value))
 const isNetEase = computed(() => /@163\.com$/i.test(email.value.trim()))
+// 手机号邮箱的第三方登录账号通常是主账号 m+手机号@163.com，输入后给出提示
+const isNetEasePhone = computed(() => /^\d{11}@163\.com$/i.test(email.value.trim()))
 const cleanCode = computed(() => code.value.replace(/[ \t\u00a0\u200b\u202f\u3000\ufeff]/g, ''))
 let controller: AbortController | undefined
 
-function run(action: Action, account: Credentials, handle: (response: Response) => Promise<void>,
+function run(action: Action, handle: (response: Response) => Promise<void>,
   details: Record<string, string | number> = {}) {
   if (busy.value) return
   operation.value = action
@@ -36,11 +39,13 @@ function run(action: Action, account: Credentials, handle: (response: Response) 
 
   void (async () => {
     try {
-      const response = await fetch(`/api/user/mailbox/${action}`, {
-        method: 'POST',
+      const method = action === 'status' ? 'GET' : action === 'disconnect' ? 'DELETE' : 'POST'
+      const url = method === 'POST' ? `/api/user/mailbox/${action}` : '/api/user/mailbox'
+      const response = await fetch(url, {
+        method,
         headers: { 'Content-Type': 'application/json' },
         cache: 'no-store',
-        body: JSON.stringify({ ...account, ...details }),
+        body: method === 'GET' ? undefined : JSON.stringify({ bindingId: binding.value?.bindingId, ...details }),
         signal,
       })
       if (!response.ok) {
@@ -63,7 +68,7 @@ function run(action: Action, account: Credentials, handle: (response: Response) 
 }
 
 function openConnection() {
-  email.value = credentials.value?.email ?? ''
+  email.value = binding.value?.email ?? ''
   connectError.value = ''
   dialog.value?.showModal()
 }
@@ -74,27 +79,41 @@ function connect() {
     connectError.value = '请粘贴邮箱生成的客户端授权码'
     return
   }
-  run('connect', account, async () => {
-    credentials.value = account
+  run('connect', async (response) => {
+    await updateBinding(response)
+    error.value = ''
+    dialog.value?.close()
+  }, account)
+}
+
+async function updateBinding(response: Response) {
+  const saved = await response.json()
+  if (saved.email && !saved.bindingId) throw new Error('请重启票夹后端以启用邮箱保存功能')
+  if (binding.value?.bindingId !== saved.bindingId) {
     inbox.value = undefined
     selected.value = undefined
     attachments.value = undefined
-    error.value = ''
-    dialog.value?.close()
-  })
+  }
+  binding.value = saved.email ? { email: saved.email, bindingId: saved.bindingId } : null
 }
 
+function restoreBinding() {
+  run('status', updateBinding)
+}
+
+watch(() => props.active, (active) => {
+  if (active) restoreBinding()
+}, { immediate: true })
+
 function disconnect() {
-  credentials.value = undefined
-  inbox.value = undefined
-  selected.value = undefined
-  attachments.value = undefined
-  error.value = ''
+  if (binding.value && window.confirm('解绑后将删除已保存的邮箱授权码。确认解绑？')) {
+    run('disconnect', updateBinding)
+  }
 }
 
 function sync() {
-  if (!credentials.value) return
-  run('sync', credentials.value, async (response) => {
+  if (!binding.value) return
+  run('sync', async (response) => {
     inbox.value = await response.json() as Inbox
     selected.value = undefined
     attachments.value = undefined
@@ -102,17 +121,17 @@ function sync() {
 }
 
 function openMessage(message: MailMessage) {
-  if (!credentials.value || !inbox.value || busy.value) return
+  if (!binding.value || !inbox.value || busy.value) return
   selected.value = message
   attachments.value = undefined
-  run('message', credentials.value, async (response) => {
+  run('message', async (response) => {
     attachments.value = (await response.json()).attachments
   }, { uid: message.uid, uidValidity: inbox.value.uidValidity })
 }
 
 function importAttachment(attachment: MailAttachment) {
-  if (!credentials.value || !inbox.value || !selected.value || !attachment.canImport) return
-  run('attachment', credentials.value, async (response) => {
+  if (!binding.value || !inbox.value || !selected.value || !attachment.canImport) return
+  run('attachment', async (response) => {
     const blob = await response.blob()
     if (blob.size !== attachment.size) throw new Error('附件大小发生变化，请重新打开邮件')
     emit('importAttachment', new File([blob], attachment.name))
@@ -145,19 +164,23 @@ onBeforeUnmount(() => controller?.abort())
           </span>
           <h1>收票邮箱</h1>
         </div>
-        <div v-if="credentials" class="mail-address-row">
-          <span class="mail-address" :title="credentials.email">{{ credentials.email }}</span>
+        <div v-if="binding" class="mail-address-row">
+          <span class="mail-address" :title="binding.email">{{ binding.email }}</span>
           <button type="button" class="mail-link mail-edit" :disabled="busy" @click="openConnection">更换</button>
         </div>
         <div class="mail-toolbar">
-          <button v-if="!credentials" type="button" class="mail-dialog-btn mail-dialog-primary" @click="openConnection">
+          <template v-if="binding === undefined">
+            <span v-if="busy" role="status">正在读取邮箱绑定…</span>
+            <button v-else type="button" class="mail-dialog-btn" @click="restoreBinding">重新加载</button>
+          </template>
+          <button v-else-if="!binding" type="button" class="mail-dialog-btn mail-dialog-primary" :disabled="busy" @click="openConnection">
             连接邮箱
           </button>
           <template v-else>
             <button type="button" class="mail-dialog-btn mail-dialog-primary" :disabled="busy" @click="sync">
               {{ operation === 'sync' ? '同步中…' : '同步邮件' }}
             </button>
-            <button type="button" class="mail-link" :disabled="busy" @click="disconnect">断开连接</button>
+            <button type="button" class="mail-link" :disabled="busy" @click="disconnect">解绑邮箱</button>
           </template>
         </div>
       </header>
@@ -175,7 +198,7 @@ onBeforeUnmount(() => controller?.abort())
         </li>
       </ul>
       <div v-else class="mail-list" role="status">
-        <p>{{ !credentials ? '尚未连接邮箱' : inbox ? '收件箱暂无邮件' : '点击「同步邮件」读取收件箱' }}</p>
+        <p v-if="binding !== undefined">{{ !binding ? '尚未连接邮箱' : inbox ? '收件箱暂无邮件' : '点击「同步邮件」读取收件箱' }}</p>
       </div>
     </section>
 
@@ -205,7 +228,7 @@ onBeforeUnmount(() => controller?.abort())
       </template>
       <template v-else>
         <img class="mail-illustration" :src="emptyMailIllustration" alt="" width="240" height="210">
-        <p class="mail-caption">{{ credentials ? '选择邮件查看发票附件' : '连接已有邮箱，将邮件附件导入票夹' }}</p>
+        <p v-if="binding !== undefined" class="mail-caption">{{ binding ? '选择邮件查看发票附件' : '连接已有邮箱，将邮件附件导入票夹' }}</p>
       </template>
     </section>
 
@@ -215,7 +238,7 @@ onBeforeUnmount(() => controller?.abort())
     >
       <form class="mail-dialog-body" autocomplete="off" @submit.prevent="connect" @input="connectError = ''">
         <h2 id="mailConnectTitle">连接邮箱</h2>
-        <p class="mail-dialog-tip">支持 QQ 邮箱和网易 163 邮箱。请先在网页版开启 IMAP。刷新页面后需重新连接。</p>
+        <p class="mail-dialog-tip">支持 QQ 邮箱和网易 163 邮箱。请先在网页版开启 IMAP。连接成功后，票夹会加密保存授权码，下次登录可直接同步。</p>
         <label for="mailAccount">邮箱地址</label>
         <input id="mailAccount" v-model="email" type="email" maxlength="257" required :disabled="busy" autofocus autocapitalize="none">
         <label for="mailCode">
@@ -228,7 +251,10 @@ onBeforeUnmount(() => controller?.abort())
           spellcheck="false" required :disabled="busy"
         >
         <p v-if="isNetEase" id="mailCodeHint" class="mail-dialog-tip">
-          在网易网页版「设置 → POP3/SMTP/IMAP → 新增授权密码」复制完整的 16 位授权码。
+          在网易网页版「设置 → POP3/SMTP/IMAP」确认 IMAP/SMTP 服务已开启，再点「新增授权密码」复制完整的 16 位授权码。
+        </p>
+        <p v-if="isNetEasePhone" class="mail-dialog-tip">
+          手机号邮箱登录第三方客户端可能需要使用主账号（通常为 m+手机号@163.com），可在「设置 → 账号与邮箱中心」查看。
         </p>
         <p v-else id="mailCodeHint" class="mail-dialog-tip">请使用邮箱网页版生成的客户端授权码。</p>
         <p v-if="connectError" class="mail-dialog-error" role="alert">{{ connectError }}</p>
