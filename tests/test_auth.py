@@ -151,6 +151,16 @@ class AuthRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json["code"], "PASSWORD_TOO_SHORT")
 
+    def test_api_register_rejects_weak_password(self):
+        """纯字母或纯数字的密码即使长度足够也应被拒绝。"""
+        for weak in ("password", "12345678"):
+            response = self.client.post(
+                "/api/auth/register",
+                json={"username": "weakuser", "password": weak, "password2": weak},
+            )
+            self.assertEqual(response.status_code, 400)
+            self.assertEqual(response.json["code"], "PASSWORD_TOO_WEAK")
+
     def test_protected_invoice_api_requires_user_session(self):
         response = self.client.get("/api/user/invoices")
         self.assertEqual(response.status_code, 401)
