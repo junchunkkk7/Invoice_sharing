@@ -266,9 +266,16 @@ http://127.0.0.1:5000/
 | `/index/trash` | 回收站 |
 | `/index/imports` | 导入记录 |
 | `/admin/login` | 管理员登录（独立入口，只接受管理员账号） |
-| `/admin` | 管理后台（未登录管理员会重定向到 `/admin/login`） |
+| `/admin` | 管理后台，自动重定向到 `/admin/dashboard`（未登录管理员会重定向到 `/admin/login`） |
+| `/admin/dashboard` | 管理工作台 |
+| `/admin/applications` | 账号审批 |
+| `/admin/users` | 用户管理 |
+| `/admin/invoices` | 发票管理 |
+| `/admin/recharges` | 充值记录 |
+| `/admin/ledger` | 积分流水 |
+| `/admin/logs` | 审计日志 |
 
-管理员账号与普通用户账号完全隔离：普通用户会话访问 `/admin` 会被送到 `/admin/login`，管理员会话访问 `/` 或 `/index/*` 会被送回 `/admin`；管理员接口 `/api/admin/*` 只认管理员会话中的 `admin_id`。
+管理员账号与普通用户账号完全隔离：普通用户会话访问 `/admin` 会被送到 `/admin/login`，管理员会话访问 `/` 或 `/index/*` 会被送回 `/admin`；管理员接口 `/api/admin/*` 只认管理员会话中的 `admin_id`。管理后台每个侧边栏分区都有独立地址，直接访问或刷新子路径时由 Flask 返回 Vue 入口，再由 vue-router 按 `/admin/<分区>` 渲染对应页面，未知子路径回到 `/admin/dashboard`。
 
 全部发票使用独立路径 `/index/all`；直接访问 `/index` 会重定向到 `/index/all`，`/index/all_invoice` 和未知的 `/index/...` 路径也会重定向到 `/index/all`。旧的 `/index#personal`、`/index#unlinked` 等 hash 地址会自动转换为对应路径。其他工作台页面均使用独立路径，直接访问或刷新页面由 Flask 返回 Vue 入口，再由 vue-router 匹配页面。从共享发票点选“全部发票”可以回到该工作台。
 

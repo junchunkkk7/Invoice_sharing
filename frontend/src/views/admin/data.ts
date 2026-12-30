@@ -19,6 +19,19 @@ export const navItems: NavItem[] = [
   { id: 'logs', label: '审计日志', icon: 'logs' },
 ]
 
+// 每个侧边栏分区对应一个独立地址：路由、菜单和页面标题共用这份映射，避免多处各写一套。
+export const sectionPaths: Record<SectionId, string> = {
+  dashboard: '/admin/dashboard',
+  applications: '/admin/applications',
+  users: '/admin/users',
+  invoices: '/admin/invoices',
+  recharges: '/admin/recharges',
+  ledger: '/admin/ledger',
+  logs: '/admin/logs',
+}
+
+export const adminSections = navItems.map((item) => item.id)
+
 export const sectionMetaMap: Record<SectionId, SectionMeta> = {
   dashboard: { title: '工作台', desc: '查看待处理事项和系统概况，快速进入各项管理功能。' },
   applications: { title: '账号审批', desc: '审批用户提交的账号开通申请，通过后申请人即可登录票夹。' },
