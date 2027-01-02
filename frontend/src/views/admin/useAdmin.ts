@@ -1,7 +1,8 @@
 // 管理后台状态模块：通过 /api/admin/* 接口读取真实数据库快照，并提交审批/启停/审核等操作。
 import { computed, nextTick, ref } from 'vue'
 
-import { rmb } from './data'
+import router from '@/router'
+import { rmb, sectionPaths } from './data'
 import type {
   AccountApplication,
   AdminInvoice,
@@ -99,9 +100,11 @@ function clearAdminToast() {
   clearTimeout(toastTimer)
 }
 
+// 切换分区只负责改地址，页面内容由当前路由的 adminSection 决定，保证地址与内容始终一致。
 function go(target: SectionId) {
-  section.value = target
   sidebarOpen.value = false
+  if (section.value === target) return
+  void router.push(sectionPaths[target])
 }
 
 /** 用后端返回的快照整体替换本地列表，保证各计数与数据库一致。 */

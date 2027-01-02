@@ -383,6 +383,7 @@ class AdminIntegrationTests(unittest.TestCase):
             self.password,
             display_name="集成测试申请人",
             reason="验证管理后台账号审批",
+            email=f"{self.user_name}@example.com",
         )
         self.created_user_ids.append(result["user_id"])
 
@@ -440,6 +441,7 @@ class AdminIntegrationTests(unittest.TestCase):
             self.password,
             display_name="赠送测试用户",
             reason="验证管理员赠送积分",
+            email=f"{self.user_name}@example.com",
         )
         user_id = result["user_id"]
         self.created_user_ids.append(user_id)

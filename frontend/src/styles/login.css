@@ -140,6 +140,7 @@
   text-decoration: none;
 }
 .login-register-row a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.login-register-secondary { margin-top: 12px; }
 
 @media (max-width: 900px) {
   .login-page { grid-template-columns: 1fr; }
