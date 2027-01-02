@@ -1,7 +1,7 @@
 <!-- 管理后台入口页面：聚合顶栏、侧边导航、各管理分区组件、确认弹窗与轻提示。 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import '../styles/index.css'
 import '../styles/admin.css'
 import brandLogo from '../assets/brand-logo.png'
@@ -14,10 +14,11 @@ import AdminLogs from './admin/AdminLogs.vue'
 import AdminRecharges from './admin/AdminRecharges.vue'
 import AdminUsers from './admin/AdminUsers.vue'
 import { icon, navItems, sectionMetaMap } from './admin/data'
-import type { CurrentAdminPayload } from './admin/types'
+import type { CurrentAdminPayload, SectionId } from './admin/types'
 import { useAdmin } from './admin/useAdmin'
 
 const router = useRouter()
+const route = useRoute()
 const {
   accountName,
   section,
@@ -34,7 +35,16 @@ const {
   applyCurrentAdmin,
 } = useAdmin()
 
-const sectionMeta = computed(() => sectionMetaMap[section.value])
+const sectionMeta = computed(() => sectionMetaMap[section.value] ?? sectionMetaMap.dashboard)
+
+// 地址是分区的唯一来源：刷新页面、前进后退或粘贴子路径都能落到对应侧边栏。
+watch(
+  () => route.meta.adminSection,
+  (value) => {
+    section.value = typeof value === 'string' ? (value as SectionId) : 'dashboard'
+  },
+  { immediate: true },
+)
 
 async function loadCurrentAdmin() {
   try {

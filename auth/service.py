@@ -18,7 +18,14 @@ MAX_PASSWORD_LENGTH = 64
 MAX_USERNAME_LENGTH = 45
 MAX_DISPLAY_NAME_LENGTH = 100
 MAX_REASON_LENGTH = 1000
+MAX_EMAIL_LENGTH = 254
 USERNAME_PATTERN = re.compile(r"^[\w.@-]+$", re.UNICODE)
+EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+
+# 不存在的用户名也执行一次哈希校验，避免通过响应时间判断账号是否存在。
+_DUMMY_STATUS_HASH = generate_password_hash(
+    "dummy-password-for-registration-status", method="scrypt"
+)
 
 
 class AuthError(Exception):
@@ -138,6 +145,15 @@ def _validate_reason(raw_reason):
     return reason
 
 
+def _validate_email(raw_email):
+    if not isinstance(raw_email, str) or not raw_email.strip():
+        raise ValidationError("请输入邮箱。", "EMAIL_REQUIRED")
+    email = raw_email.strip()
+    if len(email) > MAX_EMAIL_LENGTH or not EMAIL_PATTERN.fullmatch(email):
+        raise ValidationError("请输入有效的邮箱地址。", "EMAIL_INVALID")
+    return email
+
+
 def _public_user(row):
     """普通用户的公开信息：不包含管理员概念，管理员账号保存在独立的 admin_user 表。"""
     return {
@@ -154,6 +170,7 @@ def register_account(
     password2,
     display_name=None,
     reason=None,
+    email=None,
 ):
     """提交账号开通申请。
 
@@ -167,6 +184,7 @@ def register_account(
         raise ValidationError("两次输入的密码不一致。", "PASSWORD_MISMATCH")
     display_name = _validate_display_name(display_name, login_name)
     reason = _validate_reason(reason)
+    email = _validate_email(email)
 
     password_hash = generate_password_hash(password)
     conn = get_db_connection()
@@ -181,9 +199,9 @@ def register_account(
 
             cursor.execute(
                 "INSERT INTO login_user "
-                "(username, password, display_name, account_status) "
-                "VALUES (%s, %s, %s, 'PENDING')",
-                (login_name, password_hash, display_name),
+                "(username, password, display_name, email, account_status) "
+                "VALUES (%s, %s, %s, %s, 'PENDING')",
+                (login_name, password_hash, display_name, email),
             )
             user_id = cursor.lastrowid
             cursor.execute(
@@ -208,6 +226,7 @@ def register_account(
             "application_id": int(application_id),
             "login_name": login_name,
             "display_name": display_name,
+            "email": email,
             "account_status": "PENDING",
             "application_status": "PENDING",
         }
@@ -222,6 +241,66 @@ def register_account(
     except Exception:
         conn.rollback()
         raise
+    finally:
+        conn.close()
+
+
+def get_registration_status(username, password):
+    """核验注册凭据后返回最新申请状态，不暴露邮箱等额外个人信息。"""
+
+    if (
+        not isinstance(username, str)
+        or not username.strip()
+        or not isinstance(password, str)
+        or not password
+    ):
+        raise ValidationError("请输入用户名和密码。", "CREDENTIALS_REQUIRED")
+    login_name = username.strip()
+    if len(login_name) > MAX_USERNAME_LENGTH or len(password) > MAX_PASSWORD_LENGTH:
+        raise InvalidCredentials()
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT id AS user_id, password AS password_hash "
+                "FROM login_user WHERE username = %s",
+                (login_name,),
+            )
+            user = cursor.fetchone()
+
+            # 用户不存在和密码错误使用完全相同的响应；假哈希用于缩小时间差。
+            stored = (user or {}).get("password_hash") or _DUMMY_STATUS_HASH
+            try:
+                if stored.startswith(HASH_PREFIXES):
+                    password_matches = check_password_hash(stored, password)
+                else:
+                    password_matches = secrets.compare_digest(
+                        stored.encode("utf-8"), password.encode("utf-8")
+                    )
+            except (TypeError, ValueError):
+                password_matches = False
+            if not user or not password_matches:
+                raise InvalidCredentials()
+
+            cursor.execute(
+                "SELECT status, submitted_at, reviewed_at, review_reason "
+                "FROM account_application WHERE applicant_user_id = %s "
+                "ORDER BY application_id DESC LIMIT 1",
+                (user["user_id"],),
+            )
+            application = cursor.fetchone()
+            if not application:
+                raise NotFound("没有找到该账号的注册申请。")
+
+            submitted_at = application["submitted_at"]
+            reviewed_at = application["reviewed_at"]
+            return {
+                "status": application["status"],
+                "submitted_at": submitted_at.isoformat() if submitted_at else None,
+                "reviewed_at": reviewed_at.isoformat() if reviewed_at else None,
+                "review_reason": application.get("review_reason") or None,
+            }
     finally:
         conn.close()
 

@@ -1,24 +1,28 @@
 <!-- 注册页：提交账号开通申请到 /api/auth/register，账号进入待审批状态，由管理员在 /admin 审批。 -->
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import '../styles/login.css'
 import '../styles/register.css'
+
+const router = useRouter()
 
 // 表单字段：与后端 service.register_account 的校验规则保持一致
 const username = ref('')
 const displayName = ref('')
+const email = ref('')
 const reason = ref('')
 const password = ref('')
 const password2 = ref('')
 
-// 交互状态：密码 / 确认密码是否失焦、是否显示明文、是否正在提交、后端错误、是否提交成功
+// 交互状态：字段是否失焦、是否显示明文、是否正在提交及后端错误
 const passwordTouched = ref(false)
+const emailTouched = ref(false)
 const confirmTouched = ref(false)
 const showPassword = ref(false)
 const showPassword2 = ref(false)
 const submitting = ref(false)
 const submitError = ref('')
-const submitted = ref(false)
 
 // 密码规则：8~64 位，且必须同时包含英文字母和数字（与后端 auth/service.py 的 _validate_password 一致）
 const passwordError = computed(() => {
@@ -32,6 +36,14 @@ const passwordError = computed(() => {
 
 // 规则错误在失焦或提交后展示；重新输入后自动消失
 const showPasswordError = computed(() => !!passwordError.value && passwordTouched.value)
+
+const emailError = computed(() => {
+  const value = email.value.trim()
+  if (!value) return emailTouched.value ? '请输入邮箱' : ''
+  if (value.length > 254) return '邮箱不能超过 254 个字符'
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return '请输入有效的邮箱地址，例如 name@example.com'
+  return ''
+})
 
 // 确认密码：输入过程中实时比对，不需要等待失焦
 const confirmError = computed(() => {
@@ -47,9 +59,11 @@ const confirmPassed = computed(
 )
 
 async function handleSubmit() {
+  emailTouched.value = true
   passwordTouched.value = true
   confirmTouched.value = true
   submitError.value = ''
+  if (emailError.value) return
   if (passwordError.value) return
   if (!password2.value) return
   if (confirmError.value) return
@@ -63,6 +77,7 @@ async function handleSubmit() {
       body: JSON.stringify({
         username: username.value.trim(),
         display_name: displayName.value.trim(),
+        email: email.value.trim(),
         reason: reason.value.trim(),
         password: password.value,
         password2: password2.value,
@@ -73,7 +88,10 @@ async function handleSubmit() {
       submitError.value = payload.error || `提交失败（HTTP ${response.status}）`
       return
     }
-    submitted.value = true
+    await router.push({
+      name: 'registration-status',
+      query: { from: 'register', username: username.value.trim() },
+    })
   } catch {
     submitError.value = '网络异常，注册申请未提交，请稍后重试。'
   } finally {
@@ -93,19 +111,18 @@ async function handleSubmit() {
     <section class="login-form-panel"><div class="login-card register-card">
       <h2>创建账户</h2><p class="login-intro">填写以下信息，提交账号开通申请。</p>
 
-      <!-- 提交成功：账号已进入待审批状态，提示等待管理员审批 -->
-      <template v-if="submitted">
-        <div class="register-success" role="status">
-          <b>申请已提交</b>
-          <p>注册申请已提交，请等待管理员审批后再登录票夹。</p>
-        </div>
-        <div class="login-register-row">审批通过后？<RouterLink to="/">返回登录</RouterLink></div>
-      </template>
-
-      <template v-else>
-        <form @submit.prevent="handleSubmit">
+      <form @submit.prevent="handleSubmit">
           <div class="login-form-group"><label for="username">用户名</label><div class="login-input-wrap"><svg class="login-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><input id="username" v-model="username" type="text" name="username" placeholder="请输入用户名" autocomplete="username" maxlength="45" required></div></div>
           <div class="login-form-group"><label for="display_name">姓名</label><div class="login-input-wrap"><svg class="login-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><input id="display_name" v-model="displayName" type="text" name="display_name" placeholder="请输入姓名" autocomplete="name" maxlength="100" required></div></div>
+          <div class="login-form-group">
+            <label for="email">邮箱</label>
+            <div class="login-input-wrap" :class="{ 'is-error': !!emailError }">
+              <svg class="login-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+              <input id="email" v-model="email" type="email" name="email" placeholder="请输入常用邮箱" autocomplete="email" maxlength="254" required :aria-invalid="!!emailError" aria-describedby="email-hint" @blur="emailTouched = true">
+            </div>
+            <p v-if="emailError" id="email-hint" class="register-error" role="alert">{{ emailError }}</p>
+            <p v-else id="email-hint" class="register-hint">用于登记联系信息；邮件审核通知将在后续版本中提供</p>
+          </div>
           <div class="login-form-group"><label for="reason">申请理由</label><div class="login-input-wrap"><svg class="login-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4"/></svg><input id="reason" v-model="reason" type="text" name="reason" placeholder="例如：会计专业学生，需要整理实习期间的报销发票" maxlength="1000" required></div></div>
 
           <!-- 密码：8~64 位且必须同时包含字母和数字 -->
@@ -140,9 +157,11 @@ async function handleSubmit() {
 
           <p v-if="submitError" class="register-error" role="alert">{{ submitError }}</p>
           <input class="login-submit" type="submit" :value="submitting ? '提交中…' : '注册'" :disabled="submitting">
-        </form>
-        <div class="login-register-row">已经有账户？<RouterLink to="/">返回登录</RouterLink></div>
-      </template>
+      </form>
+      <div class="login-register-row">
+        <div>已经有账户？<RouterLink to="/">返回登录</RouterLink></div>
+        <div class="login-register-secondary">已提交申请？<RouterLink to="/registration-status">查询审核状态</RouterLink></div>
+      </div>
     </div></section>
   </main>
 </template>

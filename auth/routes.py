@@ -22,6 +22,8 @@ MAX_PASSWORD_LENGTH = 64                 # 最长密码长度，防止超长输�
 MAX_USERNAME_LENGTH = 45                 # 与 login_user.username 的 VARCHAR(45) 保持一致
 MAX_FAILURES = 5                         # 同一用户名 + IP 允许的连续失败次数
 LOCK_MINUTES = 15                        # 失败次数统计的时间窗口（分钟）
+STATUS_MAX_FAILURES = 5                  # 审核状态查询允许的连续失败次数
+STATUS_LOCK_MINUTES = 15                 # 审核状态查询失败统计窗口（分钟）
 
 
 def _password_policy_error(password):
@@ -90,6 +92,32 @@ def _record_attempt(name, ip, success):
     )
 
 
+def _registration_status_too_many_failures(name, ip):
+    cutoff = datetime.now() - timedelta(minutes=STATUS_LOCK_MINUTES)
+    rows = con_my_sql(
+        "SELECT COUNT(*) AS n FROM registration_status_attempt "
+        "WHERE username = %s AND ip = %s AND success = 0 AND attempted_at > %s",
+        (name, ip, cutoff),
+    )
+    if not isinstance(rows, list) or len(rows) != 1:
+        return False
+    return _first_query_row(rows).get("n", 0) >= STATUS_MAX_FAILURES
+
+
+def _record_registration_status_attempt(name, ip, success):
+    if success:
+        con_my_sql(
+            "DELETE FROM registration_status_attempt "
+            "WHERE username = %s AND ip = %s AND success = 0",
+            (name, ip),
+        )
+    con_my_sql(
+        "INSERT INTO registration_status_attempt "
+        "(username, ip, success, attempted_at) VALUES (%s, %s, %s, %s)",
+        (name, ip, 1 if success else 0, datetime.now()),
+    )
+
+
 def vue_entry(path=""):
     """Serve the Vue build, or send local Flask requests to the Vite dev server."""
     entry = Path(__file__).resolve().parent.parent / "static" / "vue" / "index.html"
@@ -119,6 +147,13 @@ def index_register():
     if session.get("admin_id"):
         return redirect("/admin")
     return vue_entry("register")
+
+
+@bp.get("/registration-status")
+def index_registration_status():
+    if session.get("admin_id"):
+        return redirect("/admin")
+    return vue_entry("registration-status")
 
 # 工作台子页面：每个页面对应一条独立路径 /index/<page>（全部发票为 /index/all）。
 WORKSPACE_PAGES = {
@@ -365,6 +400,7 @@ def api_register():
             password2=data.get("password2"),
             display_name=data.get("display_name"),
             reason=data.get("reason"),
+            email=data.get("email"),
         )
     except AuthError as error:
         return jsonify({"error": error.message, "code": error.code}), error.status_code
@@ -389,6 +425,47 @@ def api_register():
         ),
         201,
     )
+
+
+@bp.post("/api/auth/registration-status")
+def api_registration_status():
+    """验证注册凭据后查询审核状态，失败次数与登录接口分开统计。"""
+    data = _api_data()
+    name = str(data.get("username") or data.get("login_name") or "").strip()
+    ip = request.remote_addr or "unknown"
+    attempt_name = name[:MAX_USERNAME_LENGTH]
+
+    if _registration_status_too_many_failures(attempt_name, ip):
+        response = jsonify(
+            {
+                "error": f"尝试次数过多，请 {STATUS_LOCK_MINUTES} 分钟后再试。",
+                "code": "TOO_MANY_ATTEMPTS",
+            }
+        )
+        response.status_code = 429
+        response.headers["Retry-After"] = str(STATUS_LOCK_MINUTES * 60)
+        return response
+
+    try:
+        result = service.get_registration_status(name, data.get("password"))
+    except AuthError as error:
+        if error.code in ("INVALID_CREDENTIALS", "CREDENTIALS_REQUIRED"):
+            _record_registration_status_attempt(attempt_name, ip, False)
+        return jsonify({"error": error.message, "code": error.code}), error.status_code
+    except Exception:
+        current_app.logger.exception("Registration status could not read the database")
+        return (
+            jsonify(
+                {
+                    "error": "数据库暂时不可用，请稍后重试。",
+                    "code": "DATABASE_UNAVAILABLE",
+                }
+            ),
+            503,
+        )
+
+    _record_registration_status_attempt(attempt_name, ip, True)
+    return jsonify({"application": result})
 
 
 @bp.post("/api/auth/login")

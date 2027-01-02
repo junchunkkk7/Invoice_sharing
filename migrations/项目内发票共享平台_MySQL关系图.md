@@ -52,6 +52,7 @@ USER 同时以申请人、审核人、上传者、兑换人、积分所属人和
 | user_id | BIGINT UNSIGNED | PK |
 | login_name | VARCHAR(128) | NOT NULL, UNIQUE |
 | display_name | VARCHAR(100) | NOT NULL |
+| email | VARCHAR(254) | NULL；已有账号可为空，新注册必填 |
 | role | ENUM('USER','ADMIN') | NOT NULL |
 | account_status | ENUM('PENDING','ACTIVE','DISABLED','DELETED') | NOT NULL |
 | created_at | DATETIME(3) | NOT NULL |
@@ -72,6 +73,18 @@ USER 同时以申请人、审核人、上传者、兑换人、积分所属人和
 | reviewed_at | DATETIME(3) | NULL |
 
 索引： (status, submitted_at), (applicant_user_id, submitted_at), reviewer_user_id。
+
+### REGISTRATION_STATUS_ATTEMPT
+
+| 字段 | 类型 | 约束与说明 |
+|---|---|---|
+| id | BIGINT | PK |
+| username | VARCHAR(45) | NOT NULL；联合索引，不建用户外键，避免暴露或依赖账号存在性 |
+| ip | VARCHAR(45) | NOT NULL；联合索引 |
+| success | BOOLEAN | NOT NULL，默认 FALSE |
+| attempted_at | DATETIME | NOT NULL |
+
+索引：(username, ip, attempted_at)。仅用于注册审核状态查询限流，与登录失败记录分开。
 
 ### POINT_APPLICATION
 
