@@ -210,7 +210,12 @@ async function deduplicate() {
 .pc-category-actions button, .pc-dialog-header button {
   background: transparent; border: 0; padding: 5px 8px; color: #8f421f;
 }
-.pc-primary, .pc-dialog-actions button, .pc-section-heading button { border-radius: 8px; padding: 9px 14px; white-space: nowrap; }
+.pc-primary, .pc-dialog-actions button, .pc-section-heading button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 44px; border-radius: 8px;
+  padding: calc(16px - .34em) calc(16px - .06em) calc(16px - .24em);
+  line-height: 1.55; white-space: nowrap;
+}
 button.pc-primary { border: 1px solid #b64a20; background: #b64a20; color: white; font-weight: 650; }
 button:disabled { cursor: default; opacity: .55; }
 button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #b64a20; outline-offset: 3px; }

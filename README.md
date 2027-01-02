@@ -75,7 +75,7 @@ E:\app/
 │  │  │  ├─ trash/             # 回收站表格、确认弹窗和状态
 │  │  │  ├─ upload/            # 上传拖拽区、文件列表、进度、核对弹窗和状态
 │  │  │  └─ workspace/         # 工作台页头侧栏、首页和状态
-│  │  └─ styles/               # 样式入口与 admin/、reimburse/ 子目录样式模块（admin-login.css 为管理员登录页样式）
+│  │  └─ styles/               # 样式入口与 admin/、reimburse/ 子目录样式模块（admin-login.css 为管理员登录页样式；button-optical.css 为全站按钮光学校准层，在 main.ts 末尾全局引入）
 │  ├─ public/                  # 静态图标：橙底白字「票」favicon 与 apple-touch-icon
 │  ├─ package.json
 │  └─ vite.config.ts

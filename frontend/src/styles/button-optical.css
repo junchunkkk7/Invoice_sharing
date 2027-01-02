@@ -1,0 +1,237 @@
+/* 全站按钮光学校准层
+   按「按内容定宽 / 量出文字自带空白 / 左右跟着字号变化 / 单独量图标轮廓」统一全站操作按钮。
+   实测本机实际渲染字体（DM Sans / Noto Sans SC → 微软雅黑回退，line-height 1.55）：
+     行盒自带空白：上方约 0.34em，下方约 0.24em；单侧字形留白约 0.06em。
+   因此：上内边距 = 16px − 0.34em，下内边距 = 16px − 0.24em，左右 = 16px − 0.06em；
+   图标外侧 10px、图文间距 10px、文字外侧 16px；普通按钮按内容定宽，通栏 / 网格布局保持不变。
+   导航、标签页、菜单项、列表行、筛选标签、卡片、开关、分页与纯图标按钮保留原有切换与点击范围，不在此层重设尺寸。 */
+
+:root {
+  --btn-opt-visual: 16px;
+  --btn-opt-icon: 10px;
+  --btn-opt-line: 1.55;
+  --btn-opt-top: calc(var(--btn-opt-visual) - .34em);
+  --btn-opt-bottom: calc(var(--btn-opt-visual) - .24em);
+  --btn-opt-inline: calc(var(--btn-opt-visual) - .06em);
+  --btn-opt-top-neg: calc(.34em - var(--btn-opt-visual));
+  --btn-opt-bottom-neg: calc(.24em - var(--btn-opt-visual));
+  --btn-opt-inline-neg: calc(.06em - var(--btn-opt-visual));
+}
+
+/* ===== 标准操作按钮：按内容定宽 + 实测内边距 ===== */
+.primary,
+.secondary,
+.account-info-close,
+.il .il-bd-btn,
+.il .il-submit button,
+.il .il-empty button#emptyAdd,
+.il .il-confirm button,
+.il .il-add-item,
+.il .il-read-again,
+.si-row-revoke,
+.trash-btn,
+.trash-dialog-cancel,
+.trash-dialog-danger,
+.vv-action-btn,
+.vv-submit,
+.vv-reset,
+.vv-dialog-close,
+.mail-dialog-btn,
+.pm-buy,
+.pm-redeem-presets button,
+.pm-paid-button,
+#reimburse .rb-btn,
+#reimburse .rb-gen-btn,
+.admin-shell .ad-btn:not(.is-square),
+.admin-shell .ad-logout {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--btn-opt-icon);
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--btn-opt-top) var(--btn-opt-inline) var(--btn-opt-bottom);
+  line-height: var(--btn-opt-line);
+  white-space: nowrap;
+}
+
+/* 图标在文字前：图标外侧留 10px，文字外侧保持 16px（左右留白随字号变化） */
+:is(.primary, .secondary, .account-info-close, .il .il-bd-btn, .il .il-submit button,
+  .il .il-empty button#emptyAdd, .il .il-confirm button, .il .il-add-item, .il .il-read-again,
+  .si-row-revoke, .trash-btn, .trash-dialog-cancel, .trash-dialog-danger, .vv-action-btn,
+  .vv-submit, .vv-reset, .vv-dialog-close, .mail-dialog-btn, .pm-buy, .pm-redeem-presets button,
+  .pm-paid-button, #reimburse .rb-btn, #reimburse .rb-gen-btn,
+  .admin-shell .ad-btn:not(.is-square), .admin-shell .ad-logout):has(> svg:first-child),
+:is(.primary, .secondary, .account-info-close, .il .il-bd-btn, .il .il-submit button,
+  .il .il-empty button#emptyAdd, .il .il-confirm button, .il .il-add-item, .il .il-read-again,
+  .si-row-revoke, .trash-btn, .trash-dialog-cancel, .trash-dialog-danger, .vv-action-btn,
+  .vv-submit, .vv-reset, .vv-dialog-close, .mail-dialog-btn, .pm-buy, .pm-redeem-presets button,
+  .pm-paid-button, #reimburse .rb-btn, #reimburse .rb-gen-btn,
+  .admin-shell .ad-btn:not(.is-square), .admin-shell .ad-logout):has(> span:first-child > svg),
+:is(.primary, .secondary, .account-info-close, .il .il-bd-btn, .il .il-submit button,
+  .il .il-empty button#emptyAdd, .il .il-confirm button, .il .il-add-item, .il .il-read-again,
+  .si-row-revoke, .trash-btn, .trash-dialog-cancel, .trash-dialog-danger, .vv-action-btn,
+  .vv-submit, .vv-reset, .vv-dialog-close, .mail-dialog-btn, .pm-buy, .pm-redeem-presets button,
+  .pm-paid-button, #reimburse .rb-btn, #reimburse .rb-gen-btn,
+  .admin-shell .ad-btn:not(.is-square), .admin-shell .ad-logout):has(> i:first-child > svg) {
+  padding-left: 10px;
+}
+
+/* 图标在文字后：图标外侧留 10px */
+:is(.primary, .secondary, .account-info-close, .il .il-bd-btn, .il .il-submit button,
+  .il .il-empty button#emptyAdd, .il .il-confirm button, .il .il-add-item, .il .il-read-again,
+  .si-row-revoke, .trash-btn, .trash-dialog-cancel, .trash-dialog-danger, .vv-action-btn,
+  .vv-submit, .vv-reset, .vv-dialog-close, .mail-dialog-btn, .pm-buy, .pm-redeem-presets button,
+  .pm-paid-button, #reimburse .rb-btn, #reimburse .rb-gen-btn,
+  .admin-shell .ad-btn:not(.is-square), .admin-shell .ad-logout):has(> svg:last-child),
+:is(.primary, .secondary, .account-info-close, .il .il-bd-btn, .il .il-submit button,
+  .il .il-empty button#emptyAdd, .il .il-confirm button, .il .il-add-item, .il .il-read-again,
+  .si-row-revoke, .trash-btn, .trash-dialog-cancel, .trash-dialog-danger, .vv-action-btn,
+  .vv-submit, .vv-reset, .vv-dialog-close, .mail-dialog-btn, .pm-buy, .pm-redeem-presets button,
+  .pm-paid-button, #reimburse .rb-btn, #reimburse .rb-gen-btn,
+  .admin-shell .ad-btn:not(.is-square), .admin-shell .ad-logout):has(> span:last-child > svg),
+:is(.primary, .secondary, .account-info-close, .il .il-bd-btn, .il .il-submit button,
+  .il .il-empty button#emptyAdd, .il .il-confirm button, .il .il-add-item, .il .il-read-again,
+  .si-row-revoke, .trash-btn, .trash-dialog-cancel, .trash-dialog-danger, .vv-action-btn,
+  .vv-submit, .vv-reset, .vv-dialog-close, .mail-dialog-btn, .pm-buy, .pm-redeem-presets button,
+  .pm-paid-button, #reimburse .rb-btn, #reimburse .rb-gen-btn,
+  .admin-shell .ad-btn:not(.is-square), .admin-shell .ad-logout):has(> i:last-child > svg) {
+  padding-right: 10px;
+}
+
+/* ===== 侧栏「添加发票」：已有通栏宽度保持不变，首尾图标外侧各 10px、图文间距 10px ===== */
+.sidebar .add-trigger {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--btn-opt-icon);
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--btn-opt-top) 10px var(--btn-opt-bottom);
+  line-height: var(--btn-opt-line);
+  white-space: nowrap;
+}
+
+.add-trigger-label { gap: var(--btn-opt-icon); }
+
+/* 移动端抽屉里的「添加发票」同样按光学校准，宽度保持通栏 */
+.sidebar.open .add-trigger {
+  height: auto;
+  min-height: 44px;
+  padding: var(--btn-opt-top) 10px var(--btn-opt-bottom);
+}
+
+/* ===== 上传弹窗底部按钮（原选择器权重更高，单独覆盖；移动端保留 flex:1 等分） ===== */
+.upload-modal .upload-actions .primary,
+.upload-modal .upload-actions .secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--btn-opt-icon);
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--btn-opt-top) var(--btn-opt-inline) var(--btn-opt-bottom);
+  line-height: var(--btn-opt-line);
+  white-space: nowrap;
+}
+
+/* ===== 报销单弹窗底部按钮（#reimburse .rb-modal-actions button 原权重更高，单独覆盖） ===== */
+#reimburse .rb-modal-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--btn-opt-icon);
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--btn-opt-top) var(--btn-opt-inline) var(--btn-opt-bottom);
+  line-height: var(--btn-opt-line);
+  white-space: nowrap;
+}
+
+/* ===== 共享发票页按钮（:is(.si,.si-dialog) 前缀保持原有权重） ===== */
+:is(.si, .si-dialog) .si-btn:not(.si-square),
+:is(.si, .si-dialog) .si-filter-btn,
+:is(.si, .si-dialog) .si-share-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--btn-opt-icon);
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--btn-opt-top) var(--btn-opt-inline) var(--btn-opt-bottom);
+  line-height: var(--btn-opt-line);
+  white-space: nowrap;
+}
+
+:is(.si, .si-dialog) .si-filter-btn:has(> svg:first-child),
+:is(.si, .si-dialog) .si-btn:not(.si-square):has(> svg:first-child) {
+  padding-left: 10px;
+  padding-right: var(--btn-opt-inline);
+}
+
+/* 共享发票主按钮原样式带 !important 的 padding，按图标 + 文字规则覆盖 */
+:is(.si, .si-dialog) .si-share-btn {
+  padding: var(--btn-opt-top) var(--btn-opt-inline) var(--btn-opt-bottom) 10px !important;
+}
+
+/* ===== 报销单详情底部操作条：仅桌面横向排布应用光学校准，移动端保留图标在上文字在下的紧凑布局 ===== */
+@media (min-width: 761px) {
+  .il-actions :is(button, a) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--btn-opt-icon);
+    width: auto;
+    height: auto;
+    min-width: 0;
+    min-height: 44px;
+    padding: var(--btn-opt-top) var(--btn-opt-inline) var(--btn-opt-bottom);
+    line-height: var(--btn-opt-line);
+    white-space: nowrap;
+  }
+
+  .il-actions :is(button, a):has(> svg:first-child) {
+    padding-left: 10px;
+    padding-right: var(--btn-opt-inline);
+  }
+}
+
+/* ===== 积分商城：确认兑换保持通栏；卡片内立即充值按内容定宽；已完成支付内容定宽居中 ===== */
+.pm-redeem-submit { width: 100%; }
+.pm-custom-form .pm-buy { width: auto; }
+.pm-paid-button { display: flex; width: fit-content; margin: 16px auto 0; }
+
+/* ===== 文字按钮（链接式）：保留原有外观与占位，用“内边距 + 等量负外边距”把点击区扩到 44px ===== */
+.pm-balance-link,
+.ad-link,
+.mail-link,
+.ih-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--btn-opt-icon);
+  min-height: 44px;
+  padding: var(--btn-opt-top) var(--btn-opt-inline) var(--btn-opt-bottom);
+  margin: var(--btn-opt-top-neg) var(--btn-opt-inline-neg) var(--btn-opt-bottom-neg);
+  line-height: var(--btn-opt-line);
+  white-space: nowrap;
+}
+
+.pm-balance-link:has(> svg:last-child),
+.ad-link:has(> svg:last-child),
+.mail-link:has(> svg:last-child) {
+  padding-right: 10px;
+  margin-right: -10px;
+}
