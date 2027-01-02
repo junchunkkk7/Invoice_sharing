@@ -254,14 +254,14 @@ class AdminRouteTests(unittest.TestCase):
         self.assertEqual(admin_me.status_code, 200)
         self.assertEqual(admin_me.json["admin"]["username"], "admin")
         # 刷新用户工作台不会再被重定向到管理后台
-        workspace = self.client.get("/index/all")
-        self.assertEqual(workspace.status_code, 200)
-        self.assertFalse(workspace.headers.get("Location"))
+        with self.client.get("/index/all") as workspace:
+            self.assertEqual(workspace.status_code, 200)
+            self.assertFalse(workspace.headers.get("Location"))
         # 刷新管理后台也不再被送到登录页
-        admin_page = self.client.get("/admin")
-        self.assertIn(admin_page.status_code, (200, 302))
-        if admin_page.status_code == 302:
-            self.assertNotIn("/admin/login", admin_page.headers["Location"])
+        with self.client.get("/admin") as admin_page:
+            self.assertIn(admin_page.status_code, (200, 302))
+            if admin_page.status_code == 302:
+                self.assertNotIn("/admin/login", admin_page.headers["Location"])
 
     def test_logout_only_clears_own_session(self):
         self._login_as_admin()
@@ -291,7 +291,8 @@ class AdminRouteTests(unittest.TestCase):
         response = self.client.get("/admin")
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response.headers["Location"].endswith("/admin/login"))
-        self.assertEqual(self.client.get("/index/all").status_code, 200)
+        with self.client.get("/index/all") as response:
+            self.assertEqual(response.status_code, 200)
 
         # 全新浏览器只登录管理员：管理后台正常，/index/* 与 / 不再因为管理员身份被重定向
         admin_client = self.app.test_client()
@@ -299,19 +300,17 @@ class AdminRouteTests(unittest.TestCase):
             admin_session["principal_type"] = "admin"
             admin_session["admin_id"] = ADMIN_USER["id"]
             admin_session["admin_username"] = "admin"
-        response = admin_client.get("/admin")
-        self.assertIn(response.status_code, (200, 302))
-        if response.status_code == 302:
-            self.assertNotIn("/admin/login", response.headers["Location"])
+        with admin_client.get("/admin") as response:
+            self.assertIn(response.status_code, (200, 302))
+            if response.status_code == 302:
+                self.assertNotIn("/admin/login", response.headers["Location"])
         response = admin_client.get("/admin/login")
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response.headers["Location"].endswith("/admin"))
-        response = admin_client.get("/index/all")
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(response.headers.get("Location"))
-        response = admin_client.get("/")
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(response.headers.get("Location"))
+        for path in ("/index/all", "/"):
+            with admin_client.get(path) as response:
+                self.assertEqual(response.status_code, 200)
+                self.assertFalse(response.headers.get("Location"))
 
 
 @unittest.skipUnless(

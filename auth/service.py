@@ -108,6 +108,11 @@ def _validate_password(password):
         raise ValidationError(
             f"密码不能超过 {MAX_PASSWORD_LENGTH} 个字符。", "PASSWORD_TOO_LONG"
         )
+    # 密码不能过于简单：必须同时包含英文字母和数字
+    if not re.search(r"[A-Za-z]", password) or not re.search(r"\d", password):
+        raise ValidationError(
+            "密码需同时包含字母和数字。", "PASSWORD_TOO_WEAK"
+        )
     return password
 
 

@@ -3,14 +3,15 @@ from pathlib import Path
 
 from flask import current_app
 
+
 # 发票兑换按 1 元 = 1 积分结算，金额可带两位小数，因此余额使用 DECIMAL(12,2)。
 CREATE_ACCOUNT_TABLE = """
 CREATE TABLE IF NOT EXISTS point_account (
-  user_id INT NOT NULL,
-  balance DECIMAL(12,2) NOT NULL DEFAULT 0,
-  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (user_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='积分账户余额'
+    user_id INT NOT NULL,
+    balance DECIMAL(12, 2) NOT NULL DEFAULT 0,
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='积分账户余额';
 """
 
 # 流水类型：充值/兑换人民币/共享扣分(保留)/取消共享退分(保留)/调整，
@@ -35,15 +36,18 @@ CREATE TABLE IF NOT EXISTS point_ledger (
 def ensure_tables(query):
     """幂等创建积分账户表与流水表；已存在时跳过。
 
-    ``query`` 为执行单条 SQL 并返回结果的函数（通常来自 service._query）。
+    'query' 为执行单条 SQL 并返回结果的函数（通常来自 service._query）。
     """
     if not query(
-        "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
+        "WHERE TABLE_SCHEMA = DATABASE() "
         "AND TABLE_NAME = 'point_account' AND COLUMN_NAME = 'balance'"
     ):
         query(CREATE_ACCOUNT_TABLE)
+
     if not query(
-        "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
+        "WHERE TABLE_SCHEMA = DATABASE() "
         "AND TABLE_NAME = 'point_ledger' AND COLUMN_NAME = 'delta'"
     ):
         query(CREATE_LEDGER_TABLE)
@@ -52,6 +56,7 @@ def ensure_tables(query):
 def migrate():
     """供 scripts/manage.py 直接调用的建表入口，返回是否发生了结构变更。"""
     from app.common.database import transaction
+
     with transaction() as cursor:
         cursor.execute(CREATE_ACCOUNT_TABLE)
         cursor.execute(CREATE_LEDGER_TABLE)
