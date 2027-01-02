@@ -37,16 +37,18 @@
   margin-bottom: 20px;
 }
 
+/* 登录中的圆形指示图标与文字间距取 10px（图标轮廓外留白由按钮内边距保证） */
 .admin-login-form .login-submit {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: 10px;
   margin-top: 12px;
 }
 
+/* 右侧眼睛按钮 right 8px、36px 宽，图标可见轮廓距输入框右边 34.23px；padding-right 44px 时图文可见间距约 10px */
 .login-input-wrap input.has-suffix {
-  padding-right: 50px;
+  padding-right: 44px;
 }
 
 .admin-login-eye {

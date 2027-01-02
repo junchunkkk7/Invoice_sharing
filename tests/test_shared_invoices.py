@@ -258,11 +258,11 @@ class SharedInvoiceRedemptionTests(unittest.TestCase):
         self.approve_invoice(invoice_id)
 
         # 兑换前看不到原件
-        before = bob.get(f"/api/invoices/{invoice_id}/file")
-        self.assertEqual(before.status_code, 403)
+        with bob.get(f"/api/invoices/{invoice_id}/file") as before:
+            self.assertEqual(before.status_code, 403)
         # 共享人自己可以看到
-        owner = alice.get(f"/api/invoices/{invoice_id}/file")
-        self.assertEqual(owner.status_code, 200)
+        with alice.get(f"/api/invoices/{invoice_id}/file") as owner:
+            self.assertEqual(owner.status_code, 200)
 
 
 if __name__ == "__main__":

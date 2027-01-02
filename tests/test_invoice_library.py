@@ -30,22 +30,19 @@ SAMPLE_DIR = ROOT / "Invoice_test_example"
 @contextmanager
 def isolated_app(legacy_share=False):
     """A unique empty database, a private upload directory and two test accounts."""
-    connect = database._connection
     schema = "invoice_test_" + uuid.uuid4().hex
 
-    def test_connection():
-        conn = connect()
-        conn.select_db(schema)
-        return conn
-
-    with connect() as admin, admin.cursor() as cursor:
+    with database._connection() as admin, admin.cursor() as cursor:
         cursor.execute(f"CREATE DATABASE `{schema}` CHARACTER SET utf8mb4")
         try:
-            with patch.object(database, "_connection", test_connection), tempfile.TemporaryDirectory() as uploads:
+            # 登录服务和业务事务使用不同的连接入口，共用同一个临时库。
+            with patch.dict(database.DB_CONFIG, database=schema), tempfile.TemporaryDirectory() as uploads:
                 with database.transaction() as db:
                     db.execute("CREATE TABLE login_user (id INT PRIMARY KEY, username VARCHAR(50) UNIQUE, "
-                               "password VARCHAR(255)) ENGINE=InnoDB")
-                    db.execute("INSERT INTO login_user VALUES (1,'alice','demo'), (2,'bob','demo')")
+                               "password VARCHAR(255), display_name VARCHAR(100), "
+                               "account_status ENUM('PENDING','ACTIVE','DISABLED','DELETED') "
+                               "NOT NULL DEFAULT 'ACTIVE') ENGINE=InnoDB")
+                    db.execute("INSERT INTO login_user (id,username,password) VALUES (1,'alice','demo'), (2,'bob','demo')")
                     db.execute(CREATE_USER_INVOICE_TABLE)
                     db.execute("INSERT INTO user_invoice (id,owner_user_id,original_name,stored_name,mime_type,"
                                "file_size_bytes,invoice_date,amount,seller,buyer,goods,category,uploaded_at) "
@@ -335,7 +332,7 @@ class LibraryMySQLTests(unittest.TestCase):
 
     def test_private_sharing(self):
         with database.transaction() as db:
-            db.execute("INSERT INTO login_user VALUES (3,'eve','demo')")
+            db.execute("INSERT INTO login_user (id,username,password) VALUES (3,'eve','demo')")
         eve = self.app.test_client()
         with eve.session_transaction() as user:
             user["username"] = "eve"
@@ -382,7 +379,8 @@ class LibraryMySQLTests(unittest.TestCase):
         self.assertEqual(self.bob.get(shared + "?view=received").json["invoices"], [])
         self.assertEqual(self.bob.post(path + "/save").status_code, 409)
         # 兑换后使用者可见原件，且可批量归档
-        self.assertEqual(self.bob.get(path + "/file").status_code, 200)
+        with self.bob.get(path + "/file") as original:
+            self.assertEqual(original.status_code, 200)
         with self.bob.post(shared + "/archive", json={"ids": [item]}) as resp:
             with ZipFile(BytesIO(resp.data)) as bundle:
                 self.assertEqual(len(bundle.namelist()), 1)
@@ -610,7 +608,13 @@ class LibraryMySQLTests(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("INVOICE_BROWSER_TEST") == "1", "Requires Playwright and Chrome")
     def test_sharing_browser(self):
-        self.upload(self.client)
+        # 仅在本用例的临时服务中模拟管理员审核指定的样票。
+        @self.app.post("/__test__/approve")
+        def approve_sample():
+            self.approve(invoice_id)
+            return "", 204
+
+        invoice_id = self.upload(self.client)
         self.browser("sharing_browser.cjs")
 
     def browser(self, script):
