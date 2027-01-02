@@ -38,7 +38,7 @@ export const sectionMetaMap: Record<SectionId, SectionMeta> = {
   users: { title: '用户管理', desc: '查看站内账号，可停用或重新启用普通用户。' },
   invoices: { title: '发票管理', desc: '审核用户上传的发票，可驳回、下架或恢复发票。' },
   recharges: { title: '充值记录', desc: '查看用户的积分充值记录与对应应付金额。' },
-  ledger: { title: '积分流水', desc: '查看全部积分变动，包括充值、兑换、共享扣分与取消共享退分。' },
+  ledger: { title: '积分流水', desc: '查看全部积分变动，包括充值、兑换、共享结算、管理员赠送与赠送撤销。' },
   logs: { title: '审计日志', desc: '记录管理员的关键操作，便于追溯。' },
 }
 
@@ -53,6 +53,7 @@ export const iconPaths: Record<string, string> = {
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   refresh: '<path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  gift: '<rect x="3.5" y="8" width="17" height="4" rx="1.2" fill="currentColor" fill-opacity=".14"/><path d="M5 12v7.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V12M12 8v12.5"/><path d="M12 8c-1.2-3.2-5.4-3.6-5.4-.9 0 1.1 1 1.9 2.6 1.9H12zM12 8c1.2-3.2 5.4-3.6 5.4-.9 0 1.1-1 1.9-2.6 1.9H12z"/>',
 }
 
 export function icon(name: string) {
@@ -89,6 +90,8 @@ export const pointsTypeMeta: Record<PointsType, { label: string; tone: string }>
   SHARE_EARN: { label: '共享收益 70%', tone: 'green' },
   PLATFORM: { label: '平台分成 30%', tone: 'violet' },
   ADJUST: { label: '手动调整', tone: 'violet' },
+  ADMIN_GRANT: { label: '管理员赠送', tone: 'green' },
+  ADMIN_GRANT_REVOKE: { label: '赠送撤销', tone: 'gray' },
 }
 
 export const rmb = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' })

@@ -14,22 +14,22 @@ CREATE TABLE IF NOT EXISTS point_account (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='积分账户余额';
 """
 
-
-# 流水类型：充值/兑换人民币/共享扣分（保留）/取消共享退分（保留）/调整，
-# 以及共享发票兑换的 USE_SHARE（使用扣分）、SHARE_EARN（发起人收益 70%）、PLATFORM（平台分成 30%）。
+# 流水类型：充值/兑换人民币/共享扣分(保留)/取消共享退分(保留)/调整，
+# 共享发票兑换的 USE_SHARE（使用扣分）、SHARE_EARN（发起人收益 70%）、PLATFORM（平台分成 30%），
+# 以及管理员赠送的 ADMIN_GRANT（管理员赠送，可正可负）、ADMIN_GRANT_REVOKE（赠送撤销）。
 CREATE_LEDGER_TABLE = """
 CREATE TABLE IF NOT EXISTS point_ledger (
-    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    user_id INT NOT NULL,
-    delta DECIMAL(12, 2) NOT NULL,
-    balance_after DECIMAL(12, 2) NOT NULL,
-    type ENUM('RECHARGE', 'REDEEM', 'SHARE', 'SHARE_REFUND', 'ADJUST', 'USE_SHARE', 'SHARE_EARN', 'PLATFORM') NOT NULL,
-    ref_id VARCHAR(64) NULL,
-    note VARCHAR(255) NOT NULL DEFAULT '',
-    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-    PRIMARY KEY (id),
-    KEY idx_point_ledger_user (user_id, id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='积分流水';
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id INT NOT NULL,
+  delta DECIMAL(12,2) NOT NULL,
+  balance_after DECIMAL(12,2) NOT NULL,
+  type ENUM('RECHARGE','REDEEM','SHARE','SHARE_REFUND','ADJUST','USE_SHARE','SHARE_EARN','PLATFORM','ADMIN_GRANT','ADMIN_GRANT_REVOKE') NOT NULL,
+  ref_id VARCHAR(64) NULL,
+  note VARCHAR(255) NOT NULL DEFAULT '',
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  KEY idx_point_ledger_user (user_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='积分流水'
 """
 
 
@@ -65,4 +65,4 @@ def migrate():
 
 def migration_path():
     """返回 009 迁移文件的绝对路径，便于复用建表 SQL。"""
-    return Path(__file__).resolve().parent[1] / "migrations" / "009_points.sql"
+    return Path(__file__).resolve().parents[1] / "migrations" / "009_points.sql"

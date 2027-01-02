@@ -2,7 +2,7 @@
 
 票夹是一个 Vue + TypeScript 前端、Flask 后端和 MySQL 数据库组成的发票管理项目。用户可以上传发票文件，Flask 提取文档字段或调用 RapidOCR 识别票面，前端展示可编辑的识别结果；用户核对确认后，服务器保存原件和发票字段。个人发票可以在“全部发票”中查看，也可以主动分享到共享发票列表。
 
-当前项目面向本机开发和演示。OCR 校对、个人发票、附件、文件夹、报销关联和共享发票已接入 Flask 和 MySQL。详情查验和独立查验页只在本地检查一致性或与本人票夹比对，结果不代表税务机关验真。收票邮箱可连接已有的 QQ 或网易 163 邮箱，微信导入仍用于演示。
+当前项目面向本机开发和演示。OCR 校对、个人发票、附件、文件夹、报销关联、共享发票、积分商城（充值 / 兑换人民币 / 积分明细）和管理后台（账号审批、用户管理、共享发票审核、积分流水、管理员赠送积分与撤销、审计日志）已接入 Flask 和 MySQL。详情查验和独立查验页只在本地检查一致性或与本人票夹比对，结果不代表税务机关验真。收票邮箱可连接已有的 QQ 或网易 163 邮箱，微信导入仍用于演示。
 
 ## 目录
 
@@ -27,15 +27,17 @@ E:\app/
 │  └─ service.py               # 注册审批、登录认证和管理员审批的数据库逻辑
 ├─ common/
 │  ├─ database.py              # PyMySQL 数据库连接
+│  ├─ session.py               # 双身份会话接口：按路径区分用户 session 与管理员 admin_session Cookie
 │  └─ app_loader.py            # 按路径加载项目根目录为 app 包
 ├─ invoices/
+│  ├─ mailbox_binding.py       # 按用户读写邮箱绑定和加密授权码
 │  ├─ batch/                   # 批量处理包：naming.py 重命名、excel.py 导出、merge.py 合并 PDF、claim_export.py 报销单导出
 │  ├─ routes/                  # 发票 API 路由包：__init__.py 注册蓝图并导出兼容符号
 │  │  ├─ schema.py             # 用户发票、共享发票、查验记录等建表语句
 │  │  ├─ serializers.py        # 发票对象序列化
 │  │  ├─ details.py            # 发票详情、编辑、移动与批量接口
 │  │  ├─ recognition.py        # OCR 识别入口
-│  │  ├─ mailbox.py            # 邮箱连接、只读同步与附件读取
+│  │  ├─ mailbox.py            # 邮箱连接（163 优先 IPv4）、只读同步与附件读取
 │  │  ├─ categories.py         # 分类管理与批量改分类
 │  │  ├─ folders.py            # 文件夹接口
 │  │  ├─ files.py              # 原件、预览与附件接口
@@ -54,8 +56,8 @@ E:\app/
 │  ├─ routes.py                # /api/admin/*：管理员登录/退出/me 与后台业务接口
 │  └─ service.py               # 管理后台数据快照与审批/启停/发票审核事务逻辑
 ├─ points/                     # 积分余额、流水、充值与兑换接口
-├─ docs/                       # 接口文档与数据库说明文档
-├─ migrations/                 # 数据库增量 SQL（001–013）
+├─ docs/                       # 接口文档、数据库说明文档与积分开发业务文档
+├─ migrations/                 # 数据库增量 SQL（001–015）
 ├─ scripts/
 │  └─ manage.py                # 数据库检查、认证与积分迁移命令
 ├─ 用例图/                     # 需求分析、UML 图和生产开发计划
@@ -78,6 +80,7 @@ E:\app/
 │  ├─ package.json
 │  └─ vite.config.ts
 ├─ instance/
+│  ├─ mailbox.key              # 本机首次绑定邮箱时生成的加密密钥
 │  └─ invoices/                # Flask 保存的发票原图
 ├─ static/vue/                 # Vite 构建输出，供 Flask 提供前端页面
 ├─ tests/                      # OCR 和发票接口测试
@@ -150,9 +153,9 @@ CREATE TABLE IF NOT EXISTS login_user (
 python -m flask --app run shared_invoices init-library
 ```
 
-该命令使用 [个人发票库迁移](migrations/001_invoice_library.sql)、[共享迁移](migrations/002_invoice_sharing.sql)、[分类迁移](migrations/003_invoice_category.sql)并创建查验记录表 `invoice_verification_record`（对应 [查验记录迁移](migrations/006_invoice_verification.sql)），需要建表和修改表结构权限。命令可以重复执行，列表接口只检查表结构。以下 SQL 展示基础表结构，新增字段以迁移文件为准。账号与登录安全需要的 [账号安全迁移](migrations/004_account_security.sql)（密码列扩为 `VARCHAR(255)`、新增 `login_attempt` 表）需在该数据库中手动执行一次，详细说明见 [安全.md](安全.md)。注册审批需要的 [审批认证迁移](migrations/005_auth_tables.sql) 为 `login_user` 增加 `display_name`、`role`、`account_status`、`created_at` 并新建 `account_application`、`notification` 表，也需手动执行一次；执行后可用 `python scripts/manage.py db-check` 检查。管理后台（`/admin`）对应 [管理后台迁移](migrations/008_admin_backend.sql)，为 `account_application` 增加 `review_reason`、为 `shared_invoice` 增加审核字段，并新建 `admin_audit_log` 表，也需手动执行一次。积分功能对应 [积分迁移](migrations/009_points.sql)，新建 `point_account`（积分余额）与 `point_ledger`（积分流水），可执行 `python scripts/manage.py migrate-points` 或 `flask --app run points init-points` 创建。共享发票按新模型结算：发布共享不扣分、进入管理员审核；审核通过进池后他人使用按「1 元 = 1 积分」扣分，平台抽 30%、发起人得 70%；积分余额与流水为支持小数金额由 [共享发票兑换迁移](migrations/012_shared_invoice_redemption.sql) 改为 `DECIMAL(12,2)` 并扩展流水类型与审核状态，该迁移需在已应用 009 的库上手动执行一次。旧的 `point_application`、`point_redemption` 两张废弃表已由 [旧积分表清理迁移](migrations/010_points_admin.sql) 删除，其他环境需手动执行一次。管理员账号隔离对应 [管理员账号隔离迁移](migrations/011_admin_account_isolation.sql)：新建独立 `admin_user` 表并把 `login_user` 中 `role='ADMIN'` 的管理员迁入（保留原 id 与密码哈希），`account_application.reviewer_user_id` 外键改指 `admin_user.id`，随后删除 `login_user` 的 `role` 列；普通用户登录只查 `login_user`，管理员登录只查 `admin_user`，两套账号与会话互不相通。本机 `admin_user` 中已有管理员「君醇」（`123456`，scrypt 哈希），新增管理员用 `python scripts/manage.py create-admin <用户名>`。该迁移在其他环境也需手动执行一次。
+该命令使用 [个人发票库迁移](migrations/001_invoice_library.sql)、[共享迁移](migrations/002_invoice_sharing.sql)、[分类迁移](migrations/003_invoice_category.sql)并创建查验记录表 `invoice_verification_record`（对应 [查验记录迁移](migrations/006_invoice_verification.sql)），需要建表和修改表结构权限。命令可以重复执行，列表接口只检查表结构。以下 SQL 展示基础表结构，新增字段以迁移文件为准。账号与登录安全需要的 [账号安全迁移](migrations/004_account_security.sql)（密码列扩为 `VARCHAR(255)`、新增 `login_attempt` 表）需在该数据库中手动执行一次，详细说明见 [安全.md](安全.md)。注册审批需要的 [审批认证迁移](migrations/005_auth_tables.sql) 为 `login_user` 增加 `display_name`、`role`、`account_status`、`created_at` 并新建 `account_application`、`notification` 表，也需手动执行一次；执行后可用 `python scripts/manage.py db-check` 检查。管理后台（`/admin`）对应 [管理后台迁移](migrations/008_admin_backend.sql)，为 `account_application` 增加 `review_reason`、为 `shared_invoice` 增加审核字段，并新建 `admin_audit_log` 表，也需手动执行一次。积分功能对应 [积分迁移](migrations/009_points.sql)，新建 `point_account`（积分余额）与 `point_ledger`（积分流水），可执行 `python scripts/manage.py migrate-points` 或 `flask --app run points init-points` 创建。共享发票按新模型结算：发布共享不扣分、进入管理员审核；审核通过进池后他人使用按「1 元 = 1 积分」扣分，平台抽 30%、发起人得 70%；积分余额与流水为支持小数金额由 [共享发票兑换迁移](migrations/012_shared_invoice_redemption.sql) 改为 `DECIMAL(12,2)` 并扩展流水类型与审核状态，该迁移需在已应用 009 的库上手动执行一次。管理员赠送积分（管理后台「积分流水」页的「管理员赠送」按钮：可增加或减少整数积分、备注必填，每条记录可撤销一次）对应 [管理员赠送积分迁移](migrations/014_admin_point_grant.sql)，为 `point_ledger.type` 增加 `ADMIN_GRANT` / `ADMIN_GRANT_REVOKE` 两个类型，需在已应用 012 的库上手动执行一次。旧的 `point_application`、`point_redemption` 两张废弃表已由 [旧积分表清理迁移](migrations/010_points_admin.sql) 删除，其他环境需手动执行一次。管理员账号隔离对应 [管理员账号隔离迁移](migrations/011_admin_account_isolation.sql)：新建独立 `admin_user` 表并把 `login_user` 中 `role='ADMIN'` 的管理员迁入（保留原 id 与密码哈希），`account_application.reviewer_user_id` 外键改指 `admin_user.id`，随后删除 `login_user` 的 `role` 列；普通用户登录只查 `login_user`，管理员登录只查 `admin_user`，两套账号与会话互不相通（用户会话使用 `session` Cookie，管理员会话使用 `admin_session` Cookie，互不覆盖）。本机 `admin_user` 中已有管理员「君醇」（`123456`，scrypt 哈希），新增管理员用 `python scripts/manage.py create-admin <用户名>`。该迁移在其他环境也需手动执行一次。
 
-注册邮箱与审核状态查询对应 [013 迁移](migrations/013_registration_email_and_status.sql)：为 `login_user` 增加邮箱，并新建独立的状态查询限流表。使用方式、安全策略和 SMTP 邮件通知展望见 [注册邮箱与审核状态查询](docs/注册邮箱与审核状态查询.md)。
+注册邮箱与审核状态查询对应 [015 迁移](migrations/015_registration_email_and_status.sql)：为 `login_user` 增加邮箱，并新建独立的状态查询限流表。使用方式、安全策略和 SMTP 邮件通知展望见 [注册邮箱与审核状态查询](docs/注册邮箱与审核状态查询.md)。
 
 从顶部「个人中心」可管理自定义分类，发票列表的分类标签也提供「管理分类」入口。导入校对时，分类规则按关键词匹配销售方、货物或发票标题，用户可修改预选结果。「导入设置」的一键去重按发票号码、开票日期、金额和销售方匹配，将多余的未报销发票移入回收站。
 
@@ -263,6 +266,7 @@ http://127.0.0.1:5000/
 | `/index/personal` | 个人中心 |
 | `/index/verify` | 发票查验（与本人票夹本地比对） |
 | `/index/mail` | 收票邮箱 |
+| `/index/points` | 积分商城（充值 / 兑换人民币 / 积分明细） |
 | `/index/trash` | 回收站 |
 | `/index/imports` | 导入记录 |
 | `/admin/login` | 管理员登录（独立入口，只接受管理员账号） |
@@ -275,7 +279,7 @@ http://127.0.0.1:5000/
 | `/admin/ledger` | 积分流水 |
 | `/admin/logs` | 审计日志 |
 
-管理员账号与普通用户账号完全隔离：普通用户会话访问 `/admin` 会被送到 `/admin/login`，管理员会话访问 `/` 或 `/index/*` 会被送回 `/admin`；管理员接口 `/api/admin/*` 只认管理员会话中的 `admin_id`。管理后台每个侧边栏分区都有独立地址，直接访问或刷新子路径时由 Flask 返回 Vue 入口，再由 vue-router 按 `/admin/<分区>` 渲染对应页面，未知子路径回到 `/admin/dashboard`。
+管理员账号与普通用户账号完全隔离：两套账号分别使用独立的签名 Cookie（普通用户 `session`、管理员 `admin_session`，由 `common/session.py` 按请求路径选择），因此同一浏览器可以同时登录普通用户和管理员且刷新互不覆盖。普通用户会话访问 `/admin` 会被送到 `/admin/login`；管理员接口 `/api/admin/*` 只认 `admin_session` 中的 `admin_id`，普通用户接口 `/api/auth/*`、`/api/user/*` 只认 `session` 中的 `user_id`。管理后台每个侧边栏分区都有独立地址，直接访问或刷新子路径时由 Flask 返回 Vue 入口，再由 vue-router 按 `/admin/<分区>` 渲染对应页面，未知子路径回到 `/admin/dashboard`。
 
 全部发票使用独立路径 `/index/all`；直接访问 `/index` 会重定向到 `/index/all`，`/index/all_invoice` 和未知的 `/index/...` 路径也会重定向到 `/index/all`。旧的 `/index#personal`、`/index#unlinked` 等 hash 地址会自动转换为对应路径。其他工作台页面均使用独立路径，直接访问或刷新页面由 Flask 返回 Vue 入口，再由 vue-router 匹配页面。从共享发票点选“全部发票”可以回到该工作台。
 
@@ -334,6 +338,18 @@ http://127.0.0.1:5000/
 
 接收人兑换发票时，系统按来源、票号和原件内容查重，也会检查回收站；余额不足时不允许兑换并提示充值。个人副本保留共享来源，并与原发票共用同一次报销关联的限制。撤回共享后，原共享入口失效，已兑换的副本仍可使用。个人备注和附件留在原票夹。
 
+### 积分商城与积分流水
+
+工作台顶栏「积分商城」进入 `/index/points`：页面展示积分余额概览、固定充值档位（1 元/10 积分、2 元/20 积分、10 元/100 积分、20 元/200 积分）、自定义积分充值（10–100000 且 10 的整数倍）、积分兑换人民币（100 积分 = 1 元，最低 100 且 100 的整数倍）、积分明细与常见问题。点击充值弹出扫码支付弹窗（微信/支付宝二维码），「已完成支付」后调用接口模拟到账；充值与兑换人民币均为本地演示，不发起真实支付或转账。
+
+管理后台「积分流水」展示最近 500 条全部积分变动（充值、兑换人民币、使用共享发票、共享收益 70%、平台分成 30%、手动调整、管理员赠送、赠送撤销；`user_id=0` 的平台分成流水显示为「平台」）。工具栏分两行：第一行是「全部 / 充值 / 兑换人民币 / 使用共享发票 / 共享收益 70% / 平台分成 30% / 手动调整 / 管理员赠送 / 赠送撤销」9 个标签（带数量胶囊，选中态与其余标签同为灰字灰底，窄屏可横向滚动）；第二行右侧依次是搜索框、「管理员赠送」按钮和刷新按钮。
+
+管理员可手动给正常状态的普通用户赠送或扣减整数积分：弹窗填写「选择用户 / 积分（正整数增加，负整数减少，非零且绝对值 1–100000）/ 备注（必填，最多 200 字）」，减少不能超过用户当前余额；待审批、已停用用户不能赠送。每次赠送写入「管理员赠送」流水并同步写站内通知与审计日志（类型「积分管理」）。每条「管理员赠送」记录可撤销一次：撤销按原变动反向冲回并写入「赠送撤销」流水，原加分且用户当前余额不足时无法撤销；已撤销的行显示「已撤销」徽标。积分流水各类型的规则见 [积分开发业务文档](docs/积分开发业务文档.md)。
+
+### 管理后台
+
+管理员从独立入口 `/admin/login` 登录 `/admin`，左侧导航含工作台、账号审批、用户管理、发票管理、充值记录、积分流水、审计日志 7 个模块：账号审批通过/驳回注册申请，用户管理启用/停用普通用户，发票管理审核共享发票（查看原件、通过并可修改金额、驳回、下架、恢复），充值记录只读展示充值流水，积分流水查看全部变动并执行管理员赠送/撤销，审计日志保留最近 200 条管理员操作。管理员账号与普通用户账号完全隔离。
+
 ## 页面和接口
 
 | 方法 | 接口 | 用途 |
@@ -376,12 +392,14 @@ http://127.0.0.1:5000/
 | `DELETE` | `/api/invoices/<id>` | 撤回自己发出的共享 |
 | `POST` | `/api/auth/register` | 提交含邮箱的注册申请（JSON），等待管理员审批 |
 | `POST` | `/api/auth/registration-status` | 核验注册凭据并返回最近一次申请的审核状态 |
-| `POST` | `/api/auth/login` | 普通用户 JSON 登录，成功后写入 Flask 会话（不识别管理员账号） |
-| `POST` | `/api/auth/logout` | 退出登录并清空会话 |
-| `POST` | `/api/admin/login` | 管理员 JSON 登录，只查询 `admin_user`，写入 `admin_id` 会话 |
-| `POST` | `/api/admin/logout` | 管理员退出登录并清空会话 |
+| `POST` | `/api/auth/login` | 普通用户 JSON 登录，成功后写入 `session` Cookie（不识别管理员账号） |
+| `POST` | `/api/auth/logout` | 退出登录并清空用户 `session` Cookie |
+| `POST` | `/api/admin/login` | 管理员 JSON 登录，只查询 `admin_user`，写入 `admin_session` Cookie 中的 `admin_id` |
+| `POST` | `/api/admin/logout` | 管理员退出登录并清空 `admin_session` Cookie |
 | `GET` | `/api/admin/me` | 读取当前管理员信息 |
 | `GET` | `/api/admin/overview` | 管理后台数据快照（其余 `/api/admin/*` 写接口见 `admin/routes.py`） |
+| `POST` | `/api/admin/users/<id>/points/grant` | 管理员赠送积分：JSON `amount`（非零整数，正数增加、负数减少，绝对值 ≤ 100000）、`note`（必填 ≤ 200 字） |
+| `POST` | `/api/admin/points/grants/<ledger_id>/revoke` | 撤销一条管理员赠送记录（按原变动反向冲回，每条只能撤销一次，原加分且余额不足时拒绝） |
 
 发票 API 需要普通用户的 Flask 登录会话。浏览器不会自行传入发票所属用户 ID；后端从登录会话确定当前用户。
 
@@ -391,6 +409,9 @@ http://127.0.0.1:5000/
 - MySQL `admin_user`：管理员账号信息（用户名、scrypt 密码哈希、状态），与管理后台接口配套。
 - MySQL `user_invoice`：个人发票记录及 OCR 校对确认后的字段。列表查询按当前登录用户筛选。
 - MySQL `shared_invoice`：已分享发票的元信息和上传者信息。
+- MySQL `point_account`、`point_ledger`：用户积分余额与积分流水（充值、兑换人民币、共享发票兑换的使用扣分 / 发起人收益 70% / 平台分成 30%、管理员赠送与赠送撤销）。
+- MySQL `notification`、`admin_audit_log`：站内通知（审批结果、积分变动结果）与管理员操作审计日志。
+- MySQL `user_mailbox`：收票邮箱绑定与加密授权码（密钥为 `instance/mailbox.key`）。
 - `instance/invoices/user_<用户ID>/`：按用户隔离保存原始发票文件。数据库通过随机生成的 `stored_name` 找到图片，并保留 `original_name` 供下载命名。
 - MySQL `invoice_folder`、`invoice_claim`、`invoice_attachment` 分别保存个人文件夹、报销单和附件信息。附件原件保存在 `instance/invoices/user_<用户ID>/attachments/`。
 - 旧版本保存在 `instance/invoices/` 根目录的文件可执行 `python scripts/migrate_user_storage.py --apply` 迁移到按用户目录；脚本可重复执行。
@@ -404,7 +425,13 @@ http://127.0.0.1:5000/
 2. 登录票夹，进入「收票邮箱 → 连接邮箱」，填写邮箱地址和客户端授权码，点击「测试并连接」。
 3. 点击「同步邮件」，打开一封邮件，在支持的附件旁点击「导入发票」，再按上传流程识别、核对并保存。
 
-每次同步最多读取收件箱最近 30 封邮件。附件限 10 MB，整封邮件限 24 MB。授权码只保留在页面内存里，刷新后需重新连接。Flask 所在机器需能访问邮箱服务的 TCP 993 端口。通过非本机地址访问票夹时，请通过 HTTPS 提供页面和 API。
+网易 163 的 IMAP 连接优先走 IPv4（避免网易拦截部分 IPv6 登录）；请在「POP3/SMTP/IMAP」页面确认 IMAP/SMTP 服务开关已开启。手机号注册的 163 邮箱若提示主账号不符，请在「设置 → 账号与邮箱中心」查看主账号（通常为 `m+手机号@163.com`）后再生成授权密码。
+
+连接成功后，票夹将邮箱绑定到当前用户。刷新或重新登录后可直接同步。点击「更换」可更新授权码或改用其他邮箱，点击「解绑邮箱」会删除这份绑定及其授权码。升级前仅保存在页面中的连接需重新绑定一次。
+
+部署时安装 `requirements.txt` 中的依赖，执行 `flask --app run shared_invoices init-library` 或单独应用[邮箱绑定迁移](migrations/013_user_mailbox.sql)。授权码加密后存入 MySQL。首次绑定时服务器会生成 `instance/mailbox.key`，请将其与数据库分开备份，迁移服务器时保留原密钥。密钥丢失后需要重新授权。
+
+每次同步最多读取收件箱最近 30 封邮件。附件限 10 MB，整封邮件限 24 MB。Flask 所在机器需能访问邮箱服务的 TCP 993 端口。通过非本机地址访问票夹时，请通过 HTTPS 提供页面和 API。
 
 ## 构建前端
 

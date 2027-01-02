@@ -32,6 +32,8 @@ node_modules/
 # Runtime invoice uploads are local data, not project source
 instance/invoices/*
 !instance/invoices/.gitkeep
+instance/.mailbox-key-*
+instance/mailbox.key
 
 # Local environment files and secrets（.env.example 需要提交）
 .env

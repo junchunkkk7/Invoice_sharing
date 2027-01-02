@@ -13,6 +13,8 @@
 - POST /api/admin/applications/<id>/approve    通过账号申请
 - POST /api/admin/applications/<id>/reject     拒绝账号申请（必须填写原因）
 - POST /api/admin/users/<id>/status            启用/停用普通用户
+- POST /api/admin/users/<id>/points/grant      管理员赠送积分（正数增加、负数减少，备注必填）
+- POST /api/admin/points/grants/<id>/revoke    撤销一条管理员赠送记录
 - POST /api/admin/invoices/<id>/<action>       发票通过/驳回/下架/恢复
 
 所有写接口成功时都返回最新快照 ``data``，前端直接整体替换列表，避免数据不同步。
@@ -42,7 +44,7 @@ def _json_body():
 
 
 def _clear_admin_session():
-    """清空管理员登录态（整个会话一起清空，避免残留另一种身份）。"""
+    """清空管理员登录态：管理端请求只操作 admin_session Cookie，不影响普通用户的 session Cookie。"""
     session.clear()
 
 
@@ -116,8 +118,8 @@ def login():
             503,
         )
 
-    # 登录成功后换用全新会话：只写管理员自己的 key，不写 user_id / username，
-    # 这样管理员会话无法被普通用户接口识别，两种身份不会混在同一个会话里。
+    # 登录成功后换用全新会话：管理员路径只读写 admin_session Cookie，只写管理员自己的 key
+    # （不写 user_id / username），普通用户在同一浏览器里的 session Cookie 保持不变。
     session.clear()
     session.permanent = True
     session["principal_type"] = "admin"
@@ -201,6 +203,23 @@ def set_user_status(admin, user_id):
     """启用或停用普通用户，请求体需要 status（ACTIVE / DISABLED）。"""
     status = _json_body().get("status")
     return _run_action(lambda: service.set_user_status(admin, user_id, status))
+
+
+@bp.post("/users/<int:user_id>/points/grant")
+@admin_required
+def grant_points(admin, user_id):
+    """管理员赠送积分：请求体 amount 为非零整数（正数增加、负数减少），note 必填。"""
+    body = _json_body()
+    return _run_action(
+        lambda: service.grant_points(admin, user_id, body.get("amount"), body.get("note"))
+    )
+
+
+@bp.post("/points/grants/<int:ledger_id>/revoke")
+@admin_required
+def revoke_grant(admin, ledger_id):
+    """撤销一条管理员赠送的积分流水。"""
+    return _run_action(lambda: service.revoke_grant(admin, ledger_id))
 
 
 @bp.post("/invoices/<invoice_id>/<action>")

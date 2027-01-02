@@ -8,12 +8,17 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from app.auth.service import AuthError, InvalidState, NotFound, ValidationError
 from app.common.database import get_db_connection
 from app.invoices.library import money
+from app.points import service as points_service
+from app.points.service import PointsError
 
 
 MAX_REASON_LENGTH = 1000  # 与数据库 review_reason VARCHAR(1000) 保持一致
+MAX_GRANT_NOTE_LENGTH = points_service.MAX_ADMIN_GRANT_NOTE_LENGTH  # 管理员赠送积分备注长度上限
 
 
 class AdminDataError(AuthError):
@@ -44,6 +49,28 @@ def _clean_reason(raw_reason, required=False):
             f"原因不能超过 {MAX_REASON_LENGTH} 个字符。", "REASON_TOO_LONG"
         )
     return reason or None
+
+
+def _points_text(value):
+    """把积分数值格式化成展示用文本：整数不带小数点，小数去掉末尾多余的 0。"""
+    number = float(Decimal(str(value)))
+    return str(int(number)) if number == int(number) else f"{number:.2f}".rstrip("0").rstrip(".")
+
+
+def _clean_grant_note(raw_note):
+    """清洗管理员赠送积分的备注：去首尾空格、强制必填并限制长度。"""
+    if raw_note is None:
+        raw_note = ""
+    if not isinstance(raw_note, str):
+        raise ValidationError("备注格式不正确。", "NOTE_INVALID")
+    note = raw_note.strip()
+    if not note:
+        raise ValidationError("请填写备注后再确认。", "NOTE_REQUIRED")
+    if len(note) > MAX_GRANT_NOTE_LENGTH:
+        raise ValidationError(
+            f"备注不能超过 {MAX_GRANT_NOTE_LENGTH} 个字符。", "NOTE_TOO_LONG"
+        )
+    return note
 
 
 def _write_audit(cursor, admin, action, target, detail):
@@ -202,15 +229,18 @@ def _list_recharges(cursor):
 
 
 def _list_ledger(cursor):
-    """积分流水：全部积分变动记录（充值、兑换、共享扣分与退分、共享收益、平台分成、调整）。
+    """积分流水：全部积分变动记录（充值、兑换、共享结算、管理员赠送与撤销等）。
 
-    PLATFORM 记录的 user_id 固定为 0，对应「平台」而不是普通用户。
+    PLATFORM 记录的 user_id 固定为 0，对应「平台」而不是普通用户；
+    ADMIN_GRANT 记录通过是否存在 ref_id 指向它的 ADMIN_GRANT_REVOKE 记录判断是否已撤销。
     """
     cursor.execute(
         "SELECT l.id, "
         "CASE WHEN l.user_id = 0 THEN '平台' ELSE COALESCE(u.display_name, u.username) END AS name, "
         "COALESCE(u.username, 'platform') AS username, "
-        "l.delta, l.balance_after, l.type, l.note, l.created_at "
+        "l.delta, l.balance_after, l.type, l.note, l.created_at, "
+        "EXISTS(SELECT 1 FROM point_ledger r WHERE r.type = 'ADMIN_GRANT_REVOKE' "
+        "AND r.ref_id = CAST(l.id AS CHAR)) AS revoked "
         "FROM point_ledger l LEFT JOIN login_user u ON u.id = l.user_id "
         "ORDER BY l.created_at DESC, l.id DESC LIMIT 500"
     )
@@ -225,6 +255,7 @@ def _list_ledger(cursor):
             "type": row["type"],
             "note": row["note"] or "",
             "createdAt": _format_time(row["created_at"]) or "",
+            "revoked": bool(row["revoked"]),
         }
         for row in rows
     ]
@@ -541,6 +572,140 @@ def get_invoice_file(admin, invoice_id):
             if not row:
                 raise NotFound("没有找到这张发票。")
             return dict(row)
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------------------
+# 积分管理：管理员赠送积分（可增加可减少）与撤销赠送
+# ---------------------------------------------------------------------
+
+
+def grant_points(admin, user_id, amount, note):
+    """管理员给正常状态的普通用户赠送（正数）或减少（负数）积分。
+
+    写 ADMIN_GRANT 流水、站内通知（POINT_RESULT）与审计日志；减少时不允许把余额扣成负数。
+    """
+    cleaned_note = _clean_grant_note(note)
+    try:
+        points_service.validate_admin_grant_amount(amount)
+    except PointsError as error:
+        raise AdminDataError(error.message, "AMOUNT_INVALID", 400)
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            admin_row = _require_admin_row(cursor, admin)
+            cursor.execute(
+                "SELECT id, username, COALESCE(display_name, username) AS name, account_status "
+                "FROM login_user WHERE id = %s FOR UPDATE",
+                (int(user_id),),
+            )
+            target = cursor.fetchone()
+            if not target:
+                raise NotFound("没有找到该用户。")
+            if target["account_status"] == "PENDING":
+                raise InvalidState("待审批用户不能赠送积分。")
+            if target["account_status"] != "ACTIVE":
+                raise InvalidState("已停用的用户不能赠送积分。")
+
+            try:
+                balance = points_service.admin_grant(cursor, target["id"], amount, cleaned_note)
+            except PointsError as error:
+                raise AdminDataError(error.message, "POINTS_ERROR", error.status_code)
+
+            if amount > 0:
+                message = f"已向 {target['name']} 赠送 {amount} 积分"
+                detail = f"赠送 {amount} 积分（备注：{cleaned_note}）"
+                notice = (
+                    f"管理员向你赠送了 {amount} 积分（备注：{cleaned_note}），"
+                    f"当前余额 {_points_text(balance)} 积分。"
+                )
+            else:
+                message = f"已从 {target['name']} 的账户扣减 {-amount} 积分"
+                detail = f"减少 {-amount} 积分（备注：{cleaned_note}）"
+                notice = (
+                    f"管理员从你的账户扣减了 {-amount} 积分（备注：{cleaned_note}），"
+                    f"当前余额 {_points_text(balance)} 积分。"
+                )
+            _write_notification(cursor, target["id"], "POINT_RESULT", notice)
+            _write_audit(
+                cursor, admin_row, "积分管理", f"{target['name']}（{target['username']}）", detail
+            )
+        conn.commit()
+        return message
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def revoke_grant(admin, ledger_id):
+    """撤销一笔管理员赠送：按原变动反向冲回，写通知与审计日志。
+
+    只能撤销 ADMIN_GRANT 流水且每条只能撤销一次；原变动为加分时用户余额不足则拒绝。
+    """
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            admin_row = _require_admin_row(cursor, admin)
+            cursor.execute(
+                "SELECT id, user_id, delta, type, note FROM point_ledger WHERE id = %s FOR UPDATE",
+                (int(ledger_id),),
+            )
+            grant = cursor.fetchone()
+            if not grant:
+                raise NotFound("没有找到这条积分流水。")
+            if grant["type"] != "ADMIN_GRANT":
+                raise InvalidState("只能撤销管理员赠送的积分记录。")
+
+            cursor.execute(
+                "SELECT id FROM point_ledger WHERE type = 'ADMIN_GRANT_REVOKE' AND ref_id = %s LIMIT 1",
+                (str(grant["id"]),),
+            )
+            if cursor.fetchone():
+                raise InvalidState("这次赠送已经撤销过了。")
+
+            cursor.execute(
+                "SELECT id, username, COALESCE(display_name, username) AS name "
+                "FROM login_user WHERE id = %s FOR UPDATE",
+                (grant["user_id"],),
+            )
+            target = cursor.fetchone()
+            if not target:
+                raise NotFound("没有找到该用户。")
+
+            delta = Decimal(str(grant["delta"]))
+            original_note = grant["note"] or "无"
+            revoke_note = f"撤销赠送：{grant['note'] or ''}".strip()[:255]
+            try:
+                balance = points_service.admin_revoke_grant(
+                    cursor, grant["id"], grant["user_id"], delta, revoke_note
+                )
+            except PointsError as error:
+                raise AdminDataError(error.message, "POINTS_ERROR", error.status_code)
+
+            if delta > 0:
+                detail = f"撤销赠送：扣回 {_points_text(delta)} 积分（原备注：{original_note}）"
+                notice = (
+                    f"管理员撤销了一次积分赠送，已扣回 {_points_text(delta)} 积分"
+                    f"（原备注：{original_note}），当前余额 {_points_text(balance)} 积分。"
+                )
+            else:
+                detail = f"撤销赠送：返还 {_points_text(-delta)} 积分（原备注：{original_note}）"
+                notice = (
+                    f"管理员撤销了一次积分扣减，已返还 {_points_text(-delta)} 积分"
+                    f"（原备注：{original_note}），当前余额 {_points_text(balance)} 积分。"
+                )
+            _write_notification(cursor, target["id"], "POINT_RESULT", notice)
+            _write_audit(
+                cursor, admin_row, "积分管理", f"{target['name']}（{target['username']}）", detail
+            )
+        conn.commit()
+        return "已撤销本次赠送"
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 

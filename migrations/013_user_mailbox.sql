@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS user_mailbox (
+    owner_user_id INT NOT NULL PRIMARY KEY,
+    binding_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    email VARCHAR(257) CHARACTER SET ascii NOT NULL,
+    encrypted_code VARBINARY(256) NOT NULL,
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    CONSTRAINT fk_user_mailbox_owner FOREIGN KEY (owner_user_id)
+        REFERENCES login_user(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

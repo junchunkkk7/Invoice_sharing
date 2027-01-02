@@ -64,6 +64,7 @@ def init_library():
     shared._query(recipients)
     shared._query((migrations / "003_invoice_category.sql").read_text(encoding="utf-8").strip().rstrip(";"))
     shared._query(CREATE_VERIFICATION_TABLE)
+    shared._query((migrations / "013_user_mailbox.sql").read_text(encoding="utf-8").strip().rstrip(";"))
     # 007：报销单详情（报销单修改时间、发票加入报销单时间与关联索引），逐列检查以支持重复执行
     if not shared._query("SHOW COLUMNS FROM invoice_claim LIKE 'updated_at'"):
         shared._query("ALTER TABLE invoice_claim ADD COLUMN updated_at DATETIME NOT NULL "

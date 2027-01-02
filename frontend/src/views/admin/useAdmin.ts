@@ -177,8 +177,14 @@ const actionDialog = ref<HTMLDialogElement | null>(null)
 const dialogState = ref<DialogState | null>(null)
 const dialogReason = ref('')
 const dialogReasonError = ref('')
-const dialogAmount = ref('')
+// type="number" 的输入框经 v-model 后会得到 number（而不是 string），这里按 string | number 保存再统一转文本处理
+const dialogAmount = ref<string | number>('')
 const dialogAmountError = ref('')
+const dialogUserId = ref<number | null>(null)
+const dialogUserIdError = ref('')
+
+// 管理员赠送积分只能选择正常状态（ACTIVE）的普通用户
+const activeUsers = computed(() => users.value.filter((item) => item.status === 'ACTIVE'))
 
 function openDialog(config: DialogState) {
   dialogState.value = config
@@ -186,6 +192,8 @@ function openDialog(config: DialogState) {
   dialogReasonError.value = ''
   dialogAmount.value = ''
   dialogAmountError.value = ''
+  dialogUserId.value = null
+  dialogUserIdError.value = ''
   nextTick(() => actionDialog.value?.showModal())
 }
 
@@ -194,15 +202,19 @@ function closeDialog() {
   dialogState.value = null
 }
 
+function dialogAmountText() {
+  return String(dialogAmount.value ?? '').trim()
+}
+
 function confirmDialog() {
   const current = dialogState.value
   if (!current) return
-  if (current.needReason && !dialogReason.value.trim()) {
-    dialogReasonError.value = '请填写原因后再确认。'
+  if (current.showUserSelect && dialogUserId.value === null) {
+    dialogUserIdError.value = '请选择用户。'
     return
   }
   if (current.showAmount) {
-    const raw = dialogAmount.value.trim()
+    const raw = dialogAmountText()
     if (!raw) {
       dialogAmountError.value = ''
     } else {
@@ -213,10 +225,38 @@ function confirmDialog() {
       }
     }
   }
+  if (current.grantAmount) {
+    const raw = dialogAmountText()
+    if (!/^-?\d+$/.test(raw)) {
+      dialogAmountError.value = '请填写整数积分。'
+      return
+    }
+    const value = Number(raw)
+    if (value === 0) {
+      dialogAmountError.value = '积分不能为 0。'
+      return
+    }
+    if (Math.abs(value) > 100000) {
+      dialogAmountError.value = '单次积分数量不能超过 100000。'
+      return
+    }
+  }
+  if (current.needReason) {
+    const trimmed = dialogReason.value.trim()
+    if (!trimmed) {
+      dialogReasonError.value = '请填写原因后再确认。'
+      return
+    }
+    if (current.reasonMaxLength && trimmed.length > current.reasonMaxLength) {
+      dialogReasonError.value = `内容不能超过 ${current.reasonMaxLength} 个字符。`
+      return
+    }
+  }
   const reason = dialogReason.value.trim()
-  const amount = current.showAmount ? dialogAmount.value.trim() : undefined
+  const amount = current.showAmount || current.grantAmount ? dialogAmountText() : undefined
+  const userId = current.showUserSelect ? dialogUserId.value ?? undefined : undefined
   closeDialog()
-  current.onConfirm(reason, amount)
+  current.onConfirm(reason, amount, userId)
 }
 
 // ===== 账号审批 =====
@@ -334,6 +374,45 @@ function restoreInvoice(invoice: AdminInvoice) {
   })
 }
 
+// ===== 积分管理：管理员赠送与撤销 =====
+
+function grantPoints() {
+  openDialog({
+    title: '管理员赠送积分',
+    confirmText: '确认提交',
+    tone: 'primary',
+    showUserSelect: true,
+    userLabel: '选择用户',
+    grantAmount: true,
+    amountLabel: '积分',
+    amountPlaceholder: '正整数增加，负整数减少',
+    needReason: true,
+    reasonLabel: '备注',
+    reasonPlaceholder: '请填写备注（必填，最多 200 字）',
+    reasonMaxLength: 200,
+    onConfirm: (reason, amount, userId) => {
+      void submitAction(
+        `/api/admin/users/${userId}/points/grant`,
+        { amount: Number(amount), note: reason },
+        '已提交管理员赠送',
+      )
+    },
+  })
+}
+
+function revokeGrant(entry: LedgerEntry) {
+  openDialog({
+    title: '撤销这次赠送？',
+    lead: `${entry.user}（${entry.username}）　${entry.delta >= 0 ? '+' : ''}${entry.delta} 积分`,
+    message: '撤销后会按本次变动反向冲回并通知用户：增加过的扣回，减少过的返还；若用户当前余额不足则无法撤销。每条赠送记录只能撤销一次。',
+    confirmText: '确认撤销',
+    tone: 'danger',
+    onConfirm: () => {
+      void submitAction(`/api/admin/points/grants/${entry.id}/revoke`, {}, '已撤销本次赠送')
+    },
+  })
+}
+
 function applyCurrentAdmin(payload: CurrentAdminPayload) {
   me.value = payload
 }
@@ -365,6 +444,9 @@ function useAdmin() {
     dialogReasonError,
     dialogAmount,
     dialogAmountError,
+    dialogUserId,
+    dialogUserIdError,
+    activeUsers,
     toast,
     clearAdminToast,
     go,
@@ -380,6 +462,8 @@ function useAdmin() {
     viewInvoiceFile,
     removeInvoice,
     restoreInvoice,
+    grantPoints,
+    revokeGrant,
     applyCurrentAdmin,
     applicationStatusMeta,
   }
